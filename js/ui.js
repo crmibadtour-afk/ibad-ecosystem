@@ -71,7 +71,8 @@
     return '<form class="form" novalidate autocomplete="off">' + defs.map(function (d) {
       if (d.bagian) return '<div class="form-bagian">' + (d.ikon ? ikon(d.ikon, 'kecil') : '') + e(d.bagian) + '</div>';
       var v = data[d.k] != null ? data[d.k] : (d.nilai != null ? d.nilai : ''), id = 'f-' + d.k + '-' + Math.random().toString(36).slice(2, 6), inp;
-      var atr = ' id="' + id + '" name="' + d.k + '"' + (d.mati ? ' disabled' : '') + (d.ph ? ' placeholder="' + e(d.ph) + '"' : '');
+      if (d.jenis === 'html') return '<div class="fld ' + (d.lebar || '') + '" data-k="' + d.k + '"><span class="label-fld">' + e(d.label) + '</span>' + (d.html || '') + (d.bantu ? '<span class="bantu">' + e(d.bantu) + '</span>' : '') + '<span class="galat"></span></div>';
+      var atr = ' id="' + id + '" name="' + d.k + '"' + (d.mati ? ' disabled' : '') + (d.ph ? ' placeholder="' + e(d.ph) + '"' : '') + (d.maks ? ' maxlength="' + d.maks + '"' : '') + (d.saran ? ' list="' + id + '-saran"' : '');
       if (d.jenis === 'pilih') {
         inp = '<select class="inp"' + atr + '>' + (d.kosong !== false ? '<option value="">' + e(d.kosong || '— Pilih —') + '</option>' : '') + (d.opsi || []).map(function (o) {
           var nv = Array.isArray(o) ? o[0] : o, lb = Array.isArray(o) ? o[1] : o;
@@ -86,7 +87,8 @@
       else {
         var tipe = { tanggal: 'date', email: 'email', angka: 'number', sandi: 'password', hp: 'tel' }[d.jenis] || 'text';
         var mode = d.jenis === 'nik' ? ' inputmode="numeric" maxlength="16"' : d.jenis === 'hp' ? ' inputmode="tel"' : '';
-        inp = '<input class="inp" type="' + tipe + '"' + atr + mode + ' value="' + e(v) + '"' + (d.jenis === 'sandi' ? ' autocomplete="new-password"' : '') + '>';
+        inp = '<input class="inp" type="' + tipe + '"' + atr + mode + ' value="' + e(v) + '"' + (d.jenis === 'sandi' ? ' autocomplete="new-password"' : '') + '>' +
+          (d.saran && d.saran.length ? '<datalist id="' + id + '-saran">' + d.saran.map(function (x) { return '<option value="' + e(x) + '">'; }).join('') + '</datalist>' : '');
       }
       return '<div class="fld ' + (d.lebar || '') + '" data-k="' + d.k + '"><label for="' + id + '">' + e(d.label) + (d.wajib ? ' <span class="wajib">*</span>' : '') + '</label>' + inp +
         (d.bantu ? '<span class="bantu">' + e(d.bantu) + '</span>' : '') + '<span class="galat"></span></div>';
@@ -183,6 +185,7 @@
     var m = D.createElement('div'); m.className = 'menu-tarik'; m.setAttribute('role', 'menu');
     m.innerHTML = items.map(function (it, i) {
       if (it === '-') return '<hr>';
+      if (it.html) return '<div data-html="' + i + '">' + it.html + '</div>';
       return '<button type="button" role="menuitem" data-i="' + i + '"' + (it.mati ? ' disabled' : '') + '>' + (it.ikon ? ikon(it.ikon) : '') + '<span>' + e(it.label) + '</span></button>';
     }).join('');
     D.body.appendChild(m);
@@ -193,7 +196,10 @@
     function tutup() { m.remove(); D.removeEventListener('pointerdown', luar, true); W.removeEventListener('resize', tutup); }
     function luar(ev) { if (!m.contains(ev.target)) tutup(); }
     setTimeout(function () { D.addEventListener('pointerdown', luar, true); W.addEventListener('resize', tutup); }, 0);
-    m.addEventListener('click', function (ev) { var b = ev.target.closest('button[data-i]'); if (!b) return; tutup(); var it = items[+b.dataset.i]; if (it && it.fn) it.fn(); });
+    m.addEventListener('click', function (ev) {
+      var h = ev.target.closest('[data-html]'); if (h) { var ih = items[+h.dataset.html]; if (ih && ih.klik && ih.klik(ev, tutup) === true) tutup(); return; }
+      var b = ev.target.closest('button[data-i]'); if (!b) return; tutup(); var it = items[+b.dataset.i]; if (it && it.fn) it.fn();
+    });
     var pertama = m.querySelector('button:not([disabled])'); if (pertama) pertama.focus();
     m.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { tutup(); jangkar.focus(); } });
   };
@@ -284,6 +290,52 @@
     var el = D.createElement('div'); el.className = 'lengket-bawah'; el.innerHTML = html; D.body.appendChild(el); return el;
   };
 
+  /* lapisan kemajuan untuk proses massal: atur(n, total) memperbarui bilah */
+  UI.progres = function (judul) {
+    var el = D.createElement('div'); el.className = 'proses-lapis';
+    el.innerHTML = '<div class="proses-kartu progres-kartu" role="status" aria-live="polite"><b class="progres-judul"></b><div class="bilah"><i></i></div><div class="baris renggang teks-kecil"><span class="redup" data-teks>Menyiapkan…</span><span class="angka" data-persen>0%</span></div><p class="redup teks-kecil">Jangan tutup halaman ini sampai selesai.</p></div>';
+    el.querySelector('.progres-judul').textContent = judul;
+    D.body.appendChild(el);
+    var bar = el.querySelector('.bilah i');
+    return {
+      atur: function (n, total, teks) { var p = total ? Math.round(n / total * 100) : 0; bar.style.transform = 'scaleX(' + (p / 100) + ')'; el.querySelector('[data-persen]').textContent = p + '%'; el.querySelector('[data-teks]').textContent = teks || (n + ' dari ' + total); },
+      tutup: function () { el.style.transition = 'opacity .25s'; el.style.opacity = 0; setTimeout(function () { el.remove(); }, 260); }
+    };
+  };
+  /* tandai berkas "ada" tanpa unggahan (catatan opsional) atau batalkan tandanya */
+  UI.tandaBerkas = function (o) {
+    var dasar = { pemilik: o.pemilik, pemilikId: o.pemilikId, jenis: o.jenis };
+    if (o.ada === false) {
+      return MR.UI.konfirmasi({ judul: 'Batalkan tanda ' + o.label + '?', pesan: o.label + ' tidak lagi dihitung ada, kecuali sudah ada berkas yang diunggah.', ok: 'Batalkan tanda', bahaya: true })
+        .then(function (ya) { if (!ya) return null; return MR.UI.kerja(null, function () { return T('berkas.tandai', Object.assign({ ada: false }, dasar)); }).then(function (r) { MR.UI.toast('Tanda ' + o.label + ' dibatalkan.', 'ok'); return r; }); })
+        .catch(function () { return null; });
+    }
+    return new Promise(function (selesai) {
+      var m = MR.UI.modal({ judul: 'Tandai ' + o.label + ' sudah ada', sub: 'Dihitung lengkap walau berkasnya tidak diunggah. Tanda bisa dibatalkan kapan saja.', sempit: true,
+        isi: UI.form([{ k: 'catatan', label: 'Catatan (opsional)', jenis: 'area', baris: 3, maks: 300, ph: 'Mis. asli disimpan di kantor, salinan dikirim lewat email', nilai: (o.tanda || {}).c || '' }]),
+        kaki: '<button type="button" class="btn" data-tutup>Batal</button><button type="button" class="btn primer" data-ok>' + ikon('check') + (o.tanda ? 'Simpan catatan' : 'Tandai ada') + '</button>',
+        saatTutup: function (v) { selesai(v && v !== true ? v : null); } });
+      m.el.querySelector('[data-ok]').onclick = function () {
+        var c = m.el.querySelector('[name=catatan]').value.trim();
+        MR.UI.kerja(this, function () { return T('berkas.tandai', Object.assign({ ada: true, catatan: c }, dasar)); })
+          .then(function (r) { MR.UI.toast(o.label + ' ditandai ada.', 'ok'); m.tutup(r); }).catch(function () { });
+      };
+    });
+  };
+  UI.htmlTanda = function (t) {
+    if (!t) return '';
+    return '<span class="catatan-tanda">' + ikon('sticky-note', 'kecil') + '<span>Ditandai ada tanpa berkas' + (t.c ? ': ' + e(t.c) : '') + '<small> · ' + e(t.u || '') + (t.w ? ', ' + e(UI.waktu(new Date(+t.w + 7 * 3600e3).toISOString().replace('T', ' ').slice(0, 16))) : '') + '</small></span></span>';
+  };
+  /* transisi tata letak halus (View Transitions). kelas = penanda di <html> selama transisi
+     agar hanya elemen terkait yang diberi view-transition-name. Tanpa dukungan → langsung. */
+  UI.transisi = function (fn, kelas) {
+    var html = D.documentElement, boleh = D.startViewTransition && !D.hidden && html.dataset.animasi !== 'mati' && !(W.matchMedia && W.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (!boleh) { fn(); return; }
+    if (kelas) html.classList.add(kelas);
+    var vt = D.startViewTransition(function () { fn(); return new Promise(function (r) { setTimeout(r, 0); }); });
+    var akhir = function () { if (kelas) html.classList.remove(kelas); };
+    vt.finished.then(akhir, akhir);
+  };
   /* tombol tambah melayang (HP). Dipasang di body agar tidak terpengaruh animasi halaman. */
   UI.fab = function (label, fn) {
     var ada = D.querySelector('body > .fab'); if (ada) ada.remove();

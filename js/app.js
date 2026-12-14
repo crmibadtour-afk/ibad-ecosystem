@@ -5,7 +5,7 @@
 (function (W, D) {
   'use strict';
   var B = W.Bersama, U = W.UIX, e = U.e;
-  var App = { versi: '1.0.0' };
+  var App = { versi: '1.1.0' };
   var akar = function () { return D.getElementById('akar'); };
 
   /* ---------------- menu per peran ---------------- */
@@ -31,7 +31,10 @@
       (pesan ? '<div class="pesan-masuk ' + (jenis || '') + '" role="alert">' + e(pesan) + '</div>' : '') +
       '<div class="form"><div class="fld" data-k="username"><label for="m-u">Username</label><input class="inp" id="m-u" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Masukkan username Anda" required><span class="galat"></span></div>' +
       '<div class="fld" data-k="password"><label for="m-p">Password</label><div class="inp-sandi"><input class="inp" id="m-p" name="password" type="password" autocomplete="current-password" placeholder="Masukkan password Anda" required><button type="button" data-lihat aria-label="Tampilkan password">' + ikon('eye') + '</button></div><span class="galat"></span></div></div>' +
-      '<button type="submit" class="btn primer">Masuk</button><p class="catatan">Khusus staf kantor IBAD TOUR</p></form></div>';
+      '<button type="submit" class="btn primer">Masuk</button><p class="catatan">Khusus staf kantor IBAD TOUR</p></form>' +
+      '<button type="button" class="tb-ikon tb-tema tema-masuk" data-tema-masuk aria-label="Ganti mode terang atau gelap" title="Mode terang / gelap">' + ikon('moon', 'ik-terang') + ikon('sun', 'ik-gelap') + '</button></div>';
+    Tema.pasangLogo();
+    akar().querySelector('[data-tema-masuk]').onclick = function () { Tema.aturMode(Tema.gelap() ? 'terang' : 'gelap', this); };
     var f = akar().querySelector('form');
     f.querySelector('[data-lihat]').onclick = function () { var i = f.password; i.type = i.type === 'password' ? 'text' : 'password'; this.innerHTML = ikon(i.type === 'password' ? 'eye' : 'eye-off'); };
     f.onsubmit = function (ev) {
@@ -53,6 +56,7 @@
       '<h1 style="margin-top:4px">Ganti password</h1><div class="pesan-masuk info">' + (wajib ? 'Demi keamanan, ganti password sementara sebelum mulai bekerja.' : 'Gunakan minimal 8 karakter berisi huruf dan angka.') + '</div>' +
       U.form([{ k: 'lama', label: 'Password saat ini', jenis: 'sandi' }, { k: 'baru', label: 'Password baru', jenis: 'sandi', bantu: 'Minimal 8 karakter, berisi huruf dan angka.' }, { k: 'ulang', label: 'Ulangi password baru', jenis: 'sandi' }]).replace('<form class="form" novalidate autocomplete="off">', '<div class="form">').replace('</form>', '</div>') +
       '<button type="submit" class="btn primer">Simpan password</button><p class="catatan"><button type="button" class="btn hantu kecil" data-keluar>Keluar</button></p></form></div>';
+    Tema.pasangLogo();
     var f = akar().querySelector('form');
     f.querySelector('[data-keluar]').onclick = keluar;
     f.onsubmit = function (ev) {
@@ -92,9 +96,10 @@
     if (!Sesi.op()) return;
     setTimeout(function () {
       var aset = Data.pengaturanJson('aset', {}) || {};
-      if (aset.logoDokumen || !DB.siap) return;
+      /* logo bawaan v1.0 diganti logo transparan resmi; logo yang diunggah admin tidak disentuh */
+      if (!DB.siap || (aset.logoDokumen && aset.logoDokumen.nama !== 'logo-ibad-tour-hitam.png')) return;
       fetch('assets/logo-hitam.png').then(function (r) { return r.blob(); }).then(U.base64).then(function (b64) {
-        return API.panggil('aset.unggah', { jenis: 'logoDokumen', mime: 'image/png', data: b64, nama: 'logo-ibad-tour-hitam.png' }, { diam: true });
+        return API.panggil('aset.unggah', { jenis: 'logoDokumen', mime: 'image/png', data: b64, nama: 'logo-ibad-tour-resmi.png' }, { diam: true });
       }).then(function () { return Data.sinkron({ diam: true }); }).catch(function () { });
     }, 4000);
   }
@@ -123,6 +128,7 @@
       '<button type="button" class="tb-ikon hanya-lebar" data-tb="saring" aria-label="Saring jamaah" title="Saring jamaah">' + ikon('list-filter') + '</button>' +
       '<button type="button" class="tb-ikon hanya-lebar" data-tb="pengaturan" aria-label="Pengaturan" title="Pengaturan">' + ikon('settings') + '</button>' +
       '<button type="button" class="tb-ikon hanya-lebar" data-tb="bantuan" aria-label="Bantuan" title="Bantuan">' + ikon('circle-help') + '</button>' +
+      '<button type="button" class="tb-ikon tb-tema" data-tb="tema" aria-label="Ganti mode terang atau gelap" title="Mode terang / gelap">' + ikon('moon', 'ik-terang') + ikon('sun', 'ik-gelap') + '</button>' +
       '<button type="button" class="avatar-saya" data-tb="akun" aria-label="Akun ' + e(p.nama) + '" title="' + e(p.nama) + '">' + e(ini) + '</button></div></header>' +
       '<div class="badan"><nav class="menu" aria-label="Menu utama" data-menu-wadah></nav><main class="isi" id="isi" tabindex="-1"></main></div>' +
       '<nav class="bawah-nav" aria-label="Navigasi cepat" data-bawah></nav></div>';
@@ -137,8 +143,24 @@
       else if (a === 'pengaturan') location.hash = '#/pengaturan';
       else if (a === 'bantuan') bantuan();
       else if (a === 'akun') menuAkun(b);
+      else if (a === 'tema') Tema.aturMode(Tema.gelap() ? 'terang' : 'gelap', b);
     });
+    Tema.pasangLogo();
+    pasangRel();
     App.saatData();
+  }
+  /* tablet (≤ 1024 px): menu menjadi rel ikon */
+  var mqRel = W.matchMedia ? W.matchMedia('(max-width: 1024px)') : null, relTerpasang = false;
+  function pasangRel() {
+    var cek = function () { var k = D.getElementById('kerangka'); if (k) k.classList.toggle('rel', !!(mqRel && mqRel.matches)); };
+    cek();
+    if (mqRel && !relTerpasang) { relTerpasang = true; if (mqRel.addEventListener) mqRel.addEventListener('change', cek); else if (mqRel.addListener) mqRel.addListener(cek); }
+  }
+  function htmlPilihTema() {
+    var m = Tema.mode();
+    return '<div class="pilih-tema" role="group" aria-label="Mode tampilan">' + [['terang', 'Terang', 'sun'], ['gelap', 'Gelap', 'moon'], ['sistem', 'Perangkat', 'monitor']].map(function (x) {
+      return '<button type="button" data-tema-pilih="' + x[0] + '" class="' + (m === x[0] ? 'aktif' : '') + '" aria-pressed="' + (m === x[0]) + '">' + ikon(x[2]) + x[1] + '</button>';
+    }).join('') + '</div>';
   }
   function gambarMenu() {
     var w = D.querySelector('[data-menu-wadah]'); if (!w) return;
@@ -148,7 +170,7 @@
         var it = g.item.filter(bolehMenu); if (!it.length) return '';
         return '<div class="menu-grup">' + e(g.grup) + '</div>' + it.map(function (x) {
           return '<a class="mn" href="#/' + x[0] + '" data-menu="' + x[0] + '" title="' + e(x[1]) + '">' + ikon(x[2]) + '<span class="lbl">' + e(x[1]) + '</span>' +
-            (x[4] ? '<span class="segera">Segera hadir</span>' : '') + (x[0] === 'cek' && n ? '<span class="hitung">' + n + '</span>' : '') + '</a>';
+            (x[4] ? '<span class="segera" title="Segera hadir">Segera</span>' : '') + (x[0] === 'cek' && n ? '<span class="hitung">' + n + '</span>' : '') + '</a>';
         }).join('');
       }).join('') + '<div class="info-versi">v' + App.versi + '</div>';
     w.querySelector('[data-ciut-menu]').onclick = function () { var k = D.getElementById('kerangka'); k.classList.toggle('ciut'); MR.Pref.simpan('ciut', k.classList.contains('ciut') ? '1' : '0'); };
@@ -220,6 +242,11 @@
     var p = Sesi.pengguna;
     U.menuTarik(b, [
       { label: p.nama + ' · ' + U.namaPeran(p.peran), ikon: 'user', mati: true },
+      '-',
+      { html: htmlPilihTema(), klik: function (ev, tutup) {
+        var t = ev.target.closest('[data-tema-pilih]'); if (!t) return;
+        var asal = D.querySelector('.avatar-saya'); tutup(); Tema.aturMode(t.getAttribute('data-tema-pilih'), asal);
+      } },
       '-',
       { label: 'Ganti password', ikon: 'key-round', mati: p.darurat, fn: function () { tampilGantiSandiModal(); } },
       { label: 'Muat ulang semua data', ikon: 'refresh-cw', fn: function () {

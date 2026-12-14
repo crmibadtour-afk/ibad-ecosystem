@@ -12,13 +12,13 @@
     var lama = D.querySelector('#isi [data-gulir]'), y = lama ? lama.scrollTop : 0;
     ctx.nanti(function () { var g = ctx.el.querySelector('[data-gulir]'); if (g && y) g.scrollTop = y; });
   }
-  function pasangRincian(ctx, id, rute) {
+  function pasangRincian(ctx, id, rute, tutup) {
     var w = ctx.el.querySelector('[data-rincian-wadah]'), ruang = ctx.el.querySelector('.ruang');
     if (!w) return;
     ruang.classList.toggle('ada-rincian', !!id);
     ctx.el.querySelectorAll('[data-pilih-id]').forEach(function (k) { k.classList.toggle('pilih', k.getAttribute('data-pilih-id') === id); });
     if (!id) { w.innerHTML = '<div class="panel panel-rincian">' + U.kosong('user', 'Pilih jamaah', 'Rincian jamaah tampil di sini tanpa berpindah halaman.') + '</div>'; U.lengket(null); return; }
-    Rincian.pasang(w, id, { kembali: function () { location.hash = '#/' + rute; } });
+    Rincian.pasang(w, id, { kembali: function () { location.hash = '#/' + rute; }, tutup: tutup });
     if (!lebar()) W.scrollTo(0, 0);
   }
 
@@ -152,6 +152,26 @@
       '<div class="tumbuh"><div class="baris renggang"><span class="kd-nama">' + e(p.nama) + '</span>' + U.status(p.statusData) + '</div><div class="kd-sub">' + e(p.id) + (g ? ' · ' + e(g.nama) : '') + '</div></div></div>' +
       (inf.label.length || inf.paspor ? '<div class="kd-bawah">' + U.chips(inf.label) + (inf.paspor ? '<span class="status kurang">Paspor</span>' : '') + '</div>' : '') + '</a>';
   }
+  function barisOrang(p, pilihId) {
+    var inf = Data.T().info.get(p.id) || { label: [] }, g = inf.terakhir ? inf.terakhir.g : null, st = p.statusData || '';
+    return '<a class="br-orang' + (p.id === pilihId ? ' pilih' : '') + '" href="#/jamaah/' + e(p.id) + '" data-pilih-id="' + e(p.id) + '">' + U.avatar(p, 'kecil') +
+      '<span class="tumbuh"><b>' + e(p.nama) + '</b><small>' + e(p.id) + (g ? ' · ' + e(g.nama) : '') + '</small></span>' +
+      (inf.paspor ? '<span class="status kurang" title="Paspor hampir habis">Paspor</span>' : '') +
+      '<span class="titik-status ' + (st === 'LENGKAP' ? 'lengkap' : st === 'PERLU_DICEK' ? 'cek' : 'kurang') + '" title="' + e(B.NAMA_STATUS[st] || 'Kurang') + '"></span></a>';
+  }
+  function tabelOrang(list) {
+    var t = Data.T();
+    return '<table class="tabel tabel-jamaah"><thead><tr><th>Jamaah</th><th class="k-nik">NIK</th><th class="k-hp">No. HP</th><th class="k-grup">Grup terakhir</th><th class="k-label">Label</th><th>Status</th><th class="c">Lengkap</th></tr></thead><tbody>' +
+      list.map(function (p) {
+        var inf = t.info.get(p.id) || { label: [] }, g = inf.terakhir ? inf.terakhir.g : null;
+        return '<tr class="klik" data-buka="' + e(p.id) + '"><td class="utama-m"><a class="baris" href="#/jamaah/' + e(p.id) + '" data-pilih-id="' + e(p.id) + '">' + U.avatar(p, 'kecil') + '<span class="sel-nama"><b>' + e(p.nama) + '</b><small>' + e(p.id) + '</small></span></a></td>' +
+          '<td class="k-nik angka">' + (p.nik ? e(B.samarkanNik(p.nik)) : '<span class="redup">—</span>') + '</td>' +
+          '<td class="k-hp angka">' + (B.hpValid(p.hp) ? e(B.fmtHp(p.hp)) : '<span class="redup">—</span>') + '</td>' +
+          '<td class="k-grup">' + (g ? e(g.nama) : '<span class="redup">—</span>') + '</td>' +
+          '<td class="k-label"><span class="baris bungkus">' + (U.chips(inf.label) || '<span class="redup">—</span>') + '</span></td>' +
+          '<td>' + U.status(p.statusData) + '</td><td class="c">' + U.skor(p.skor) + '</td></tr>';
+      }).join('') + '</tbody></table>';
+  }
   function bukaSaring(ctx) {
     var s = Object.assign({}, SARING_KOSONG, ctx.st.saring || {}), t = Data.T();
     var tahun = {}, kab = {};
@@ -201,20 +221,27 @@
       pertahankanGulir(ctx);
       if (ctx.q.saring && !ctx.st._saringDibuka) { ctx.st._saringDibuka = 1; ctx.nanti(function () { bukaSaring(ctx); }); }
       ctx.st.n = ctx.st.n || 50;
+      var tata = MR.Pref.ambil('jamaah_tata', 'kartu') === 'baris' ? 'baris' : 'kartu';
+      var modeLebar = lebar() && !ctx.arg[0] && MR.Pref.ambil('jamaah_lebar', '0') === '1';
       var list = saringJamaah(ctx.st), tampil = list.slice(0, ctx.st.n), pilih = ctx.arg[0] || '';
-      if (!pilih && lebar() && tampil[0]) pilih = tampil[0].id;
+      if (!pilih && lebar() && !modeLebar && tampil[0]) pilih = tampil[0].id;
+      ctx.st._lebar = modeLebar;
       var aktif = labelSaring(Object.assign({}, SARING_KOSONG, ctx.st.saring || {}));
       ctx.el.innerHTML = '<div class="kepala-hal"><div class="judul"><h1>Data Jamaah</h1><p>Satu profil untuk tiap orang: riwayat umrah, keluarga, berkas, dan kelengkapan data.</p></div><div class="aksi">' +
         (Sesi.op() ? '<button type="button" class="btn primer hanya-lebar" data-a="tambah" data-kunci="n">' + ikon('user-plus') + 'Tambah jamaah</button>' : '') +
         '<button type="button" class="btn" data-a="ekspor">' + ikon('download') + 'Unduh Excel</button>' +
-        ((Sesi.op() || Sesi.rm()) ? '<a class="btn" href="#/kontak">' + ikon('contact-round') + 'Cocokkan Kontak</a>' : '') + '</div></div>' +
-        '<div class="ruang' + (ctx.arg[0] ? ' ada-rincian' : '') + '"><section class="panel panel-daftar" aria-label="Daftar jamaah"><div style="padding:16px 16px 8px" class="tumpuk-8">' +
+        ((Sesi.op() || Sesi.rm()) ? '<a class="btn" href="#/kontak">' + ikon('contact-round') + 'Cocokkan Kontak</a>' : '') +
+        '<span class="pisah-aksi"></span><div class="seg seg-ikon" role="group" aria-label="Tampilan daftar">' + [['kartu', 'Kartu', 'layout-grid'], ['baris', 'Baris', 'rows-3']].map(function (x) {
+          return '<button type="button" data-a="tata" data-v="' + x[0] + '" class="' + (tata === x[0] ? 'aktif' : '') + '" aria-pressed="' + (tata === x[0]) + '" title="Tampilan ' + x[1].toLowerCase() + '">' + ikon(x[2], 'kecil') + '<span>' + x[1] + '</span></button>';
+        }).join('') + '</div>' +
+        '<button type="button" class="btn ikon hanya-ruang" data-a="lebar" aria-pressed="' + modeLebar + '" aria-label="' + (modeLebar ? 'Tampilkan rincian jamaah' : 'Tutup rincian, lebarkan daftar') + '" title="' + (modeLebar ? 'Tampilkan rincian jamaah' : 'Tutup rincian, lebarkan daftar') + '">' + ikon(modeLebar ? 'panel-right-open' : 'panel-right-close') + '</button></div></div>' +
+        '<div class="ruang' + (ctx.arg[0] ? ' ada-rincian' : '') + (modeLebar ? ' lebar' : '') + '"><section class="panel panel-daftar tata-' + tata + '" aria-label="Daftar jamaah"><div style="padding:16px 16px 8px" class="tumpuk-8">' +
         '<div class="baris"><label class="cari"><span class="sr">Cari jamaah</span>' + ikon('search') + '<input type="search" data-f="q" value="' + e(ctx.st.q || '') + '" placeholder="Cari nama, NIK, paspor, HP, atau ID"></label>' +
         '<button type="button" class="tb-ikon' + (aktif.length ? ' aktif' : '') + '" data-a="saring" aria-label="Saring">' + ikon('list-filter') + '</button></div>' +
         (aktif.length ? '<div class="baris bungkus">' + aktif.map(function (x) { return '<button type="button" class="chip" data-a="hapus-saring" data-k="' + x[0] + '">' + e(x[1]) + ' ' + ikon('x', 'kecil') + '</button>'; }).join('') + '</div>' : '') +
         '<div class="baris renggang teks-kecil"><span class="redup">' + list.length.toLocaleString('id-ID') + ' jamaah</span><label class="baris redup">Urutkan <select class="inp" style="height:32px;width:auto;font-size:12.5px" data-urut>' +
         [['nama', 'Nama A–Z'], ['baru', 'Terbaru diubah'], ['skor', 'Kelengkapan terendah']].map(function (o) { return '<option value="' + o[0] + '"' + ((ctx.st.urut || 'nama') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label></div></div>' +
-        '<div class="gulir" data-gulir>' + (tampil.length ? tampil.map(function (p) { return kartuOrang(p, pilih); }).join('') +
+        '<div class="gulir' + (modeLebar && tata === 'kartu' ? ' grid-orang' : '') + '" data-gulir>' + (tampil.length ? (modeLebar && tata === 'baris' ? tabelOrang(tampil) : tampil.map(function (p) { return tata === 'baris' ? barisOrang(p, pilih) : kartuOrang(p, pilih); }).join('')) +
           (list.length > tampil.length ? '<div class="baris renggang teks-kecil" style="padding:8px 2px"><span class="redup">' + tampil.length + ' dari ' + list.length + '</span><button type="button" class="btn kecil" data-a="lagi">Muat 50 berikutnya</button></div>' : '')
           : U.kosong('users', DB.t.Profil.size ? 'Tidak ada yang cocok' : 'Belum ada data jamaah', DB.t.Profil.size ? 'Ubah kata kunci atau saringan.' : 'Mulai dengan impor Excel manifest atau tambah jamaah satu per satu.', DB.t.Profil.size ? '' : (Sesi.op() ? '<a class="btn primer kecil" href="#/impor">' + ikon('file-up') + 'Impor Excel</a>' : ''))) + '</div></section>' +
         '<section data-rincian-wadah></section></div>';
@@ -227,17 +254,41 @@
         saring: function () { bukaSaring(ctx); },
         'hapus-saring': function (b) { var s = Object.assign({}, ctx.st.saring); s[b.dataset.k] = ''; if (b.dataset.k === 'usia') { s.usiaMin = ''; s.usiaMaks = ''; } ctx.st.saring = s; MR.Router.segarkanDiam(); },
         lagi: function () { ctx.st.n += 50; MR.Router.segarkanDiam(); },
-        ekspor: function () { eksporJamaah(list); }
+        ekspor: function () { eksporJamaah(list); },
+        tata: function (b) { if (b.classList.contains('aktif')) return; MR.Pref.simpan('jamaah_tata', b.dataset.v); U.transisi(function () { MR.Router.tampilkan({ diam: true }); }, 'vt-ruang'); },
+        lebar: function () { aturLebar(!ctx.st._lebar); }
+      });
+      /* mode lebar: klik jamaah membuka rincian dengan transisi */
+      ctx.on('click', '.ruang.lebar [data-pilih-id], .ruang.lebar tr[data-buka]', function (el, ev) {
+        if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button) return;
+        var id = el.getAttribute('data-pilih-id') || el.getAttribute('data-buka'); if (!id) return;
+        ev.preventDefault();
+        U.transisi(function () { history.pushState(null, '', '#/jamaah/' + id); MR.Router.tampilkan({ diam: true }); }, 'vt-ruang');
       });
       ctx.nanti(function () {
         Foto.isi(ctx.el.querySelector('[data-gulir]'));
-        pasangRincian(ctx, pilih, 'jamaah');
+        if (!modeLebar) pasangRincian(ctx, pilih, 'jamaah', function () { aturLebar(true); });
         if (ctx.st._fokusCari) { var x = ctx.el.querySelector('[data-f=q]'); x.focus(); x.setSelectionRange(x.value.length, x.value.length); }
       });
       inp.addEventListener('focus', function () { ctx.st._fokusCari = 1; }); inp.addEventListener('blur', function () { ctx.st._fokusCari = 0; });
     },
-    perbarui: function (ctx) { var id = ctx.arg[0] || ''; if (!id && lebar()) { var k = ctx.el.querySelector('.kd[data-pilih-id]'); if (k) id = k.getAttribute('data-pilih-id'); } pasangRincian(ctx, id, 'jamaah'); if (!ctx.arg[0]) ctx.el.querySelector('.ruang').classList.remove('ada-rincian'); }
+    perbarui: function (ctx) {
+      var id = ctx.arg[0] || '', ingin = lebar() && !id && MR.Pref.ambil('jamaah_lebar', '0') === '1';
+      if (ingin !== !!ctx.st._lebar) return false;
+      if (ingin) return;
+      if (!id && lebar()) { var k = ctx.el.querySelector('[data-pilih-id]'); if (k) id = k.getAttribute('data-pilih-id'); }
+      pasangRincian(ctx, id, 'jamaah', function () { aturLebar(true); });
+      if (!ctx.arg[0]) ctx.el.querySelector('.ruang').classList.remove('ada-rincian');
+    }
   });
+  /* buka/tutup panel rincian (mode lebar) */
+  function aturLebar(v) {
+    MR.Pref.simpan('jamaah_lebar', v ? '1' : '0');
+    U.transisi(function () {
+      if (v) history.replaceState(null, '', '#/jamaah');
+      MR.Router.tampilkan({ diam: true });
+    }, 'vt-ruang');
+  }
 
   /* ================= Terakhir dibuka & Disematkan ================= */
   function halPustaka(idHal, judul, jenis, kosongSub) {

@@ -94,12 +94,64 @@
     }
   };
 
+  /* ---------------- Tour Leader / Muthawwif: dari data jamaah atau dari luar ---------------- */
+  function EditorPetugas(el, awal, label) {
+    var daftar = (awal || []).map(function (x) { return Object.assign({}, x); }), MAKS = 6;
+    el.innerHTML = '<div data-daftar></div><div class="baris bungkus petugas-tombol"><button type="button" class="btn kecil" data-pilih>' + ikon('users', 'kecil') + 'Dari data jamaah</button>' +
+      '<button type="button" class="btn kecil" data-luar>' + ikon('user-round-plus', 'kecil') + 'Dari luar</button></div>' +
+      '<div class="petugas-luar tersembunyi" data-form-luar><input class="inp" data-nama maxlength="80" placeholder="Nama ' + e(label) + '" autocomplete="off"><input class="inp" data-hp inputmode="tel" placeholder="No. HP (opsional)" autocomplete="off">' +
+      '<div class="baris"><button type="button" class="btn kecil primer" data-simpan-luar>' + ikon('plus', 'kecil') + 'Tambah</button><button type="button" class="btn kecil hantu" data-batal-luar>Batal</button></div><span class="galat-luar" data-galat-luar></span></div>';
+    var wDaftar = el.querySelector('[data-daftar]'), fl = el.querySelector('[data-form-luar]'), inNama = el.querySelector('[data-nama]'), inHp = el.querySelector('[data-hp]'), galat = el.querySelector('[data-galat-luar]');
+    function gambar() {
+      wDaftar.innerHTML = daftar.length ? daftar.map(function (x, i) {
+        var p = x.id ? DB.t.Profil.get(x.id) : null;
+        return '<div class="petugas-item">' + (p ? U.avatar(p, 'kecil') : '<span class="av kecil">' + e(B.inisial(x.nama)) + '</span>') +
+          '<span class="tumbuh"><b>' + e(B.judul(p ? p.nama : x.nama)) + '</b><small>' + (x.id ? 'Data jamaah · ' + e(x.id) : 'Dari luar' + (x.hp ? ' · ' + e(B.fmtHp(x.hp)) : '')) + '</small></span>' +
+          '<button type="button" class="btn kecil ikon hantu" data-hapus="' + i + '" aria-label="Hapus ' + e(x.nama) + '">' + ikon('x', 'kecil') + '</button></div>';
+      }).join('') : '<p class="petugas-kosong">Belum ada ' + e(label) + '.</p>';
+      el.querySelector('[data-pilih]').disabled = el.querySelector('[data-luar]').disabled = daftar.length >= MAKS;
+      Foto.isi(wDaftar);
+    }
+    function tutupLuar() { fl.classList.add('tersembunyi'); inNama.value = ''; inHp.value = ''; galat.textContent = ''; }
+    function simpanLuar() {
+      var nama = inNama.value.replace(/\s+/g, ' ').trim(), hp = inHp.value.trim();
+      if (!nama) { galat.textContent = 'Isi nama ' + label + '.'; inNama.focus(); return; }
+      if (hp && !B.hpValid(hp)) { galat.textContent = 'Nomor HP tidak valid (contoh 0812xxxxxxx).'; inHp.focus(); return; }
+      if (daftar.some(function (x) { return !x.id && B.normNama(x.nama) === B.normNama(nama); })) { galat.textContent = nama + ' sudah ada di daftar.'; return; }
+      daftar.push({ nama: nama.toUpperCase(), hp: hp ? B.normHp(hp) : '' }); tutupLuar(); gambar();
+    }
+    el.addEventListener('click', function (ev) {
+      var t = ev.target.closest('button'); if (!t || !el.contains(t)) return;
+      if (t.hasAttribute('data-hapus')) { daftar.splice(+t.getAttribute('data-hapus'), 1); gambar(); }
+      else if (t.hasAttribute('data-luar')) { fl.classList.remove('tersembunyi'); inNama.focus(); }
+      else if (t.hasAttribute('data-batal-luar')) tutupLuar();
+      else if (t.hasAttribute('data-simpan-luar')) simpanLuar();
+      else if (t.hasAttribute('data-pilih')) {
+        U.pilihProfil({ judul: 'Pilih ' + label, sub: 'Dari data jamaah. Pilih satu atau beberapa orang.', multi: true, kecuali: daftar.filter(function (x) { return x.id; }).map(function (x) { return x.id; }) }).then(function (list) {
+          if (!list || !list.length) return;
+          list.forEach(function (p) { if (p && daftar.length < MAKS) daftar.push({ id: p.id, nama: p.nama }); });
+          gambar();
+        });
+      }
+    });
+    [inNama, inHp].forEach(function (i) { i.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); simpanLuar(); } else if (ev.key === 'Escape') { ev.stopPropagation(); tutupLuar(); } }); i.addEventListener('input', function () { galat.textContent = ''; }); });
+    gambar();
+    return { nilai: function () { return daftar.map(function (x) { return x.id ? { id: x.id, nama: x.nama } : { nama: x.nama, hp: x.hp || '' }; }); } };
+  }
+
   /* ---------------- Formulir grup ---------------- */
   var FormGrup = {
     buka: function (g) {
       if (!Sesi.op()) return;
       var pil = Data.pengaturanJson('pilihan', {}) || {}, baru = !g;
-      var staf = Array.from(DB.t.Pengguna.values()).filter(function (u) { return u.aktif === 'YA'; }).map(function (u) { return u.nama; });
+      var hotel = pil.hotel || [];
+      var awalPetugas = function (k, peran) {
+        var a = B.petugasGrup(g || {}, k);
+        if (a.length || !g) return { daftar: a, dariPeserta: false };
+        var dariPs = (Data.T().pesertaGrup.get(g.id) || []).filter(function (s) { return s.peran === peran; }).map(function (s) { var p = DB.t.Profil.get(s.profilId); return p ? { id: p.id, nama: p.nama } : null; }).filter(Boolean);
+        return { daftar: dariPs, dariPeserta: dariPs.length > 0 };
+      };
+      var tl = awalPetugas('tourLeader', 'TOUR LEADER'), mu = awalPetugas('muthawwif', 'MUTHAWWIF');
       var m = MR.UI.laci({ judul: baru ? 'Grup keberangkatan baru' : 'Ubah grup', sub: baru ? 'Peserta ditambahkan sesudah grup dibuat.' : e(g.id), isi: U.form([
         { k: 'nama', label: 'Nama grup', wajib: true, ph: 'Mis. Umrah Syawal 2026', lebar: 'l4' },
         { k: 'jenisPaket', label: 'Jenis paket', jenis: (pil.jenisPaket || []).length ? 'pilih' : 'teks', opsi: pil.jenisPaket, lebar: 'l2' },
@@ -107,14 +159,19 @@
         { k: 'tanggalPulang', label: 'Tanggal pulang', jenis: 'tanggal', lebar: 'l3' },
         { k: 'maskapai', label: 'Maskapai', jenis: (pil.maskapai || []).length ? 'pilih' : 'teks', opsi: pil.maskapai, lebar: 'l3' },
         { k: 'penerbangan', label: 'Nomor penerbangan', ph: 'Mis. GA 980', lebar: 'l3' },
-        { k: 'hotel', label: 'Hotel', ph: 'Makkah & Madinah', lebar: 'l4' },
-        { k: 'pic', label: 'PIC / pembimbing', jenis: 'pilih', opsi: staf, lebar: 'l2' },
+        { k: 'hotelMakkah', label: 'Hotel Makkah', ph: 'Nama hotel di Makkah', saran: hotel, lebar: 'l3', nilai: g && !g.hotelMakkah && !g.hotelMadinah ? g.hotel : '' },
+        { k: 'hotelMadinah', label: 'Hotel Madinah', ph: 'Nama hotel di Madinah', saran: hotel, lebar: 'l3' },
+        { k: 'tourLeader', label: 'Tour Leader', jenis: 'html', lebar: 'l3', html: '<div class="petugas" data-petugas="tourLeader"></div>', bantu: tl.dariPeserta ? 'Diisi dari peserta berperan Tour Leader. Simpan untuk menetapkan.' : '' },
+        { k: 'muthawwif', label: 'Muthawwif', jenis: 'html', lebar: 'l3', html: '<div class="petugas" data-petugas="muthawwif"></div>', bantu: mu.dariPeserta ? 'Diisi dari peserta berperan Muthawwif. Simpan untuk menetapkan.' : '' },
         { k: 'linkOneDrive', label: 'Tautan dokumentasi OneDrive', ph: 'https://…', bantu: 'Foto dan video dokumentasi cukup berupa tautan.' },
         { k: 'catatan', label: 'Catatan', jenis: 'area', baris: 2 }], g || {}),
         kaki: '<button type="button" class="btn" data-tutup>Batal</button><button type="button" class="btn primer" data-simpan>' + ikon('save') + 'Simpan</button>' });
       var f = m.el.querySelector('form');
+      var edTl = EditorPetugas(f.querySelector('[data-petugas="tourLeader"]'), tl.daftar, 'Tour Leader');
+      var edMu = EditorPetugas(f.querySelector('[data-petugas="muthawwif"]'), mu.daftar, 'Muthawwif');
       m.el.querySelector('[data-simpan]').onclick = function () {
         var d = U.bacaForm(f); if (!baru) d.id = g.id;
+        d.tourLeader = edTl.nilai(); d.muthawwif = edMu.nilai();
         var gal = {};
         if (!d.nama) gal.nama = 'Nama grup wajib diisi.'; if (!d.tanggal) gal.tanggal = 'Tanggal berangkat wajib diisi.';
         if (d.tanggalPulang && d.tanggal && d.tanggalPulang < d.tanggal) gal.tanggalPulang = 'Tanggal pulang tidak boleh sebelum tanggal berangkat.';

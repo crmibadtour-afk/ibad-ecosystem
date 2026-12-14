@@ -206,8 +206,8 @@
       if (!o.diam && !o.bingkai && def.perbarui && this.sekarang && this.sekarang.id === r.id && this._ctx && this._ctx.id === r.id && this._ctx.el.isConnected) {
         this.sekarang = r; var cx = this._ctx; cx.arg = r.arg; cx.q = r.q; cx.seq = ++this.seq;
         if (this.saatAktif) this.saatAktif(r, def);
-        try { def.perbarui(cx); } catch (er) { if (W.console) console.error(er); }
-        return;
+        var hasilPerbarui; try { hasilPerbarui = def.perbarui(cx); } catch (er) { if (W.console) console.error(er); }
+        if (hasilPerbarui !== false) return;   /* false = tata letak berubah, render penuh */
       }
       this.sekarang = r; if (this.saatAktif) this.saatAktif(r, def);
       var seq = ++this.seq, wadah = D.createElement('div'); wadah.className = 'isi-hal';

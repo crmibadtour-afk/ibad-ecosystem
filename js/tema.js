@@ -45,31 +45,79 @@
     gaya.textContent = '@font-face{font-family:"Huruf Kantor";src:url(data:' + (f.mime || 'font/' + fmt) + ';base64,' + f.data + ') format("' + fmt + '");font-display:swap;font-weight:100 900;}';
   }
 
+  var GELAP_KARTU = '#1C1C1A';
   function terapkan(t, aset) {
     t = Object.assign({}, BRAND, t || {});
     if (periksa(t).length) t = Object.assign({}, BRAND, { huruf: t.huruf, ukuran: t.ukuran, kepadatan: t.kepadatan, sudut: t.sudut });
-    var r = D.documentElement.style, rgb = hexRgb(t.aksen);
-    r.setProperty('--merek', t.aksen); r.setProperty('--merek-rgb', rgb.join(', '));
-    r.setProperty('--merek-hover', campur(t.aksen, '#FFFFFF', 0.18)); r.setProperty('--merek-tua', campur(t.aksen, '#000000', 0.22));
-    r.setProperty('--merek-teks', teksDiAtas(t.aksen));
-    r.setProperty('--emas-muda', campur(t.aksen, '#FFFFFF', 0.4)); r.setProperty('--emas-lembut', campur(t.aksen, '#FFFFFF', 0.82)); r.setProperty('--emas-sangat', campur(t.aksen, '#FFFFFF', 0.9));
-    r.setProperty('--emas-tua', campur(t.aksen, '#000000', 0.22));
-    r.setProperty('--tinta', t.teks); r.setProperty('--gelap', t.teks); r.setProperty('--latar', t.latar);
-    r.setProperty('--gradasi-rincian', 'linear-gradient(180deg, ' + t.gradasi + ' 0%, ' + campur(t.gradasi, '#FFFFFF', 0.55) + ' 180px, #FFFFFF 460px)');
-    r.setProperty('--r-kartu', Math.max(8, Math.min(28, +t.sudut || 20)) + 'px');
+    var A = t.aksen, rgb = hexRgb(A), brand = A.toUpperCase() === BRAND.aksen;
+    var umum = ['--merek:' + A, '--merek-rgb:' + rgb.join(', '), '--merek-hover:' + campur(A, '#FFFFFF', 0.18), '--merek-teks:' + teksDiAtas(A),
+      '--r-kartu:' + Math.max(8, Math.min(28, +t.sudut || 20)) + 'px'];
     var h = HURUF[t.huruf] || HURUF.avenir; muatGoogleFont(h.gf);
-    r.setProperty('--f-judul', h.css); r.setProperty('--f-isi', h.css);
+    umum.push('--f-judul:' + h.css, '--f-isi:' + h.css);
+    /* mode terang: warna pilihan admin */
+    var terang = ['--merek-tua:' + campur(A, '#000000', 0.22), '--emas-tua:' + campur(A, '#000000', 0.22),
+      '--emas-muda:' + campur(A, '#FFFFFF', 0.4), '--emas-lembut:' + campur(A, '#FFFFFF', 0.82), '--emas-sangat:' + campur(A, '#FFFFFF', 0.9),
+      '--tinta:' + t.teks, '--gelap:' + t.teks, '--latar:' + t.latar,
+      '--gradasi-rincian:linear-gradient(180deg, ' + t.gradasi + ' 0%, ' + campur(t.gradasi, '#FFFFFF', 0.55) + ' 180px, #FFFFFF 460px)'];
+    if (!brand) terang.push('--emas-pilih:' + campur(A, '#FFFFFF', 0.6), '--emas-langkah:' + campur(A, '#FFFFFF', 0.55), '--emas-opsi:' + campur(A, '#FFFFFF', 0.86));
+    /* mode gelap: latar & teks tetap gelap-terang; aksen diturunkan dari warna admin */
+    var gelap = [];
+    if (!brand) {
+      var tuaGelap = kontras(A, GELAP_KARTU) >= 4.5 ? A : campur(A, '#FFFFFF', 0.35);
+      gelap = ['--merek-tua:' + tuaGelap, '--emas-tua:' + tuaGelap, '--merek-lembut:' + campur(A, GELAP_KARTU, 0.84),
+        '--emas-muda:' + campur(A, GELAP_KARTU, 0.62), '--emas-lembut:' + campur(A, GELAP_KARTU, 0.84), '--emas-sangat:' + campur(A, GELAP_KARTU, 0.9),
+        '--emas-pilih:' + campur(A, GELAP_KARTU, 0.76), '--emas-langkah:' + campur(A, GELAP_KARTU, 0.78), '--emas-opsi:' + campur(A, GELAP_KARTU, 0.82),
+        '--sorot-tepi:rgba(' + rgb.join(', ') + ', .55)',
+        '--gradasi-rincian:linear-gradient(180deg, ' + campur(A, GELAP_KARTU, 0.8) + ' 0%, ' + campur(A, GELAP_KARTU, 0.9) + ' 180px, ' + GELAP_KARTU + ' 460px)'];
+    }
+    var gaya = D.getElementById('tema-kustom') || D.head.appendChild(Object.assign(D.createElement('style'), { id: 'tema-kustom' }));
+    gaya.textContent = ':root{' + umum.concat(terang).join(';') + '}' + (gelap.length ? ':root[data-tema="gelap"]{' + gelap.join(';') + '}' : '');
     D.documentElement.dataset.ukuran = t.ukuran || 'sedang';
     D.documentElement.dataset.kepadatan = t.kepadatan || 'lega';
-    var meta = D.querySelector('meta[name="theme-color"]'); if (meta) meta.content = t.latar;
     aset = aset || {};
-    Tema.logo = aset.logo ? aset.logo.url : 'assets/logo-hitam.png';
-    D.querySelectorAll('img[data-logo]').forEach(function (i) { i.src = Tema.logo; });
+    Tema.logoKustom = aset.logo ? aset.logo.url : '';
     var fav = D.querySelector('link[rel="icon"]'); if (fav) fav.href = aset.favicon ? aset.favicon.url : 'assets/favicon.png';
     Tema.latarMasuk = aset.latar ? aset.latar.url : '';
     Tema.aktif = t;
     MR.logo = 'assets/ikon-emas.png';
+    perbaruiWarnaBilah(); pasangLogo();
   }
+
+  /* ---------- mode terang / gelap ---------- */
+  var KUNCI_MODE = 'ibad_tema', mq = W.matchMedia ? W.matchMedia('(prefers-color-scheme: dark)') : null;
+  function mode() { try { var m = localStorage.getItem(KUNCI_MODE); return m === 'terang' || m === 'gelap' ? m : 'sistem'; } catch (e) { return 'sistem'; } }
+  function inginGelap(m) { return m === 'gelap' || (m === 'sistem' && !!(mq && mq.matches)); }
+  function gelap() { return D.documentElement.dataset.tema === 'gelap'; }
+  function logoSrc() { return Tema.logoKustom || (gelap() ? 'assets/logo-putih.png' : 'assets/logo-hitam.png'); }
+  function pasangLogo() {
+    var src = logoSrc(), plat = !!Tema.logoKustom && gelap();
+    D.querySelectorAll('img[data-logo]').forEach(function (i) { if (i.getAttribute('src') !== src) i.src = src; i.classList.toggle('plat', plat); });
+  }
+  function perbaruiWarnaBilah() { var meta = D.querySelector('meta[name="theme-color"]'); if (meta) meta.content = gelap() ? '#121211' : ((Tema.aktif && Tema.aktif.latar) || BRAND.latar); }
+  function pasangTema(g) {
+    D.documentElement.dataset.tema = g ? 'gelap' : 'terang';
+    perbaruiWarnaBilah(); pasangLogo();
+    try { W.dispatchEvent(new CustomEvent('temaberubah', { detail: { gelap: g } })); } catch (e) { }
+  }
+  function gerakBoleh() { return !(W.matchMedia && W.matchMedia('(prefers-reduced-motion: reduce)').matches) && D.documentElement.dataset.animasi !== 'mati'; }
+  /* pindah tema: lingkaran membesar dari tombol yang ditekan (View Transitions); tanpa dukungan → langsung */
+  function aturMode(m, asal) {
+    try { if (m === 'sistem') localStorage.removeItem(KUNCI_MODE); else localStorage.setItem(KUNCI_MODE, m); } catch (e) { }
+    var g = inginGelap(m);
+    if (g === gelap()) { pasangTema(g); return; }
+    if (!D.startViewTransition || !gerakBoleh() || D.hidden) { pasangTema(g); return; }
+    var x = W.innerWidth - 40, y = 36;
+    if (asal && asal.getBoundingClientRect) { var r = asal.getBoundingClientRect(); if (r.width) { x = r.left + r.width / 2; y = r.top + r.height / 2; } }
+    var jari = Math.hypot(Math.max(x, W.innerWidth - x), Math.max(y, W.innerHeight - y));
+    D.documentElement.classList.add('vt-tema');
+    var vt = D.startViewTransition(function () { pasangTema(g); });
+    vt.ready.then(function () {
+      D.documentElement.animate({ clipPath: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + jari + 'px at ' + x + 'px ' + y + 'px)'] },
+        { duration: 620, easing: 'cubic-bezier(.16, 1, .3, 1)', pseudoElement: '::view-transition-new(root)' });
+    }).catch(function () { });
+    vt.finished.then(function () { D.documentElement.classList.remove('vt-tema'); }, function () { D.documentElement.classList.remove('vt-tema'); });
+  }
+  if (mq) { var ikut = function () { if (mode() === 'sistem') pasangTema(mq.matches); }; if (mq.addEventListener) mq.addEventListener('change', ikut); else if (mq.addListener) mq.addListener(ikut); }
 
   /* publik.tampilan disimpan di perangkat agar tampil seketika, lalu diperbarui diam-diam */
   function muat() {
@@ -95,6 +143,9 @@
     }).catch(function () { });
   }
 
-  var Tema = { BRAND: BRAND, HURUF: HURUF, terapkan: terapkan, periksa: periksa, kontras: kontras, teksDiAtas: teksDiAtas, muat: muat, muatFont: muatFont, pasangFontUnggahan: pasangFontUnggahan, logo: 'assets/logo-hitam.png', latarMasuk: '', namaAplikasi: 'IBAD TOUR Ecosystem', aktif: BRAND };
+  var Tema = { BRAND: BRAND, HURUF: HURUF, terapkan: terapkan, periksa: periksa, kontras: kontras, teksDiAtas: teksDiAtas, muat: muat, muatFont: muatFont, pasangFontUnggahan: pasangFontUnggahan,
+    logoKustom: '', latarMasuk: '', namaAplikasi: 'IBAD TOUR Ecosystem', aktif: BRAND, mode: mode, gelap: gelap, aturMode: aturMode, pasangLogo: pasangLogo };
+  Object.defineProperty(Tema, 'logo', { get: logoSrc });
+  pasangTema(inginGelap(mode()));
   W.Tema = Tema;
 })(window, document);

@@ -25,6 +25,21 @@
     return { total: ps.length, lengkap: lengkap, per: per, persen: ps.length ? Math.round(lengkap / ps.length * 100) : 0, jamaah: ps.filter(function (s) { return s.peran === 'JAMAAH'; }).length };
   }
   W.kelengkapanGrup = kelengkapanGrup;
+  /* Tour Leader / Muthawwif: isian grup, atau peserta berperan sama bila belum diisi */
+  var PERAN_PETUGAS = { tourLeader: 'TOUR LEADER', muthawwif: 'MUTHAWWIF' };
+  function petugas(g, k) {
+    var a = B.petugasGrup(g, k);
+    if (a.length) return a;
+    return (Data.T().pesertaGrup.get(g.id) || []).filter(function (s) { return s.peran === PERAN_PETUGAS[k]; })
+      .map(function (s) { var p = DB.t.Profil.get(s.profilId); return p ? { id: p.id, nama: p.nama } : null; }).filter(Boolean);
+  }
+  W.petugasGrup = petugas;
+  function htmlPetugas(daftar) {
+    if (!daftar.length) return '<b>' + U.nilai('') + '</b>';
+    return '<span class="petugas-nilai">' + daftar.map(function (x) {
+      return x.id ? '<a class="tautan" href="#/jamaah/' + e(x.id) + '">' + e(B.judul(x.nama)) + '</a>' : '<span>' + e(B.judul(x.nama)) + (x.hp ? ' <small class="redup angka">' + e(B.fmtHp(x.hp)) + '</small>' : '') + '</span>';
+    }).join('') + '</span>';
+  }
 
   function kartuGrup(g, pilih, terdekat, hari) {
     var k = kelengkapanGrup(g), gelap = terdekat && g.id === terdekat.id;
@@ -80,7 +95,9 @@
       ((Sesi.op() || Sesi.dir()) ? '<button type="button" class="btn kecil" data-g="pdf">' + ikon('file-text', 'kecil') + 'PDF grup</button>' : '') +
       (Sesi.op() ? '<button type="button" class="btn kecil" data-g="ubah">' + ikon('pencil', 'kecil') + 'Ubah grup</button><button type="button" class="btn kecil ikon" data-g="lain" aria-label="Lainnya">' + ikon('ellipsis', 'kecil') + '</button>' : '') + '</div></div>' +
       '<div class="info-grup" style="margin:18px 0"><div><small>Berangkat</small><b>' + e(U.tgl(g.tanggal)) + '</b></div><div><small>Pulang</small><b>' + e(U.tgl(g.tanggalPulang)) + '</b></div><div><small>Paket</small><b>' + U.nilai(g.jenisPaket) + '</b></div>' +
-      '<div><small>Maskapai</small><b>' + U.nilai(g.maskapai) + '</b></div><div><small>Penerbangan</small><b>' + U.nilai(g.penerbangan) + '</b></div><div><small>Hotel</small><b>' + U.nilai(g.hotel) + '</b></div><div><small>PIC</small><b>' + U.nilai(g.pic) + '</b></div>' +
+      '<div><small>Maskapai</small><b>' + U.nilai(g.maskapai) + '</b></div><div><small>Penerbangan</small><b>' + U.nilai(g.penerbangan) + '</b></div>' +
+      '<div><small>Hotel Makkah</small><b>' + U.nilai(g.hotelMakkah || (!g.hotelMadinah ? g.hotel : '')) + '</b></div><div><small>Hotel Madinah</small><b>' + U.nilai(g.hotelMadinah) + '</b></div>' +
+      '<div><small>Tour Leader</small>' + htmlPetugas(petugas(g, 'tourLeader')) + '</div><div><small>Muthawwif</small>' + htmlPetugas(petugas(g, 'muthawwif')) + '</div>' +
       (g.catatan ? '<div style="grid-column:1/-1"><small>Catatan</small><b>' + e(g.catatan) + '</b></div>' : '') + '</div>' +
       '<div class="tab-pil">' + [['peserta', 'Peserta'], ['manifest', 'Manifest'], ['arsip', 'Arsip dokumen']].map(function (x) { return '<button type="button" data-g="tab:' + x[0] + '" class="' + (tab === x[0] ? 'aktif' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>' +
       '<div data-isi-tab></div></div>';
@@ -136,16 +153,31 @@
   }
   function gambarArsip(wadah, g, list) {
     var per = {}; list.filter(function (b) { return b.aktif === 'YA'; }).forEach(function (b) { (per[b.jenis] = per[b.jenis] || []).push(b); });
-    wadah._list = list;
-    var op = Sesi.op(), kat = Object.keys(B.BERKAS_GRUP), ada = kat.filter(function (k) { return per[k] || (k === 'ALBUM' && g.linkOneDrive); }).length;
+    wadah._list = list; wadah._grupId = g.id;
+    var op = Sesi.op(), tanda = B.berkasTanda(g), kat = Object.keys(B.BERKAS_GRUP);
+    var adaK = function (k) { return !!((per[k] || []).length || tanda[k] || (k === 'ALBUM' && g.linkOneDrive)); };
+    var ada = kat.filter(adaK).length;
     wadah.innerHTML = '<div class="ki"><div class="ki-kepala">' + ikon('folder-open') + '<h3>Arsip dokumen grup</h3><span class="chip waktu">' + ada + ' dari ' + kat.length + ' ada</span></div>' +
+      (op ? '<p class="redup teks-kecil" style="margin:-6px 0 6px">Dokumen yang memang tidak ada berkasnya bisa dicentang <b>Ada tanpa berkas</b> agar tetap terhitung, dengan catatan bila perlu.</p>' : '') +
       kat.map(function (k) {
-        var f = per[k] || [], ya = f.length || (k === 'ALBUM' && g.linkOneDrive);
-        return '<div class="arsip-baris"><span class="tanda-ada ' + (ya ? 'ya' : 'tidak') + '">' + ikon(ya ? 'check' : 'x', 'kecil') + '</span><div class="tumbuh"><b>' + e(B.BERKAS_GRUP[k]) + '</b>' +
-          (f.length ? '<div class="baris bungkus" style="margin-top:6px">' + f.map(function (b) { return '<button type="button" class="chip" data-g="lihat:' + e(b.id) + '">' + ikon(b.mime === 'application/pdf' ? 'file-text' : 'image', 'kecil') + e(String(b.nama).replace(/^[^-]+- /, '').slice(0, 42)) + '</button>'; }).join('') + '</div>'
-            : k === 'ALBUM' && g.linkOneDrive ? '<br><a class="tautan teks-kecil" target="_blank" rel="noopener" href="' + e(g.linkOneDrive) + '">Tautan OneDrive</a>' : '<br><small class="redup">Belum ada</small>') + '</div>' +
-          (op ? '<button type="button" class="btn kecil" data-g="unggah:' + k + '">' + ikon('upload', 'kecil') + 'Unggah</button>' : '') + '</div>';
+        var f = per[k] || [], t = tanda[k], ya = adaK(k), hanyaTanda = !f.length && t && !(k === 'ALBUM' && g.linkOneDrive);
+        var cek = op && k !== 'LAINNYA' && (!f.length || t) ? '<label class="cek-tanda"><input type="checkbox" data-tanda-grup="' + k + '"' + (t ? ' checked' : '') + '><span>Ada tanpa berkas</span></label>' : '';
+        return '<div class="arsip-baris"><span class="tanda-ada ' + (hanyaTanda ? 'tanda' : ya ? 'ya' : 'tidak') + '">' + ikon(ya ? 'check' : 'x', 'kecil') + '</span><div class="tumbuh"><b>' + e(B.BERKAS_GRUP[k]) + '</b>' +
+          (f.length ? '<div class="baris bungkus" style="margin-top:6px">' + f.map(function (b) { return '<button type="button" class="chip chip-berkas" data-g="lihat:' + e(b.id) + '">' + ikon(b.mime === 'application/pdf' ? 'file-text' : 'image', 'kecil') + '<span>' + e(String(b.nama).replace(/^[^-]+- /, '').slice(0, 42)) + '</span></button>'; }).join('') + '</div>'
+            : k === 'ALBUM' && g.linkOneDrive ? '<br><a class="tautan teks-kecil" target="_blank" rel="noopener" href="' + e(g.linkOneDrive) + '">Tautan OneDrive</a>' : t ? '' : '<br><small class="redup">Belum ada</small>') +
+          (t ? '<button type="button" class="catatan-tanda-tombol" data-g="tanda-catatan:' + k + '"' + (op ? '' : ' disabled') + '>' + U.htmlTanda(t) + '</button>' : '') + '</div>' +
+          '<div class="aksi-arsip">' + cek + (op ? '<button type="button" class="btn kecil" data-g="unggah:' + k + '">' + ikon('upload', 'kecil') + 'Unggah</button>' : '') + '</div></div>';
       }).join('') + '</div>';
+    if (!wadah._tandaTerpasang) {
+      wadah._tandaTerpasang = true;
+      wadah.addEventListener('click', function (ev) {
+        var c = ev.target.closest('input[data-tanda-grup]'); if (!c) return;
+        ev.preventDefault();
+        var G = DB.t.Grup.get(wadah._grupId); if (!G) return;
+        var k = c.getAttribute('data-tanda-grup'), t = B.berkasTanda(G)[k];
+        U.tandaBerkas({ pemilik: 'GRUP', pemilikId: G.id, jenis: k, label: B.BERKAS_GRUP[k], tanda: t, ada: !t }).then(function (r) { if (r && wadah.isConnected) gambarArsip(wadah, DB.t.Grup.get(G.id), wadah._list || []); });
+      });
+    }
   }
 
   /* tampilan pemeriksaan: semua grup satu tahun × kategori dokumen */
@@ -158,7 +190,7 @@
         grup.map(function (g) {
           var ada = B.berkasAda(g);
           return '<tr><td><a class="tautan" href="#/grup/' + e(g.id) + '"><b>' + e(g.nama) + '</b></a><br><small class="redup">' + e(B.fmtTanggal(g.tanggal, 'pendek')) + '</small></td>' +
-            kat.map(function (k) { var ya = ada.indexOf(k) > -1 || (k === 'ALBUM' && g.linkOneDrive); return '<td class="c"><span class="tanda-ada ' + (ya ? 'ya' : 'tidak') + '" style="margin:auto">' + ikon(ya ? 'check' : 'x', 'kecil') + '</span></td>'; }).join('') +
+            kat.map(function (k) { var ya = ada.indexOf(k) > -1 || (k === 'ALBUM' && g.linkOneDrive), t = B.berkasTanda(g)[k]; return '<td class="c"><span class="tanda-ada ' + (t && ya ? 'tanda' : ya ? 'ya' : 'tidak') + '" style="margin:auto"' + (t ? ' title="Ditandai ada tanpa berkas' + (t.c ? ': ' + e(t.c) : '') + '"' : '') + '>' + ikon(ya ? 'check' : 'x', 'kecil') + '</span></td>'; }).join('') +
             '<td class="c">' + (g.linkOneDrive ? '<a class="btn kecil" target="_blank" rel="noopener" href="' + e(g.linkOneDrive) + '">Buka</a>' : '—') + '</td></tr>';
         }).join('') + '</tbody></table></div></div>' : U.kosong('plane-takeoff', 'Tidak ada grup pada ' + tahun)) + '</div>';
   }
@@ -175,6 +207,10 @@
     if (j === 'peserta') return ubahPeserta(g, arg);
     if (j === 'lihat') { var list = (w.querySelector('[data-arsip]') || {})._list || [], b = list.filter(function (x) { return x.id === arg; })[0]; if (b) U.lihatBerkas(b); return; }
     if (j === 'unggah') return unggahArsip(w, g, arg);
+    if (j === 'tanda-catatan') {
+      if (!Sesi.op()) return;
+      return U.tandaBerkas({ pemilik: 'GRUP', pemilikId: g.id, jenis: arg, label: B.BERKAS_GRUP[arg], tanda: B.berkasTanda(g)[arg], ada: true }).then(function (r) { var a = w.querySelector('[data-arsip]'); if (r && a) gambarArsip(a, DB.t.Grup.get(g.id), a._list || []); });
+    }
     if (j === 'lain') {
       U.menuTarik(el, [
         { label: 'Ubah grup', ikon: 'pencil', fn: function () { FormGrup.buka(g); } },

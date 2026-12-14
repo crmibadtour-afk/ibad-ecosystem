@@ -22,6 +22,7 @@
     if (rel) { var x = DB.t.Profil.get(rel.lain); return (rel.jenis + ' ' + (x ? x.nama : '')).toUpperCase(); }
     return 'JAMAAH';
   }
+  function namaPetugas(g, k) { return (W.petugasGrup ? W.petugasGrup(g, k) : B.petugasGrup(g, k)).map(function (x) { return up(x.nama); }).join(', '); }
   function periode(g) {
     var a = B.keDate(g.tanggal), b = B.keDate(g.tanggalPulang);
     if (!a) return '';
@@ -50,10 +51,12 @@
             { judul: 'DATE OF ISSUED', lebar: 13, jenis: 'tanggal' }, { judul: 'DATE OF EXPIRED', lebar: 13, jenis: 'tanggal' }, { judul: 'RELATION', lebar: 22 }],
           baris: rows.map(function (r, i) { var p = r.p; return [i + 1, up(p.nama), p.nik || '', p.jk === 'L' ? 'M' : p.jk === 'P' ? 'F' : '', up(p.tempatLahir), p.tglLahir, up(p.alamat), p.paspor || '', up(p.pasporKota), p.pasporTerbit, p.pasporHabis, relasi(g, r, idGrup)]; }) };
       } },
-    visa: { nama: 'Visa', ket: 'Penerbangan, hotel, PIC, usia, paspor, hubungan', wajib: ['nama', 'jk', 'tglLahir', 'paspor', 'pasporTerbit', 'pasporHabis'],
+    visa: { nama: 'Visa', ket: 'Penerbangan, hotel, Tour Leader, Muthawwif, usia, paspor, hubungan', wajib: ['nama', 'jk', 'tglLahir', 'paspor', 'pasporTerbit', 'pasporHabis'],
       buat: function (g, rows, idGrup) {
         return { sheet: 'MANIFEST VISA', judul: ['MANIFEST VISA UMRAH', up(g.nama) + ' · ' + periode(g)],
-          info: ['Penerbangan : ' + ([g.maskapai, g.penerbangan].filter(Boolean).join(' ') || '-'), 'Hotel : ' + (g.hotel || '-'), 'PIC / Pembimbing : ' + (g.pic || '-')],
+          info: ['Penerbangan : ' + ([g.maskapai, g.penerbangan].filter(Boolean).join(' ') || '-'),
+            'Hotel Makkah : ' + (g.hotelMakkah || (!g.hotelMadinah ? g.hotel : '') || '-'), 'Hotel Madinah : ' + (g.hotelMadinah || '-'),
+            'Tour Leader : ' + (namaPetugas(g, 'tourLeader') || '-'), 'Muthawwif : ' + (namaPetugas(g, 'muthawwif') || '-')],
           kolom: [{ judul: 'NO', lebar: 5, jenis: 'angka' }, { judul: 'FULL NAME', lebar: 32 }, { judul: 'TITLE', lebar: 7, tengah: 1 }, { judul: 'AGE', lebar: 6, jenis: 'angka' }, { judul: 'DATE OF BIRTH', lebar: 13, jenis: 'tanggal' },
             { judul: 'PASSPORT NO', lebar: 14, tengah: 1 }, { judul: 'DATE OF ISSUE', lebar: 13, jenis: 'tanggal' }, { judul: 'DATE OF EXPIRY', lebar: 13, jenis: 'tanggal' }, { judul: 'PLACE OF ISSUE', lebar: 16 }, { judul: 'RELATION', lebar: 24 }],
           baris: rows.map(function (r, i) { var p = r.p, u = B.usia(p.tglLahir, g.tanggal); return [i + 1, up(p.nama), judulSapa(p, g.tanggal), u == null ? '' : u, p.tglLahir, p.paspor || '', p.pasporTerbit, p.pasporHabis, up(p.pasporKota), relasi(g, r, idGrup)]; }) };

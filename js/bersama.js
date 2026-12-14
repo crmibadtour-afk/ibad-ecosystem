@@ -234,6 +234,10 @@ var Bersama = (function () {
   ];
   function adaIsian(p, k) { return k === 'nik' ? nikValid(p.nik) : !!s(p[k]); }
   function berkasAda(p) { return s(p.berkasAda).split(',').filter(Boolean); }
+  /* berkas yang ditandai "ada" tanpa unggahan: { JENIS: { c: catatan, u: user, w: waktu } } */
+  function berkasTanda(p) { var t = s(p && p.berkasTanda); if (!t) return {}; try { var o = JSON.parse(t); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } }
+  /* Tour Leader / Muthawwif grup: [{ id?, nama, hp? }] */
+  function petugasGrup(g, k) { var t = s(g && g[k]); if (!t) return []; try { var a = JSON.parse(t); return Array.isArray(a) ? a.filter(function (x) { return x && x.nama; }) : []; } catch (e) { return []; } }
   /* skor 0-100: 60% isian wajib + HP, 40% berkas utama */
   function hitungSkor(p) {
     var isian = ISIAN_LENGKAP.filter(function (x) { return adaIsian(p, x[0]); }).length + (hpValid(p.hp) ? 1 : 0);
@@ -459,7 +463,7 @@ var Bersama = (function () {
     normJk: normJk, normHp: normHp, hpValid: hpValid, hp62: hp62, fmtHp: fmtHp, samarkanNik: samarkanNik, samarkanPaspor: samarkanPaspor,
     iso: iso, parseTanggal: parseTanggal, hariIni: hariIni, keDate: keDate, tambahBulan: tambahBulan, tambahHari: tambahHari, selisihHari: selisihHari,
     fmtTanggal: fmtTanggal, usia: usia, kabisat: kabisat, tglUltah: tglUltah, wilayah: wilayah,
-    hitungSkor: hitungSkor, daftarKurang: daftarKurang, statusData: statusData, berkasAda: berkasAda, validasiProfil: validasiProfil,
+    hitungSkor: hitungSkor, daftarKurang: daftarKurang, statusData: statusData, berkasAda: berkasAda, berkasTanda: berkasTanda, petugasGrup: petugasGrup, validasiProfil: validasiProfil,
     adalahAlumni: adalahAlumni, labelProfil: labelProfil, tahapan: tahapan, cekPaspor: cekPaspor, kebalikan: kebalikan,
     normJudul: normJudul, tebakKolom: tebakKolom, tebakIsi: tebakIsi, cariBarisJudul: cariBarisJudul, tebakPeriode: tebakPeriode,
     bacaRelasi: bacaRelasi, bacaLabelBerangkat: bacaLabelBerangkat, sapaan: sapaan, isiTemplate: isiTemplate
