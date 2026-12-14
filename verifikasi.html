@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#282828">
+  <meta name="robots" content="noindex">
+  <title>Verifikasi Dokumen · IBAD TOUR</title>
+  <link rel="icon" href="assets/favicon.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,400;6..12,700;6..12,800&display=swap">
+  <style>
+    *{box-sizing:border-box} body{margin:0;font:15px/1.55 "Avenir Next Arabic","Avenir Next",Avenir,"Nunito Sans",system-ui,sans-serif;color:#282828;background:#282828;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:20px;
+      background-image:radial-gradient(circle at 50% 50%,transparent 30px,rgba(255,255,255,.045) 31px,transparent 32.5px),radial-gradient(circle at 50% 50%,transparent 30px,rgba(255,255,255,.045) 31px,transparent 32.5px);background-size:64px 64px;background-position:0 0,32px 32px}
+    .kartu{width:min(460px,100%);background:#fff;border-radius:24px;padding:32px 28px;box-shadow:0 40px 80px -30px rgba(0,0,0,.6)}
+    .logo{height:46px;display:block;margin:0 auto 18px}
+    h1{font-size:22px;font-weight:800;text-align:center;margin:0 0 4px} .sub{color:#666;text-align:center;font-size:13px;margin:0 0 22px}
+    .status{display:flex;gap:12px;align-items:center;border-radius:16px;padding:14px 16px;font-weight:700;margin-bottom:18px}
+    .ok{background:#DCFCE7;color:#166534} .tidak{background:#FEE2E2;color:#991B1B} .tunggu{background:#FAF3D6;color:#6B5A12}
+    .status svg{width:26px;height:26px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+    dl{display:grid;grid-template-columns:auto 1fr;gap:10px 16px;margin:0} dt{color:#666;font-size:13px} dd{margin:0;font-weight:700;text-align:right;word-break:break-word}
+    .kaki{margin-top:22px;padding-top:14px;border-top:1px solid #eee;color:#666;font-size:12px;text-align:center}
+  </style>
+</head>
+<body>
+  <main class="kartu">
+    <img class="logo" src="assets/logo-hitam.png" alt="IBAD TOUR">
+    <h1>Verifikasi Dokumen</h1>
+    <p class="sub">Perjalanan Penuh Cinta</p>
+    <div id="hasil"><div class="status tunggu"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Memeriksa kode verifikasi…</span></div></div>
+    <p class="kaki">PT. Ibadurrahman Tur Indonesia · www.ibadtour.com<br>0811 355 567 (Admin 1) · 0811 315 446 (Admin 2)</p>
+  </main>
+  <script src="js/config.js?v=1.0.0"></script>
+  <script>
+  (function () {
+    var w = document.getElementById('hasil');
+    function e(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    var ok = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>', no = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15 9-6 6M9 9l6 6"/></svg>';
+    var k = new URLSearchParams(location.search).get('k') || '';
+    if (!/^[A-Za-z0-9]{20}$/.test(k)) { w.innerHTML = '<div class="status tidak">' + no + '<span>Kode verifikasi tidak sah atau tidak lengkap.</span></div>'; return; }
+    fetch(window.CONFIG.GAS_URL + '?action=verifikasi.cek&k=' + encodeURIComponent(k), { redirect: 'follow' }).then(function (r) { return r.json(); }).then(function (res) {
+      var d = res && res.data;
+      if (!res || !res.ok || !d) throw new Error('Layanan verifikasi tidak menjawab.');
+      if (!d.valid) { w.innerHTML = '<div class="status tidak">' + no + '<span>' + e(d.pesan || 'Dokumen tidak berlaku.') + '</span></div>'; return; }
+      var tgl = String(d.terbit || '').slice(0, 10).split('-').reverse().join('-');
+      w.innerHTML = '<div class="status ok">' + ok + '<span>Dokumen asli dan tercatat di sistem IBAD TOUR.</span></div>' +
+        '<dl><dt>Jenis</dt><dd>' + e(d.jenis) + '</dd><dt>Nomor</dt><dd>' + e(d.nomor) + '</dd><dt>Atas nama</dt><dd>' + e(d.nama) + '</dd><dt>ID profil</dt><dd>' + e(d.profilId) + '</dd><dt>Diterbitkan</dt><dd>' + e(tgl) + '</dd><dt>Penerbit</dt><dd>' + e(d.penerbit) + '</dd><dt>Sidik dokumen</dt><dd style="font-family:monospace;font-size:12px">' + e(d.sidik) + '</dd></dl>';
+    }).catch(function (er) { w.innerHTML = '<div class="status tidak">' + no + '<span>' + e(er.message || 'Gagal memeriksa. Coba lagi.') + '</span></div>'; });
+  })();
+  </script>
+</body>
+</html>

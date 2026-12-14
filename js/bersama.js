@@ -1,0 +1,468 @@
+/* =====================================================================
+ * bersama.js — Logika bersama IBAD TOUR Ecosystem
+ * Dipakai DUA tempat dengan isi yang sama persis:
+ *   - frontend : js/bersama.js
+ *   - backend  : 18_Bersama.gs (salinan berkas ini)
+ * Isinya fungsi murni: normalisasi, validasi NIK/paspor, tanggal,
+ * kelengkapan data, label turunan, hubungan keluarga, pengenalan kolom Excel.
+ * Jangan memakai window/document/SpreadsheetApp di berkas ini.
+ * ===================================================================== */
+var Bersama = (function () {
+  'use strict';
+
+  var BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  var BULAN_P = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  var HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  /* nama bulan Indonesia & Inggris (untuk membaca teks tanggal dan label Google Kontak) */
+  var PETA_BULAN = {
+    JAN: 1, JANUARI: 1, JANUARY: 1, FEB: 2, FEBRUARI: 2, FEBRUARY: 2, PEB: 2, MAR: 3, MARET: 3, MARCH: 3,
+    APR: 4, APRIL: 4, MEI: 5, MAY: 5, JUN: 6, JUNI: 6, JUNE: 6, JUL: 7, JULI: 7, JULY: 7,
+    AGU: 8, AGS: 8, AGT: 8, AGUSTUS: 8, AUG: 8, AUGUST: 8, SEP: 9, SEPT: 9, SEPTEMBER: 9,
+    OKT: 10, OKTOBER: 10, OCT: 10, OCTOBER: 10, NOV: 11, NOPEMBER: 11, NOVEMBER: 11,
+    DES: 12, DESEMBER: 12, DEC: 12, DECEMBER: 12
+  };
+
+  /* ---------------- Teks & nama ---------------- */
+  function s(v) { return v == null ? '' : String(v).trim(); }
+  function normTeks(v) {
+    return s(v).toUpperCase().replace(/[‘’`´]/g, "'").replace(/[^A-Z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  /* gelar & sapaan dibuang hanya untuk pencocokan, bukan untuk disimpan */
+  var GELAR = /^(H|HJ|HAJI|HAJJAH|HJH|IR|DR|DRS|DRA|PROF|USTADZ|UST|USTADZAH|KH|NY|NYONYA|TN|TUAN|BPK|BAPAK|BP|IBU|IB|SDR|SDRI|MR|MRS|MS|MISS|ALM|ALMH|AN)$/;
+  var GELAR_BLKG = /^(S|SE|SH|SPD|SPDI|SAG|SKOM|SKM|SKED|SPSI|SSOS|SST|ST|STP|SP|SPT|SS|SIP|SIKOM|SFARM|SGZ|AMD|AMK|AMKEB|MM|MPD|MSI|MKES|MH|MT|MA|MAG|MKOM|MBA|DR|SPOG|SPA|SPB|SPPD|SPKK|SPM|APT|NS|BSC|LC)$/;
+  function normNama(v) {
+    var t = s(v).toUpperCase().replace(/\(.*?\)/g, ' ');
+    /* "SITI AMINAH, S.PD" → buang bagian setelah koma (gelar belakang) */
+    var koma = t.split(','); t = koma[0];
+    var kata = t.replace(/[^A-Z' ]+/g, ' ').replace(/'/g, '').split(/\s+/).filter(Boolean);
+    var hasil = kata.filter(function (k, i) {
+      if (GELAR.test(k) && kata.length > 1) return false;
+      if (i > 0 && GELAR_BLKG.test(k) && i === kata.length - 1 && kata.length > 2) return false;
+      return true;
+    });
+    return hasil.join(' ');
+  }
+  function levenshtein(a, b) {
+    if (a === b) return 0; if (!a.length) return b.length; if (!b.length) return a.length;
+    var v0 = [], v1 = [], i, j;
+    for (i = 0; i <= b.length; i++) v0[i] = i;
+    for (i = 0; i < a.length; i++) {
+      v1[0] = i + 1;
+      for (j = 0; j < b.length; j++) v1[j + 1] = Math.min(v1[j] + 1, v0[j + 1] + 1, v0[j] + (a[i] === b[j] ? 0 : 1));
+      for (j = 0; j <= b.length; j++) v0[j] = v1[j];
+    }
+    return v1[b.length];
+  }
+  /* kemiripan nama 0..1 — gabungan kata yang sama dan jarak huruf */
+  function kemiripan(a, b) {
+    a = normNama(a); b = normNama(b);
+    if (!a || !b) return 0; if (a === b) return 1;
+    var ka = a.split(' '), kb = b.split(' '), sama = 0;
+    ka.forEach(function (k) { if (kb.indexOf(k) > -1) sama++; });
+    var jaccard = sama / (ka.length + kb.length - sama);
+    var lev = 1 - levenshtein(a, b) / Math.max(a.length, b.length);
+    /* nama panggilan: "SITI" cocok sebagian dengan "SITI AMINAH" */
+    var awal = (a.indexOf(b) === 0 || b.indexOf(a) === 0) ? 0.82 : 0;
+    return Math.max(jaccard * 0.55 + lev * 0.45, awal);
+  }
+  function inisial(nama) {
+    var k = normNama(nama).split(' ').filter(Boolean);
+    if (!k.length) return '?';
+    return (k[0][0] + (k.length > 1 ? k[k.length - 1][0] : (k[0][1] || ''))).toUpperCase();
+  }
+  function judul(v) { return s(v).toLowerCase().replace(/(^|[\s\-'.(\/])([a-z])/g, function (m, p, c) { return p + c.toUpperCase(); }); }
+
+  /* ---------------- Identitas ---------------- */
+  function normNik(v) {
+    if (typeof v === 'number') v = v.toFixed(0);
+    return s(v).replace(/[^0-9]/g, '');
+  }
+  function nikValid(v) { return /^\d{16}$/.test(s(v)); }
+  /* digit 7-12 NIK = tgl lahir (DD+40 utk perempuan), bulan, 2 digit tahun */
+  function nikInfo(nik) {
+    nik = normNik(nik); if (!nikValid(nik)) return null;
+    var dd = +nik.substr(6, 2), mm = +nik.substr(8, 2), yy = nik.substr(10, 2), jk = 'L';
+    if (dd > 40) { dd -= 40; jk = 'P'; }
+    if (dd < 1 || dd > 31 || mm < 1 || mm > 12) return { jk: jk, sah: false, prov: nik.substr(0, 2), kab: nik.substr(0, 4) };
+    return { jk: jk, dd: dd, mm: mm, yy: yy, sah: true, prov: nik.substr(0, 2), kab: nik.substr(0, 4) };
+  }
+  function normPaspor(v) { return s(v).toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+  function pasporValid(v) { return /^[A-Z0-9]{6,9}$/.test(normPaspor(v)) && /\d{5,}/.test(normPaspor(v)); }
+  function pasporIndonesia(v) { return /^[A-Z]{1,2}\d{6,7}$/.test(normPaspor(v)); }
+  function normJk(v) {
+    var t = normTeks(v).replace(/\s/g, '');
+    if (!t) return '';
+    if (/^(L|LK|LAKI|LAKILAKI|PRIA|M|MALE|MR|LELAKI|COWOK)$/.test(t)) return 'L';
+    if (/^(P|PR|PEREMPUAN|WANITA|F|FEMALE|MRS|MS|MISS|CEWEK)$/.test(t)) return 'P';
+    return '';
+  }
+  /* HP disimpan "08…" ; "62…"/"+62…" dinormalisasi; angka hilang 0 di depan diperbaiki */
+  function normHp(v) {
+    if (typeof v === 'number') v = v.toFixed(0);
+    var t = s(v).replace(/[^0-9+]/g, '');
+    if (!t) return '';
+    t = t.replace(/^\+/, '');
+    if (t.indexOf('62') === 0) t = '0' + t.slice(2);
+    else if (t.indexOf('8') === 0) t = '0' + t;
+    return /^0\d{8,13}$/.test(t) ? t : '';
+  }
+  function hpValid(v) { return /^08\d{7,12}$/.test(normHp(v)); }
+  function hp62(v) { var h = normHp(v); return h ? '62' + h.slice(1) : ''; }
+  function fmtHp(v) {
+    var h = normHp(v); if (!h) return s(v);
+    return h.replace(/^(\d{4})(\d{4})(\d{0,5})$/, function (m, a, b, c) { return a + '-' + b + (c ? '-' + c : ''); });
+  }
+  function samarkanNik(v) { v = s(v); return v.length >= 8 ? v.slice(0, 4) + '••••••' + v.slice(-4) : v; }
+  function samarkanPaspor(v) { v = s(v); return v.length >= 5 ? v.slice(0, 1) + '•••••' + v.slice(-2) : v; }
+
+  /* ---------------- Tanggal (disimpan "YYYY-MM-DD") ---------------- */
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function iso(y, m, d) {
+    y = +y; m = +m; d = +d;
+    if (!y || !m || !d || m < 1 || m > 12 || d < 1 || d > 31) return '';
+    var t = new Date(Date.UTC(y, m - 1, d));
+    if (t.getUTCFullYear() !== y || t.getUTCMonth() !== m - 1 || t.getUTCDate() !== d) return '';
+    return y + '-' + pad(m) + '-' + pad(d);
+  }
+  function tahun2(yy, masaDepan) {
+    yy = +yy; var kini = new Date().getFullYear() % 100;
+    if (masaDepan) return 2000 + yy;            /* tanggal habis paspor selalu 20xx */
+    return yy > kini ? 1900 + yy : 2000 + yy;
+  }
+  /* v: Date | nomor seri Excel | teks. masaDepan=true untuk tanggal habis paspor */
+  function parseTanggal(v, masaDepan) {
+    if (v == null || v === '') return '';
+    if (Object.prototype.toString.call(v) === '[object Date]') {
+      if (isNaN(v.getTime())) return '';
+      /* Date dari Sheets/SheetJS: ambil komponen lokal (tanggal kalender) */
+      return iso(v.getFullYear(), v.getMonth() + 1, v.getDate());
+    }
+    if (typeof v === 'number') {
+      if (v > 59 && v < 80000) { var t = new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 864e5); return iso(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate()); }
+      return '';
+    }
+    var x = s(v).toUpperCase().replace(/\s+/g, ' ');
+    var m;
+    if ((m = x.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/))) return iso(m[1], m[2], m[3]);
+    if ((m = x.match(/^(\d{1,2})[-\/. ](\d{1,2})[-\/. ](\d{2,4})$/))) return iso(m[3].length === 2 ? tahun2(m[3], masaDepan) : m[3], m[2], m[1]);
+    if ((m = x.match(/^(\d{1,2})[-\/. ]?([A-Z]{3,9})[-\/., ]*(\d{2,4})$/))) {
+      var b = PETA_BULAN[m[2]]; if (!b) return '';
+      return iso(m[3].length === 2 ? tahun2(m[3], masaDepan) : m[3], b, m[1]);
+    }
+    if ((m = x.match(/^([A-Z]{3,9}) (\d{1,2}),? (\d{4})$/))) { var b2 = PETA_BULAN[m[1]]; return b2 ? iso(m[3], b2, m[2]) : ''; }
+    if (/^\d{5}$/.test(x)) return parseTanggal(+x, masaDepan);
+    return '';
+  }
+  function hariIni(zonaOffsetMenit) {
+    /* tanggal kalender WIB (UTC+7) tanpa bergantung zona perangkat/server */
+    var off = zonaOffsetMenit == null ? 420 : zonaOffsetMenit;
+    var t = new Date(Date.now() + off * 6e4);
+    return iso(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate());
+  }
+  function keDate(isoStr) { var p = s(isoStr).split('-'); return p.length === 3 ? new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])) : null; }
+  function tambahBulan(isoStr, n) {
+    var d = keDate(isoStr); if (!d) return '';
+    var y = d.getUTCFullYear(), m = d.getUTCMonth() + n, hari = d.getUTCDate();
+    var akhir = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    var t = new Date(Date.UTC(y, m, Math.min(hari, akhir)));
+    return iso(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate());
+  }
+  function tambahHari(isoStr, n) { var d = keDate(isoStr); if (!d) return ''; d = new Date(d.getTime() + n * 864e5); return iso(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()); }
+  function selisihHari(a, b) { var x = keDate(a), y = keDate(b); return x && y ? Math.round((y - x) / 864e5) : null; }
+  function fmtTanggal(isoStr, gaya) {
+    var d = keDate(isoStr); if (!d) return s(isoStr);
+    var tg = d.getUTCDate(), bl = d.getUTCMonth(), th = d.getUTCFullYear();
+    if (gaya === 'pendek') return tg + ' ' + BULAN_P[bl] + ' ' + th;
+    if (gaya === 'angka') return pad(tg) + '/' + pad(bl + 1) + '/' + th;
+    if (gaya === 'manifest') return pad(tg) + '-' + pad(bl + 1) + '-' + th;
+    if (gaya === 'hari') return HARI[d.getUTCDay()] + ', ' + tg + ' ' + BULAN[bl] + ' ' + th;
+    return tg + ' ' + BULAN[bl] + ' ' + th;
+  }
+  function usia(tglLahir, ref) {
+    var a = keDate(tglLahir), b = keDate(ref || hariIni()); if (!a || !b) return null;
+    var u = b.getUTCFullYear() - a.getUTCFullYear();
+    if (b.getUTCMonth() < a.getUTCMonth() || (b.getUTCMonth() === a.getUTCMonth() && b.getUTCDate() < a.getUTCDate())) u--;
+    return u;
+  }
+  function kabisat(y) { return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0; }
+  /* tanggal ulang tahun pada tahun y. Lahir 29 Feb → 28 Feb di tahun biasa */
+  function tglUltah(tglLahir, y) {
+    var p = s(tglLahir).split('-'); if (p.length !== 3) return '';
+    var m = +p[1], d = +p[2];
+    if (m === 2 && d === 29 && !kabisat(y)) d = 28;
+    return iso(y, m, d);
+  }
+
+  /* ---------------- Wilayah dari NIK (Jawa Timur, kode BPS) ---------------- */
+  var KAB_JATIM = { '3501': 'Kab. Pacitan', '3502': 'Kab. Ponorogo', '3503': 'Kab. Trenggalek', '3504': 'Kab. Tulungagung', '3505': 'Kab. Blitar', '3506': 'Kab. Kediri', '3507': 'Kab. Malang', '3508': 'Kab. Lumajang', '3509': 'Kab. Jember', '3510': 'Kab. Banyuwangi', '3511': 'Kab. Bondowoso', '3512': 'Kab. Situbondo', '3513': 'Kab. Probolinggo', '3514': 'Kab. Pasuruan', '3515': 'Kab. Sidoarjo', '3516': 'Kab. Mojokerto', '3517': 'Kab. Jombang', '3518': 'Kab. Nganjuk', '3519': 'Kab. Madiun', '3520': 'Kab. Magetan', '3521': 'Kab. Ngawi', '3522': 'Kab. Bojonegoro', '3523': 'Kab. Tuban', '3524': 'Kab. Lamongan', '3525': 'Kab. Gresik', '3526': 'Kab. Bangkalan', '3527': 'Kab. Sampang', '3528': 'Kab. Pamekasan', '3529': 'Kab. Sumenep', '3571': 'Kota Kediri', '3572': 'Kota Blitar', '3573': 'Kota Malang', '3574': 'Kota Probolinggo', '3575': 'Kota Pasuruan', '3576': 'Kota Mojokerto', '3577': 'Kota Madiun', '3578': 'Kota Surabaya', '3579': 'Kota Batu' };
+  var PROVINSI = { '11': 'Aceh', '12': 'Sumatera Utara', '13': 'Sumatera Barat', '14': 'Riau', '15': 'Jambi', '16': 'Sumatera Selatan', '17': 'Bengkulu', '18': 'Lampung', '19': 'Kepulauan Bangka Belitung', '21': 'Kepulauan Riau', '31': 'DKI Jakarta', '32': 'Jawa Barat', '33': 'Jawa Tengah', '34': 'DI Yogyakarta', '35': 'Jawa Timur', '36': 'Banten', '51': 'Bali', '52': 'Nusa Tenggara Barat', '53': 'Nusa Tenggara Timur', '61': 'Kalimantan Barat', '62': 'Kalimantan Tengah', '63': 'Kalimantan Selatan', '64': 'Kalimantan Timur', '65': 'Kalimantan Utara', '71': 'Sulawesi Utara', '72': 'Sulawesi Tengah', '73': 'Sulawesi Selatan', '74': 'Sulawesi Tenggara', '75': 'Gorontalo', '76': 'Sulawesi Barat', '81': 'Maluku', '82': 'Maluku Utara' };
+  /* Kabupaten dari teks alamat ("KAB. JEMBER", "KOTA SURABAYA"), cadangan dari kode NIK */
+  function wilayah(alamat, nik) {
+    var a = normTeks(alamat), m = a.match(/\b(KAB(?:UPATEN)?|KOTA)\s+([A-Z]+(?: [A-Z]+)?)\s*$/) || a.match(/\b(KAB(?:UPATEN)?)\s+([A-Z]+)/);
+    var kab = '', prov = '', jkt = a.match(/\bJAKARTA (PUSAT|UTARA|BARAT|SELATAN|TIMUR)\b/);
+    if (m) kab = (m[1].indexOf('KAB') === 0 ? 'Kab. ' : 'Kota ') + judul(m[2]);
+    else if (jkt) { kab = 'Kota Jakarta ' + judul(jkt[1]); prov = 'DKI Jakarta'; }
+    else {
+      /* nama kabupaten/kota Jawa Timur yang tertulis di alamat */
+      Object.keys(KAB_JATIM).some(function (k) {
+        var nm = KAB_JATIM[k].replace(/^(Kab\.|Kota) /, '').toUpperCase();
+        if ((' ' + a + ' ').indexOf(' ' + nm + ' ') > -1 && a.lastIndexOf(nm) > a.length / 2) { kab = KAB_JATIM[k].indexOf('Kota') === 0 ? KAB_JATIM[k] : 'Kab. ' + judul(nm); return true; }
+        return false;
+      });
+    }
+    if (kab && prov) return { kabupaten: kab, provinsi: prov };
+    var info = nikValid(normNik(nik)) ? normNik(nik) : '';
+    if (!kab && info && KAB_JATIM[info.substr(0, 4)]) kab = KAB_JATIM[info.substr(0, 4)];
+    if (info && PROVINSI[info.substr(0, 2)]) prov = PROVINSI[info.substr(0, 2)];
+    return { kabupaten: kab, provinsi: prov };
+  }
+
+  /* ---------------- Kelengkapan ---------------- */
+  var BERKAS_UTAMA = ['KTP', 'KK', 'PASPOR', 'FOTO', 'VAKSIN'];
+  var BERKAS_PROFIL = {
+    KTP: 'KTP', KK: 'KK', PASPOR: 'Paspor', FOTO: 'Foto', VAKSIN: 'Kartu vaksin',
+    PERJANJIAN: 'Surat perjanjian', TABUNGAN: 'Buku tabungan', LAINNYA: 'Lainnya'
+  };
+  var BERKAS_GRUP = {
+    TIKET: 'Tiket pesawat', VISA: 'Visa', HOTEL: 'Confirmation letter hotel', SISKOPATUH: 'SISKOPATUH',
+    ASURANSI: 'Polis asuransi', VAKSIN: 'Vaksin', ALBUM: 'Album Umrah', ITINERARY: 'Itinerary',
+    ROOMLIST: 'Room list & denah bus', LAINNYA: 'Lainnya'
+  };
+  var ISIAN_LENGKAP = [
+    ['nama', 'Nama lengkap'], ['jk', 'Jenis kelamin'], ['nik', 'NIK'], ['tempatLahir', 'Tempat lahir'], ['tglLahir', 'Tanggal lahir'],
+    ['alamat', 'Alamat'], ['paspor', 'Nomor paspor'], ['pasporTerbit', 'Tanggal terbit paspor'], ['pasporHabis', 'Tanggal habis paspor']
+  ];
+  function adaIsian(p, k) { return k === 'nik' ? nikValid(p.nik) : !!s(p[k]); }
+  function berkasAda(p) { return s(p.berkasAda).split(',').filter(Boolean); }
+  /* skor 0-100: 60% isian wajib + HP, 40% berkas utama */
+  function hitungSkor(p) {
+    var isian = ISIAN_LENGKAP.filter(function (x) { return adaIsian(p, x[0]); }).length + (hpValid(p.hp) ? 1 : 0);
+    var ada = berkasAda(p), b = BERKAS_UTAMA.filter(function (j) { return ada.indexOf(j) > -1 || (j === 'FOTO' && s(p.fotoId)); }).length;
+    return Math.round((isian / (ISIAN_LENGKAP.length + 1)) * 60 + (b / BERKAS_UTAMA.length) * 40);
+  }
+  function daftarKurang(p) {
+    var out = [];
+    ISIAN_LENGKAP.forEach(function (x) { if (!adaIsian(p, x[0])) out.push(x[1]); });
+    if (!hpValid(p.hp)) out.push('Nomor HP');
+    var ada = berkasAda(p);
+    BERKAS_UTAMA.forEach(function (j) { if (ada.indexOf(j) < 0 && !(j === 'FOTO' && s(p.fotoId))) out.push('Berkas ' + BERKAS_PROFIL[j]); });
+    return out;
+  }
+  /* LENGKAP bila isian identitas & paspor lengkap; PERLU_DICEK bila ada temuan terbuka */
+  function statusData(p, jumlahCekTerbuka) {
+    if (jumlahCekTerbuka > 0) return 'PERLU_DICEK';
+    for (var i = 0; i < ISIAN_LENGKAP.length; i++) if (!adaIsian(p, ISIAN_LENGKAP[i][0])) return 'KURANG';
+    return 'LENGKAP';
+  }
+  var NAMA_STATUS = { LENGKAP: 'Lengkap', KURANG: 'Kurang', PERLU_DICEK: 'Perlu dicek' };
+
+  /* ---------------- Validasi profil ----------------
+   * galat  → menahan simpan (aturan PRD)
+   * temuan → peringatan, masuk Perlu Dicek */
+  function validasiProfil(p) {
+    var galat = {}, temuan = [];
+    if (!s(p.nama)) galat.nama = 'Nama wajib diisi.';
+    if (s(p.nik) && !nikValid(p.nik)) galat.nik = 'NIK harus 16 angka.';
+    if (s(p.paspor) && !pasporValid(p.paspor)) galat.paspor = 'Nomor paspor tidak sah.';
+    if (s(p.pasporTerbit) && s(p.pasporHabis) && p.pasporHabis <= p.pasporTerbit) galat.pasporHabis = 'Tanggal habis paspor harus sesudah tanggal terbit.';
+    if (s(p.hp) && !hpValid(p.hp)) galat.hp = 'Nomor HP tidak sah. Contoh: 0812 3456 7890.';
+    if (s(p.email) && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s(p.email))) galat.email = 'Alamat email tidak sah.';
+    if (s(p.tglLahir) && s(p.tglLahir) > hariIni()) galat.tglLahir = 'Tanggal lahir tidak boleh di masa depan.';
+    var info = nikInfo(p.nik);
+    if (info) {
+      if (!info.sah) temuan.push({ kategori: 'NIK', prioritas: 2, masalah: 'Tanggal di dalam NIK tidak sah', nilai: p.nik });
+      else {
+        if (p.jk && info.jk !== p.jk) temuan.push({ kategori: 'NIK', prioritas: 2, masalah: 'Jenis kelamin tidak sesuai NIK (NIK menunjukkan ' + (info.jk === 'L' ? 'laki-laki' : 'perempuan') + ')', nilai: p.jk });
+        if (p.tglLahir) {
+          var t = p.tglLahir.split('-');
+          if (+t[2] !== info.dd || +t[1] !== info.mm || t[0].slice(2) !== info.yy) temuan.push({ kategori: 'NIK', prioritas: 2, masalah: 'Tanggal lahir tidak sesuai NIK', nilai: fmtTanggal(p.tglLahir) });
+        }
+      }
+    }
+    if (s(p.paspor) && pasporValid(p.paspor) && !pasporIndonesia(p.paspor) && normTeks(p.kewarganegaraan || 'INDONESIA') === 'INDONESIA') temuan.push({ kategori: 'PASPOR', prioritas: 3, masalah: 'Format nomor paspor tidak lazim untuk paspor Indonesia', nilai: p.paspor });
+    return { galat: galat, temuan: temuan, sah: Object.keys(galat).length === 0 };
+  }
+
+  /* ---------------- Label & tahapan ----------------
+   * riwayat: [{tanggal, peran}] dari Peserta+Grup */
+  var LABEL_MANUAL = ['TABURAH', 'DP', 'AGEN'];
+  function adalahAlumni(riwayat, hari) {
+    hari = hari || hariIni();
+    return (riwayat || []).some(function (r) { return r.peran === 'JAMAAH' && r.tanggal && r.tanggal < hari; });
+  }
+  function labelProfil(p, riwayat, hari) {
+    var manual = s(p.label).split(',').map(function (x) { return x.trim(); }).filter(function (x) { return LABEL_MANUAL.indexOf(x) > -1; });
+    var alumni = adalahAlumni(riwayat, hari), out = manual.slice();
+    if (alumni) out.unshift('ALUMNI');
+    else if (s(p.anggotaMajelis) === 'YA') out.push('TAKLIM');
+    return out;
+  }
+  function tahapan(p, riwayat, hari) {
+    var label = labelProfil(p, riwayat, hari);
+    if (label.indexOf('AGEN') > -1 && label.indexOf('ALUMNI') < 0 && !(riwayat || []).length) {
+      return { jenis: 'agen', langkah: ['Terdaftar', 'Diajukan', 'Diverifikasi', 'Travelpreneur'], aktif: 0 };
+    }
+    var i = 0;
+    if (label.indexOf('TABURAH') > -1 || label.indexOf('DP') > -1) i = 1;
+    if ((riwayat || []).some(function (r) { return r.peran === 'JAMAAH'; })) i = 2;
+    if (label.indexOf('ALUMNI') > -1) i = 3;
+    return { jenis: 'jamaah', langkah: ['Terdaftar', 'Tabungan/DP', 'Berangkat', 'Alumni', 'Anggota'], aktif: i };
+  }
+
+  /* ---------------- Paspor ---------------- */
+  function cekPaspor(p, tglBerangkat, batasBulan) {
+    if (!s(p.pasporHabis)) return null;
+    var batas = tambahBulan(tglBerangkat || hariIni(), batasBulan == null ? 6 : +batasBulan);
+    if (p.pasporHabis <= (tglBerangkat || hariIni())) return { tingkat: 'habis', pesan: 'Paspor sudah habis' + (tglBerangkat ? ' sebelum berangkat' : '') };
+    if (p.pasporHabis < batas) return { tingkat: 'hampir', pesan: 'Masa paspor kurang dari ' + (batasBulan == null ? 6 : batasBulan) + ' bulan' + (tglBerangkat ? ' dari tanggal berangkat' : '') };
+    return null;
+  }
+
+  /* ---------------- Hubungan keluarga ----------------
+   * baris (profilId=A, jenis=J, terkaitId=B) artinya: "B adalah J dari A" */
+  var HUBUNGAN = ['Suami', 'Istri', 'Ayah', 'Ibu', 'Anak', 'Saudara', 'Kakek', 'Nenek', 'Cucu', 'Mertua', 'Menantu', 'Lainnya'];
+  function kebalikan(jenis, jkA) {
+    switch (jenis) {
+      case 'Suami': return 'Istri';
+      case 'Istri': return 'Suami';
+      case 'Ayah': case 'Ibu': return 'Anak';
+      case 'Anak': return jkA === 'P' ? 'Ibu' : jkA === 'L' ? 'Ayah' : 'Orang tua';
+      case 'Kakek': case 'Nenek': return 'Cucu';
+      case 'Cucu': return jkA === 'P' ? 'Nenek' : jkA === 'L' ? 'Kakek' : 'Kakek/Nenek';
+      case 'Mertua': return 'Menantu';
+      case 'Menantu': return 'Mertua';
+      case 'Saudara': return 'Saudara';
+      default: return 'Lainnya';
+    }
+  }
+
+  /* ---------------- Pengenalan kolom Excel ---------------- */
+  var BIDANG = {
+    nama: 'Nama lengkap', nik: 'NIK', jk: 'Jenis kelamin', tempatLahir: 'Tempat lahir', tglLahir: 'Tanggal lahir', ttl: 'Tempat & tanggal lahir',
+    alamat: 'Alamat', kabupaten: 'Kabupaten/Kota', provinsi: 'Provinsi', hp: 'Nomor HP', email: 'Email', namaAyah: 'Nama ayah',
+    kewarganegaraan: 'Kewarganegaraan', statusNikah: 'Status nikah', pendidikan: 'Pendidikan', pekerjaan: 'Pekerjaan',
+    paspor: 'Nomor paspor', pasporKota: 'Kota terbit paspor', pasporTerbit: 'Tanggal terbit paspor', pasporHabis: 'Tanggal habis paspor',
+    bpjs: 'BPJS', relasi: 'Relasi (peran atau hubungan)', paket: 'Paket', kamar: 'Kamar', visaNo: 'Nomor visa', polis: 'Nomor polis',
+    icv: 'Nomor ICV', keterangan: 'Keterangan', abaikan: '— Abaikan kolom ini —'
+  };
+  var SINONIM = {
+    nama: ['FULL NAME', 'NAMA', 'NAMA LENGKAP', 'NAMA JAMAAH', 'NAMA JAMA AH', "NAMA JAMA'AH", 'NAME', 'NAMA SESUAI PASPOR', 'PASSENGER NAME', 'NAMA PESERTA', 'GIVEN NAME'],
+    nik: ['NIK', 'NO KTP', 'NOMOR KTP', 'NIK KTP', 'NO NIK', 'NOMOR NIK', 'ID NUMBER', 'NOMOR INDUK KEPENDUDUKAN', 'KTP'],
+    jk: ['GEN', 'GENDER', 'JK', 'JENIS KELAMIN', 'L P', 'SEX', 'KELAMIN'],
+    tempatLahir: ['PLACE OF BIRTH', 'TEMPAT LAHIR', 'POB', 'BIRTH PLACE', 'TMP LAHIR', 'TEMPAT'],
+    tglLahir: ['DATE OF BIRTH', 'TANGGAL LAHIR', 'TGL LAHIR', 'DOB', 'BIRTH DATE', 'BIRTHDATE', 'TGL LHR'],
+    ttl: ['TTL', 'TEMPAT TANGGAL LAHIR', 'TEMPAT TGL LAHIR', 'TEMPAT DAN TANGGAL LAHIR'],
+    alamat: ['ALAMAT', 'ADDRESS', 'ALAMAT LENGKAP', 'DOMISILI', 'ALAMAT RUMAH'],
+    kabupaten: ['KABUPATEN', 'KAB KOTA', 'KOTA KABUPATEN', 'KOTA', 'CITY'],
+    provinsi: ['PROVINSI', 'PROPINSI', 'PROVINCE'],
+    hp: ['HP', 'NO HP', 'NOMOR HP', 'TELEPON', 'NO TELP', 'NO TELEPON', 'TELP', 'WA', 'NO WA', 'NOMOR WA', 'WHATSAPP', 'PHONE', 'MOBILE', 'PHONE NUMBER', 'HANDPHONE', 'KONTAK'],
+    email: ['EMAIL', 'E MAIL', 'SUREL'],
+    namaAyah: ['NAMA AYAH', 'FATHER NAME', 'FATHER S NAME', "FATHER'S NAME", 'AYAH', 'NAMA AYAH KANDUNG'],
+    kewarganegaraan: ['NATIONALITY', 'KEWARGANEGARAAN', 'WARGA NEGARA', 'WN'],
+    statusNikah: ['STATUS NIKAH', 'STATUS PERKAWINAN', 'MARITAL STATUS', 'STATUS KAWIN'],
+    pendidikan: ['PENDIDIKAN', 'EDUCATION', 'PENDIDIKAN TERAKHIR'],
+    pekerjaan: ['PEKERJAAN', 'OCCUPATION', 'PROFESSION', 'PROFESI'],
+    paspor: ['PASPOR OF NUMBER', 'PASSPORT OF NUMBER', 'PASSPORT NO', 'PASSPORT NUMBER', 'NO PASPOR', 'NOMOR PASPOR', 'PASPOR', 'PASSPORT', 'NO PASSPORT', 'PASPOR NO'],
+    pasporKota: ['PLACE OF ISSUED', 'PLACE OF ISSUE', 'KOTA TERBIT', 'TEMPAT TERBIT', 'KANTOR IMIGRASI', 'ISSUING OFFICE', 'ISSUED AT', 'TEMPAT DIKELUARKAN'],
+    pasporTerbit: ['DATE OF ISSUED', 'DATE OF ISSUE', 'TGL TERBIT', 'TANGGAL TERBIT', 'ISSUED DATE', 'ISSUE DATE', 'TGL DIKELUARKAN', 'TANGGAL DIKELUARKAN'],
+    pasporHabis: ['DATE OF EXPIRED', 'DATE OF EXPIRY', 'EXPIRED', 'EXPIRY DATE', 'EXPIRED DATE', 'TGL HABIS', 'TANGGAL HABIS', 'MASA BERLAKU', 'BERLAKU SAMPAI', 'BERLAKU HINGGA', 'EXP', 'EXP DATE', 'EXPIRY'],
+    bpjs: ['BPJS', 'NO BPJS', 'NOMOR BPJS'],
+    relasi: ['RELATION', 'RELASI', 'HUBUNGAN', 'KETERANGAN HUBUNGAN', 'HUB', 'MAHRAM', 'STATUS KELUARGA'],
+    paket: ['PAKET', 'PACKAGE', 'JENIS PAKET'],
+    kamar: ['KAMAR', 'ROOM', 'TIPE KAMAR', 'ROOM TYPE'],
+    visaNo: ['NO VISA', 'NOMOR VISA', 'VISA NUMBER', 'VISA NO', 'VISA'],
+    polis: ['NO POLIS', 'NOMOR POLIS', 'POLICY', 'POLICY NUMBER', 'POLIS'],
+    icv: ['ICV', 'NO ICV', 'NOMOR ICV', 'SERTIFIKAT VAKSIN', 'NO SERTIFIKAT VAKSIN'],
+    keterangan: ['KETERANGAN', 'CATATAN', 'REMARK', 'REMARKS', 'NOTE', 'NOTES', 'KET'],
+    abaikan: ['NO', 'NO URUT', 'NOMOR URUT', 'NOMOR', 'TITLE', 'MR MRS', 'USIA', 'AGE', 'UMUR', 'TTD', 'TANDA TANGAN', 'PARAF']
+  };
+  var _indeksSinonim = null;
+  function indeksSinonim() {
+    if (_indeksSinonim) return _indeksSinonim;
+    _indeksSinonim = {};
+    Object.keys(SINONIM).forEach(function (f) { SINONIM[f].forEach(function (x) { _indeksSinonim[normTeks(x).replace(/'/g, '')] = f; }); });
+    return _indeksSinonim;
+  }
+  function normJudul(h) { return normTeks(h).replace(/'/g, ''); }
+  /* peta: kolom yang pernah ditanyakan dan diingat { "JUDUL": "bidang" } */
+  function tebakKolom(judulKolom, peta) {
+    var k = normJudul(judulKolom); if (!k) return '';
+    if (peta && peta[k]) return peta[k];
+    var idx = indeksSinonim();
+    if (idx[k]) return idx[k];
+    /* judul panjang yang mengandung sinonim, mis. "NOMOR PASPOR JAMAAH" */
+    var terbaik = '', panjang = 0;
+    Object.keys(idx).forEach(function (x) {
+      if (x.length >= 4 && x.length > panjang && (' ' + k + ' ').indexOf(' ' + x + ' ') > -1) { terbaik = idx[x]; panjang = x.length; }
+    });
+    return terbaik;
+  }
+  /* tebak dari isi kolom bila judul tidak dikenali */
+  function tebakIsi(nilai) {
+    var v = nilai.map(s).filter(Boolean).slice(0, 25); if (!v.length) return '';
+    function porsi(fn) { return v.filter(fn).length / v.length; }
+    if (porsi(function (x) { return nikValid(normNik(x)); }) > 0.7) return 'nik';
+    if (porsi(function (x) { return pasporIndonesia(x); }) > 0.7) return 'paspor';
+    if (porsi(function (x) { return !!normJk(x); }) > 0.8) return 'jk';
+    if (porsi(function (x) { return !!normHp(x) && /^(\+?62|0)8/.test(x.replace(/[^0-9+]/g, '')); }) > 0.7) return 'hp';
+    return '';
+  }
+  /* cari baris judul: baris (dari 25 baris pertama) dengan kecocokan judul terbanyak */
+  function cariBarisJudul(baris, peta) {
+    var terbaik = -1, skor = 0;
+    for (var i = 0; i < Math.min(25, baris.length); i++) {
+      var r = baris[i] || [], n = 0, terisi = 0;
+      for (var j = 0; j < r.length; j++) { if (s(r[j])) { terisi++; if (tebakKolom(r[j], peta)) n++; } }
+      if (n >= 2 && n > skor && n / Math.max(terisi, 1) >= 0.4) { skor = n; terbaik = i; }
+    }
+    return terbaik;
+  }
+  /* "PERIODE 31 AGUSTUS - 11 SEPTEMBER 2025" → {mulai:'2025-08-31', selesai:'2025-09-11'} */
+  function tebakPeriode(teks) {
+    var t = normTeks(teks);
+    var m = t.match(/(\d{1,2})\s*([A-Z]+)?\s*(\d{4})?\s+(?:S D|SD|SAMPAI|HINGGA|-)?\s*(\d{1,2})\s+([A-Z]+)\s+(\d{4})/);
+    if (!m) { m = t.match(/(\d{1,2}) ([A-Z]+) (\d{4})/); if (!m) return null; var b = PETA_BULAN[m[2]]; return b ? { mulai: iso(m[3], b, m[1]), selesai: '' } : null; }
+    var b2 = PETA_BULAN[m[5]]; if (!b2) return null;
+    var y2 = +m[6], b1 = m[2] ? PETA_BULAN[m[2]] : b2, y1 = m[3] ? +m[3] : (b1 > b2 ? y2 - 1 : y2);
+    if (!b1) return null;
+    return { mulai: iso(y1, b1, m[1]), selesai: iso(y2, b2, m[4]) };
+  }
+  var PERAN = ['JAMAAH', 'TOUR LEADER', 'MUTHAWWIF', 'PEMBIMBING', 'PETUGAS'];
+  /* nilai kolom RELATION: peran petugas atau hubungan keluarga */
+  function bacaRelasi(v) {
+    var t = normTeks(v);
+    if (!t) return { peran: 'JAMAAH', hubungan: '' };
+    if (/TOUR ?LEADER|^TL$/.test(t)) return { peran: 'TOUR LEADER', hubungan: '' };
+    if (/MUTHAW+IF|MUTOWIF|MUTAWIF/.test(t)) return { peran: 'MUTHAWWIF', hubungan: '' };
+    if (/PEMBIMBING|USTADZ|USTAD/.test(t)) return { peran: 'PEMBIMBING', hubungan: '' };
+    if (/PETUGAS|CREW|STAFF|STAF/.test(t)) return { peran: 'PETUGAS', hubungan: '' };
+    if (/^(JAMAAH|JAMA AH|PESERTA|SELF|DIRI SENDIRI|KEPALA KELUARGA|KK)$/.test(t)) return { peran: 'JAMAAH', hubungan: '' };
+    return { peran: 'JAMAAH', hubungan: judul(v) };
+  }
+  /* label Google Kontak per keberangkatan: "2024-SEP", "2025-AGU (2)" → {th, bl} */
+  function bacaLabelBerangkat(nama) {
+    var t = normTeks(nama), m = t.match(/(20\d\d)\s*([A-Z]{3,9})/) || t.match(/([A-Z]{3,9})\s*(20\d\d)/);
+    if (!m) return null;
+    var th = /^\d/.test(m[1]) ? +m[1] : +m[2], bl = PETA_BULAN[/^\d/.test(m[1]) ? m[2] : m[1]];
+    return bl ? { th: th, bl: bl } : null;
+  }
+
+  /* ---------------- Pesan ---------------- */
+  function sapaan(p) { return p && p.jk === 'P' ? 'Ibu' : p && p.jk === 'L' ? 'Bapak' : 'Bapak/Ibu'; }
+  function isiTemplate(t, v) { return s(t).replace(/\{(\w+)\}/g, function (m, k) { return v[k] != null ? String(v[k]) : m; }); }
+
+  return {
+    BULAN: BULAN, BULAN_P: BULAN_P, HARI: HARI, BERKAS_UTAMA: BERKAS_UTAMA, BERKAS_PROFIL: BERKAS_PROFIL, BERKAS_GRUP: BERKAS_GRUP,
+    ISIAN_LENGKAP: ISIAN_LENGKAP, NAMA_STATUS: NAMA_STATUS, HUBUNGAN: HUBUNGAN, BIDANG: BIDANG, PERAN: PERAN, LABEL_MANUAL: LABEL_MANUAL,
+    s: s, normTeks: normTeks, normNama: normNama, kemiripan: kemiripan, levenshtein: levenshtein, inisial: inisial, judul: judul,
+    normNik: normNik, nikValid: nikValid, nikInfo: nikInfo, normPaspor: normPaspor, pasporValid: pasporValid, pasporIndonesia: pasporIndonesia,
+    normJk: normJk, normHp: normHp, hpValid: hpValid, hp62: hp62, fmtHp: fmtHp, samarkanNik: samarkanNik, samarkanPaspor: samarkanPaspor,
+    iso: iso, parseTanggal: parseTanggal, hariIni: hariIni, keDate: keDate, tambahBulan: tambahBulan, tambahHari: tambahHari, selisihHari: selisihHari,
+    fmtTanggal: fmtTanggal, usia: usia, kabisat: kabisat, tglUltah: tglUltah, wilayah: wilayah,
+    hitungSkor: hitungSkor, daftarKurang: daftarKurang, statusData: statusData, berkasAda: berkasAda, validasiProfil: validasiProfil,
+    adalahAlumni: adalahAlumni, labelProfil: labelProfil, tahapan: tahapan, cekPaspor: cekPaspor, kebalikan: kebalikan,
+    normJudul: normJudul, tebakKolom: tebakKolom, tebakIsi: tebakIsi, cariBarisJudul: cariBarisJudul, tebakPeriode: tebakPeriode,
+    bacaRelasi: bacaRelasi, bacaLabelBerangkat: bacaLabelBerangkat, sapaan: sapaan, isiTemplate: isiTemplate
+  };
+})();
+if (typeof window !== 'undefined') window.Bersama = Bersama;

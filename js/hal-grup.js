@@ -1,0 +1,234 @@
+/* =====================================================================
+ * hal-grup.js — Grup keberangkatan: daftar per tahun, peserta, manifest,
+ * arsip dokumen (pemeriksaan Kementerian/akreditasi)
+ * ===================================================================== */
+(function (W, D) {
+  'use strict';
+  var B = W.Bersama, U = W.UIX, e = U.e;
+  function lebar() { return W.innerWidth > 840; }
+
+  function statusGrup(g, hari) {
+    if (g.arsip === 'YA') return ['Diarsipkan', 'netral'];
+    if (hari < g.tanggal) return B.selisihHari(hari, g.tanggal) <= 30 ? ['Segera berangkat', 'cek'] : ['Persiapan', 'netral'];
+    if (hari <= (g.tanggalPulang || g.tanggal)) return ['Di Tanah Suci', 'lengkap'];
+    return ['Selesai', 'netral'];
+  }
+  function kelengkapanGrup(g) {
+    var t = Data.T(), ps = (t.pesertaGrup.get(g.id) || []), per = {}, lengkap = 0;
+    B.BERKAS_UTAMA.forEach(function (j) { per[j] = 0; });
+    ps.forEach(function (s) {
+      var p = DB.t.Profil.get(s.profilId); if (!p) return;
+      var ada = B.berkasAda(p), semua = true;
+      B.BERKAS_UTAMA.forEach(function (j) { var ok = ada.indexOf(j) > -1 || (j === 'FOTO' && p.fotoId); if (ok) per[j]++; else semua = false; });
+      if (semua) lengkap++;
+    });
+    return { total: ps.length, lengkap: lengkap, per: per, persen: ps.length ? Math.round(lengkap / ps.length * 100) : 0, jamaah: ps.filter(function (s) { return s.peran === 'JAMAAH'; }).length };
+  }
+  W.kelengkapanGrup = kelengkapanGrup;
+
+  function kartuGrup(g, pilih, terdekat, hari) {
+    var k = kelengkapanGrup(g), gelap = terdekat && g.id === terdekat.id;
+    return '<a class="kartu-grup' + (gelap ? ' gelap' : '') + (g.id === pilih ? ' pilih' : '') + '" href="#/grup/' + e(g.id) + '" data-pilih-id="' + e(g.id) + '">' +
+      (gelap ? '<div class="baris renggang"><span class="label-emas">Keberangkatan terdekat</span>' + ikon('plane-takeoff') + '</div>' : '') +
+      '<h3>' + e(g.nama) + '</h3><div class="redup teks-kecil">' + e(B.fmtTanggal(g.tanggal, 'pendek')) + ' · ' + k.jamaah + ' jamaah' + (g.maskapai ? ' · ' + e(g.maskapai) : '') + '</div>' +
+      '<div class="baris-bawah"><span>Berkas lengkap ' + k.lengkap + ' dari ' + k.total + '</span><b>' + k.persen + '%</b></div>' + U.bilah(k.persen, gelap ? 'gelap' : '') + '</a>';
+  }
+
+  MR.Router.daftar('grup', {
+    judul: 'Grup', kerangka: 'tabel',
+    render: function (ctx) {
+      var hari = B.hariIni(), semua = Array.from(DB.t.Grup.values()).filter(function (g) { return ctx.st.arsip ? g.arsip === 'YA' : g.arsip !== 'YA'; });
+      var tahunAda = {}; semua.forEach(function (g) { if (g.tahun) tahunAda[g.tahun] = 1; });
+      var daftarTahun = Object.keys(tahunAda).sort();
+      var akanDatang = semua.filter(function (g) { return g.tanggal >= hari; }).sort(function (a, b) { return a.tanggal < b.tanggal ? -1 : 1; });
+      var terdekat = akanDatang[0] || null;
+      if (!ctx.st.tahun) ctx.st.tahun = terdekat ? terdekat.tahun : daftarTahun[daftarTahun.length - 1] || hari.slice(0, 4);
+      var list = semua.filter(function (g) { return ctx.st.tahun === 'semua' || g.tahun === ctx.st.tahun; }).sort(function (a, b) { return a.tanggal < b.tanggal ? 1 : -1; });
+      if (terdekat) list.sort(function (a, b) { return a.id === terdekat.id ? -1 : b.id === terdekat.id ? 1 : 0; });
+      var pilih = ctx.arg[0] || (lebar() && !ctx.q.periksa ? (list[0] || {}).id || '' : '');
+      ctx.el.innerHTML = '<div class="ruang' + (ctx.arg[0] || ctx.q.periksa ? ' ada-rincian' : '') + '"><section class="panel panel-daftar"><div class="panel-kepala"><h2>Grup Keberangkatan</h2>' +
+        (Sesi.op() ? '<button type="button" class="btn primer kecil" data-a="baru">' + ikon('plus', 'kecil') + 'Grup baru</button>' : '') + '</div>' +
+        '<div style="padding:0 16px 10px" class="tumpuk-8"><div class="seg">' + daftarTahun.concat(['semua']).map(function (t) { return '<button type="button" data-a="tahun" data-v="' + t + '" class="' + (ctx.st.tahun === t ? 'aktif' : '') + '">' + (t === 'semua' ? 'Semua' : t) + '</button>'; }).join('') + '</div>' +
+        '<div class="baris"><a class="btn kecil" href="#/grup?periksa=' + e(ctx.st.tahun === 'semua' ? hari.slice(0, 4) : ctx.st.tahun) + '">' + ikon('list-checks', 'kecil') + 'Tampilan pemeriksaan</a><button type="button" class="btn kecil hantu" data-a="arsip">' + (ctx.st.arsip ? 'Grup aktif' : 'Arsip') + '</button></div></div>' +
+        '<div class="gulir" data-gulir>' + (list.length ? list.map(function (g) { return kartuGrup(g, pilih, terdekat, hari); }).join('') : U.kosong('plane-takeoff', 'Belum ada grup', Sesi.op() ? 'Buat grup keberangkatan, lalu tambahkan peserta atau impor manifest.' : '')) + '</div></section>' +
+        '<section data-rincian-wadah></section></div>';
+      ctx.aksi({
+        baru: function () { FormGrup.buka(null); },
+        tahun: function (b) { ctx.st.tahun = b.dataset.v; MR.Router.segarkanDiam(); },
+        arsip: function () { ctx.st.arsip = !ctx.st.arsip; ctx.st.tahun = ''; MR.Router.segarkanDiam(); }
+      });
+      ctx.nanti(function () { gambarRincian(ctx, pilih); });
+    },
+    perbarui: function (ctx) {
+      var id = ctx.arg[0] || ''; if (!id && lebar() && !ctx.q.periksa) { var k = ctx.el.querySelector('[data-pilih-id]'); if (k) id = k.getAttribute('data-pilih-id'); }
+      ctx.el.querySelector('.ruang').classList.toggle('ada-rincian', !!(ctx.arg[0] || ctx.q.periksa));
+      gambarRincian(ctx, id);
+    }
+  });
+
+  function gambarRincian(ctx, id) {
+    var w = ctx.el.querySelector('[data-rincian-wadah]'); if (!w) return;
+    ctx.el.querySelectorAll('[data-pilih-id]').forEach(function (k) { k.classList.toggle('pilih', k.getAttribute('data-pilih-id') === id); });
+    if (ctx.q.periksa && !ctx.arg[0]) { w.innerHTML = pemeriksaan(ctx.q.periksa); pasangPemeriksaan(w); return; }
+    var g = DB.t.Grup.get(id);
+    if (!g) { w.innerHTML = '<div class="panel panel-rincian">' + U.kosong('plane-takeoff', 'Pilih grup', 'Peserta, manifest, dan arsip dokumen tampil di sini.') + '</div>'; return; }
+    var hari = B.hariIni(), st = statusGrup(g, hari), tab = ctx.st.tab || 'peserta';
+    w.innerHTML = '<div class="panel panel-rincian" data-grup="' + e(g.id) + '"><a class="btn kecil kembali-hp" href="#/grup" style="margin-bottom:12px">' + ikon('arrow-left') + 'Kembali</a>' +
+      '<div class="baris renggang bungkus" style="align-items:flex-start"><div class="tumbuh" style="flex:1 1 260px"><div class="baris bungkus"><h1>' + e(g.nama) + '</h1><span class="status ' + st[1] + '">' + st[0] + '</span></div>' +
+      '<p class="redup" style="margin-top:6px">' + e(Manifest.periode(g).replace('PERIODE ', '')) + ' · ' + e(g.id) + '</p></div><div class="baris bungkus">' +
+      (g.linkOneDrive ? '<a class="btn kecil" target="_blank" rel="noopener" href="' + e(g.linkOneDrive) + '">' + ikon('external-link', 'kecil') + 'Dokumentasi OneDrive</a>' : '') +
+      ((Sesi.op() || Sesi.dir()) ? '<button type="button" class="btn kecil" data-g="pdf">' + ikon('file-text', 'kecil') + 'PDF grup</button>' : '') +
+      (Sesi.op() ? '<button type="button" class="btn kecil" data-g="ubah">' + ikon('pencil', 'kecil') + 'Ubah grup</button><button type="button" class="btn kecil ikon" data-g="lain" aria-label="Lainnya">' + ikon('ellipsis', 'kecil') + '</button>' : '') + '</div></div>' +
+      '<div class="info-grup" style="margin:18px 0"><div><small>Berangkat</small><b>' + e(U.tgl(g.tanggal)) + '</b></div><div><small>Pulang</small><b>' + e(U.tgl(g.tanggalPulang)) + '</b></div><div><small>Paket</small><b>' + U.nilai(g.jenisPaket) + '</b></div>' +
+      '<div><small>Maskapai</small><b>' + U.nilai(g.maskapai) + '</b></div><div><small>Penerbangan</small><b>' + U.nilai(g.penerbangan) + '</b></div><div><small>Hotel</small><b>' + U.nilai(g.hotel) + '</b></div><div><small>PIC</small><b>' + U.nilai(g.pic) + '</b></div>' +
+      (g.catatan ? '<div style="grid-column:1/-1"><small>Catatan</small><b>' + e(g.catatan) + '</b></div>' : '') + '</div>' +
+      '<div class="tab-pil">' + [['peserta', 'Peserta'], ['manifest', 'Manifest'], ['arsip', 'Arsip dokumen']].map(function (x) { return '<button type="button" data-g="tab:' + x[0] + '" class="' + (tab === x[0] ? 'aktif' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+      '<div data-isi-tab></div></div>';
+    isiTab(w, g, tab);
+    if (!w._terpasang) {
+      w._terpasang = true;
+      w.addEventListener('click', function (ev) {
+        var b = ev.target.closest('[data-g]'); if (!b || !w.contains(b)) return;
+        var G = DB.t.Grup.get(w.querySelector('[data-grup]').getAttribute('data-grup')); if (!G) return;
+        aksiGrup(ctx, w, G, b.getAttribute('data-g'), b);
+      });
+    }
+  }
+  function isiTab(w, g, tab) {
+    var isi = w.querySelector('[data-isi-tab]');
+    if (tab === 'manifest') isi.innerHTML = tabManifest(g);
+    else if (tab === 'arsip') { isi.innerHTML = '<div data-arsip>' + MR.UI.kerangka('tabel') + '</div>'; muatArsip(isi.querySelector('[data-arsip]'), g); }
+    else isi.innerHTML = tabPeserta(g);
+    Foto.isi(isi);
+  }
+  function tabPeserta(g) {
+    var t = Data.T(), k = kelengkapanGrup(g), rows = Manifest.barisGrup(g), op = Sesi.op();
+    var h = '<div class="ki" style="margin-bottom:16px"><div class="ki-kepala">' + ikon('folder') + '<h3>Kelengkapan berkas (' + k.total + ' orang)</h3></div><div class="bilah-berkas">' +
+      B.BERKAS_UTAMA.map(function (j) { var n = k.per[j], pr = k.total ? Math.round(n / k.total * 100) : 0; return '<div><div class="baris"><span>' + e(B.BERKAS_PROFIL[j]) + '</span><b class="angka">' + n + '/' + k.total + '</b></div>' + U.bilah(pr, pr === 100 ? 'ok' : '') + '</div>'; }).join('') + '</div></div>';
+    h += '<div class="ki"><div class="ki-kepala">' + ikon('users') + '<h3>Peserta</h3>' + (op ? '<button type="button" class="btn kecil primer" data-g="tambah">' + ikon('plus', 'kecil') + 'Tambah peserta</button>' : '') + '</div>';
+    if (!rows.length) return h + U.kosong('users', 'Belum ada peserta', 'Tambahkan dari database, buat profil baru, atau impor manifest Excel.', op ? '<a class="btn kecil" href="#/impor">' + ikon('file-up', 'kecil') + 'Impor manifest</a>' : '') + '</div>';
+    var idGrup = {}; rows.forEach(function (r) { idGrup[r.p.id] = 1; });
+    h += '<div class="tabel-wadah"><table class="tabel responsif"><thead><tr><th>Nama</th><th>Peran</th><th>Hubungan</th><th>No. paspor</th><th>Status</th><th></th></tr></thead><tbody>' + rows.map(function (r) {
+      var p = r.p, us = B.usia(p.tglLahir, g.tanggal), inf = t.info.get(p.id) || {};
+      var rel = r.s.hubungan || ((t.hub.get(p.id) || []).filter(function (x) { return idGrup[x.lain]; }).map(function (x) { var o = DB.t.Profil.get(x.lain); return x.jenis + ' ' + (o ? B.judul(o.nama).split(' ')[0] : ''); })[0]) || '';
+      return '<tr><td class="utama-m" data-l="Nama"><a class="baris" href="#/jamaah/' + e(p.id) + '">' + U.avatar(p, 'kecil') + '<span><b>' + e(p.nama) + '</b><br><small class="redup">' + e(U.jk(p.jk)) + (us != null ? ' · ' + us + ' tahun' : '') + '</small></span></a></td>' +
+        '<td data-l="Peran">' + e(U.peran(r.s.peran)) + '</td><td data-l="Hubungan">' + U.nilai(rel) + '</td><td data-l="Paspor" class="angka">' + U.nilai(p.paspor, 'Belum ada') + (inf.paspor ? ' <span class="status kurang" title="' + e(inf.paspor.pesan) + '">!</span>' : '') + '</td>' +
+        '<td data-l="Status">' + U.status(p.statusData) + '</td><td data-l="">' + (op ? '<button type="button" class="btn kecil ikon" data-g="peserta:' + e(r.s.id) + '" aria-label="Data peserta">' + ikon('ellipsis', 'kecil') + '</button>' : '') + '</td></tr>';
+    }).join('') + '</tbody></table></div></div>';
+    return h;
+  }
+  function tabManifest(g) {
+    var r = Manifest.ringkas(g), J = Manifest.JENIS;
+    var kartu = Object.keys(J).map(function (j) {
+      var n = r.kurang[j];
+      return '<div class="kartu-manifest"><div class="atas-m"><span class="ikon-dok">' + ikon('file-spreadsheet') + '</span>' + (n ? '<span class="status cek">' + n + ' data belum lengkap</span>' : '<span class="status lengkap">Lengkap</span>') + '</div>' +
+        '<h3>' + e(J[j].nama) + '</h3><p>' + e(J[j].ket) + '</p><div class="baris"><button type="button" class="btn kecil" data-g="pratinjau:' + j + '">Pratinjau</button><button type="button" class="btn kecil primer" data-g="unduh:' + j + '">' + ikon('download', 'kecil') + 'Unduh</button></div></div>';
+    });
+    var aset = Data.pengaturanJson('aset', {}) || {};
+    kartu.splice(5, 0, '<div class="kartu-manifest"><div class="atas-m"><span class="ikon-dok">' + ikon('file-spreadsheet') + '</span>' + (aset.siskopatuh ? (r.kurang.siskopatuh ? '<span class="status cek">' + r.kurang.siskopatuh + ' data belum lengkap</span>' : '<span class="status lengkap">Lengkap</span>') : '<span class="status netral">Template belum ada</span>') + '</div>' +
+      '<h3>SISKOPATUH</h3><p>Diisi ke template resmi kantor (.xlsx/.xlsm) sesuai pemetaan kolom.</p><div class="baris"><button type="button" class="btn kecil primer" data-g="unduh:siskopatuh">' + ikon('download', 'kecil') + 'Unduh</button></div></div>');
+    return (r.rows.length ? '' : '<div class="pemberitahuan" style="margin-bottom:14px">' + ikon('info') + '<div>Grup ini belum punya peserta. Manifest akan kosong.</div></div>') + '<div class="grid-kartu">' + kartu.join('') + '</div>';
+  }
+  function muatArsip(wadah, g, segar) {
+    API.Q('berkas.daftar', { pemilik: 'GRUP', pemilikId: g.id }, { segar: segar, saatBerubah: function (d) { if (wadah.isConnected) gambarArsip(wadah, g, d); } })
+      .then(function (d) { if (wadah.isConnected) gambarArsip(wadah, g, d); })
+      .catch(function (er) { if (wadah.isConnected) wadah.innerHTML = U.kosong('triangle-alert', 'Arsip gagal dimuat', er.message); });
+  }
+  function gambarArsip(wadah, g, list) {
+    var per = {}; list.filter(function (b) { return b.aktif === 'YA'; }).forEach(function (b) { (per[b.jenis] = per[b.jenis] || []).push(b); });
+    wadah._list = list;
+    var op = Sesi.op(), kat = Object.keys(B.BERKAS_GRUP), ada = kat.filter(function (k) { return per[k] || (k === 'ALBUM' && g.linkOneDrive); }).length;
+    wadah.innerHTML = '<div class="ki"><div class="ki-kepala">' + ikon('folder-open') + '<h3>Arsip dokumen grup</h3><span class="chip waktu">' + ada + ' dari ' + kat.length + ' ada</span></div>' +
+      kat.map(function (k) {
+        var f = per[k] || [], ya = f.length || (k === 'ALBUM' && g.linkOneDrive);
+        return '<div class="arsip-baris"><span class="tanda-ada ' + (ya ? 'ya' : 'tidak') + '">' + ikon(ya ? 'check' : 'x', 'kecil') + '</span><div class="tumbuh"><b>' + e(B.BERKAS_GRUP[k]) + '</b>' +
+          (f.length ? '<div class="baris bungkus" style="margin-top:6px">' + f.map(function (b) { return '<button type="button" class="chip" data-g="lihat:' + e(b.id) + '">' + ikon(b.mime === 'application/pdf' ? 'file-text' : 'image', 'kecil') + e(String(b.nama).replace(/^[^-]+- /, '').slice(0, 42)) + '</button>'; }).join('') + '</div>'
+            : k === 'ALBUM' && g.linkOneDrive ? '<br><a class="tautan teks-kecil" target="_blank" rel="noopener" href="' + e(g.linkOneDrive) + '">Tautan OneDrive</a>' : '<br><small class="redup">Belum ada</small>') + '</div>' +
+          (op ? '<button type="button" class="btn kecil" data-g="unggah:' + k + '">' + ikon('upload', 'kecil') + 'Unggah</button>' : '') + '</div>';
+      }).join('') + '</div>';
+  }
+
+  /* tampilan pemeriksaan: semua grup satu tahun × kategori dokumen */
+  function pemeriksaan(tahun) {
+    var grup = Array.from(DB.t.Grup.values()).filter(function (g) { return g.tahun === tahun && g.arsip !== 'YA'; }).sort(function (a, b) { return a.tanggal < b.tanggal ? -1 : 1; });
+    var kat = Object.keys(B.BERKAS_GRUP).filter(function (k) { return k !== 'LAINNYA'; });
+    return '<div class="panel panel-rincian"><a class="btn kecil kembali-hp" href="#/grup" style="margin-bottom:12px">' + ikon('arrow-left') + 'Kembali</a><div class="baris renggang bungkus"><div><h1>Pemeriksaan ' + e(tahun) + '</h1><p class="redup">Kelengkapan arsip dokumen tiap grup untuk pemeriksaan Kementerian atau akreditasi.</p></div>' +
+      '<div class="seg">' + [String(+tahun - 1), tahun, String(+tahun + 1)].map(function (t) { return '<a class="btn kecil' + (t === tahun ? ' gelap' : ' hantu') + '" href="#/grup?periksa=' + t + '">' + t + '</a>'; }).join('') + '</div></div>' +
+      (grup.length ? '<div class="ki" style="margin-top:16px;padding:0"><div class="tabel-wadah"><table class="tabel matriks"><thead><tr><th>Grup</th>' + kat.map(function (k) { return '<th class="c">' + e(B.BERKAS_GRUP[k].split(' ')[0]) + '</th>'; }).join('') + '<th class="c">Dokumentasi</th></tr></thead><tbody>' +
+        grup.map(function (g) {
+          var ada = B.berkasAda(g);
+          return '<tr><td><a class="tautan" href="#/grup/' + e(g.id) + '"><b>' + e(g.nama) + '</b></a><br><small class="redup">' + e(B.fmtTanggal(g.tanggal, 'pendek')) + '</small></td>' +
+            kat.map(function (k) { var ya = ada.indexOf(k) > -1 || (k === 'ALBUM' && g.linkOneDrive); return '<td class="c"><span class="tanda-ada ' + (ya ? 'ya' : 'tidak') + '" style="margin:auto">' + ikon(ya ? 'check' : 'x', 'kecil') + '</span></td>'; }).join('') +
+            '<td class="c">' + (g.linkOneDrive ? '<a class="btn kecil" target="_blank" rel="noopener" href="' + e(g.linkOneDrive) + '">Buka</a>' : '—') + '</td></tr>';
+        }).join('') + '</tbody></table></div></div>' : U.kosong('plane-takeoff', 'Tidak ada grup pada ' + tahun)) + '</div>';
+  }
+  function pasangPemeriksaan() { }
+
+  function aksiGrup(ctx, w, g, a, el) {
+    var j = a.split(':')[0], arg = a.split(':').slice(1).join(':');
+    if (j === 'tab') { ctx.st.tab = arg; w.querySelectorAll('.tab-pil button').forEach(function (b) { b.classList.toggle('aktif', b.getAttribute('data-g') === a); }); isiTab(w, g, arg); return; }
+    if (j === 'ubah') return FormGrup.buka(g);
+    if (j === 'pdf') { var ids = (Data.T().pesertaGrup.get(g.id) || []).map(function (s) { return s.profilId; }); if (!ids.length) { MR.UI.toast('Grup belum punya peserta.', 'warn'); return; } if (ids.length > 50) MR.UI.toast('PDF dibuat untuk 50 orang pertama (batas sekali buat).', 'warn'); return Dok.grup(g, ids); }
+    if (j === 'pratinjau') return Manifest.pratinjau(arg, g);
+    if (j === 'unduh') return Manifest.unduh(arg, g);
+    if (j === 'tambah') return tambahPeserta(g);
+    if (j === 'peserta') return ubahPeserta(g, arg);
+    if (j === 'lihat') { var list = (w.querySelector('[data-arsip]') || {})._list || [], b = list.filter(function (x) { return x.id === arg; })[0]; if (b) U.lihatBerkas(b); return; }
+    if (j === 'unggah') return unggahArsip(w, g, arg);
+    if (j === 'lain') {
+      U.menuTarik(el, [
+        { label: 'Ubah grup', ikon: 'pencil', fn: function () { FormGrup.buka(g); } },
+        { label: g.arsip === 'YA' ? 'Pulihkan grup' : 'Arsipkan grup', ikon: 'archive', fn: function () {
+          MR.UI.konfirmasi({ judul: g.arsip === 'YA' ? 'Pulihkan grup?' : 'Arsipkan grup?', pesan: 'Peserta dan dokumen tetap tersimpan.', ok: g.arsip === 'YA' ? 'Pulihkan' : 'Arsipkan' }).then(function (ya) {
+            if (ya) MR.UI.kerja(null, function () { return T('grup.arsip', { id: g.id, arsip: g.arsip !== 'YA' }); }).then(function () { MR.Router.muatUlang(); }).catch(function () { });
+          });
+        } }
+      ]);
+    }
+  }
+  function tambahPeserta(g) {
+    var sudah = (Data.T().pesertaGrup.get(g.id) || []).map(function (s) { return s.profilId; });
+    U.pilihProfil({ judul: 'Tambah peserta', sub: g.nama + ' · pilih satu atau beberapa jamaah.', multi: true, baru: true, kecuali: sudah }).then(function (hasil) {
+      if (!hasil) return;
+      if (hasil.baru) { FormProfil.buka(null, { nama: hasil.nama }).then(function (p) { if (p) T('peserta.tambah', { grupId: g.id, profilIds: [p.id] }).then(function () { MR.UI.toast(p.nama + ' ditambahkan ke grup.', 'ok'); location.hash = '#/grup/' + g.id; MR.Router.muatUlang(); }).catch(function (er) { MR.UI.galat(er); }); }); return; }
+      if (!hasil.length) return;
+      MR.UI.kerja(null, function () { return T('peserta.tambah', { grupId: g.id, profilIds: hasil.map(function (p) { return p.id; }) }); })
+        .then(function (r) { MR.UI.toast(r.peserta.length + ' peserta ditambahkan.', 'ok'); MR.Router.muatUlang(); }).catch(function () { });
+    });
+  }
+  function ubahPeserta(g, sid) {
+    var s = DB.t.Peserta.get(sid); if (!s) return;
+    var p = DB.t.Profil.get(s.profilId) || { nama: s.profilId };
+    var m = MR.UI.laci({ judul: 'Data peserta', sub: e(p.nama) + ' · ' + e(g.nama), isi: U.form([
+      { k: 'peran', label: 'Peran', jenis: 'pilih', opsi: B.PERAN.map(function (x) { return [x, U.peran(x)]; }), kosong: false, lebar: 'l3' },
+      { k: 'paket', label: 'Paket', lebar: 'l3' }, { k: 'kamar', label: 'Kamar', ph: 'Quad / Triple / Double', lebar: 'l3' },
+      { k: 'hubungan', label: 'Hubungan di manifest', ph: 'Kosongkan agar diisi dari data keluarga', lebar: 'l3' },
+      { k: 'visaNo', label: 'Nomor visa', lebar: 'l3' }, { k: 'visaTgl', label: 'Tanggal visa', jenis: 'tanggal', lebar: 'l3' },
+      { k: 'siskopatuh', label: 'Data SISKOPATUH', lebar: 'l3' }, { k: 'polis', label: 'Nomor polis asuransi', lebar: 'l3' }, { k: 'icv', label: 'Nomor ICV (vaksin)', lebar: 'l3' },
+      { k: 'diajakOleh', label: 'Diajak oleh (ID profil)', lebar: 'l3' },
+      { k: 'hadir', label: 'Kehadiran', jenis: 'pilih', opsi: ['Hadir', 'Tidak hadir', 'Izin'], lebar: 'l2' }, { k: 'bagasi', label: 'Bagasi', lebar: 'l2' }, { k: 'kabin', label: 'Kabin', lebar: 'l2' },
+      { k: 'keterangan', label: 'Keterangan', jenis: 'area', baris: 2 }], s),
+      kaki: '<button type="button" class="btn bahaya" data-hapus>' + ikon('trash-2') + 'Keluarkan</button><span class="tumbuh"></span><button type="button" class="btn" data-tutup>Batal</button><button type="button" class="btn primer" data-ok>Simpan</button>' });
+    var f = m.el.querySelector('form');
+    m.el.querySelector('[data-ok]').onclick = function () {
+      var d = U.bacaForm(f); d.id = s.id;
+      if (d.diajakOleh && !DB.t.Profil.get(d.diajakOleh)) { MR.UI.tandaiGalat(f, { diajakOleh: 'ID profil tidak ditemukan.' }); return; }
+      MR.UI.kerja(this, function () { return T('peserta.simpan', { data: d }); }, { form: f }).then(function () { m.tutup(true); MR.UI.toast('Data peserta disimpan.', 'ok'); MR.Router.muatUlang(); }).catch(function () { });
+    };
+    m.el.querySelector('[data-hapus]').onclick = function () {
+      MR.UI.konfirmasi({ judul: 'Keluarkan dari grup?', pesan: p.nama + ' dikeluarkan dari ' + g.nama + '. Profilnya tetap ada.', ok: 'Keluarkan', bahaya: true }).then(function (ya) {
+        if (!ya) return;
+        MR.UI.kerja(null, function () { return API.panggil('peserta.hapus', { id: s.id }); }).then(function () { Data.buang('Peserta', [s.id]); m.tutup(true); MR.UI.toast('Peserta dikeluarkan.', 'ok'); MR.Router.muatUlang(); }).catch(function () { });
+      });
+    };
+  }
+  function unggahArsip(w, g, jenis) {
+    U.pilihBerkas({}).then(function (f) {
+      if (!f) return;
+      var t = MR.UI.toast('Mengunggah ' + B.BERKAS_GRUP[jenis].toLowerCase() + '…', 'info', { durasi: 60000 });
+      U.siapkanBerkas(f, { maks: 2400 }).then(function (b) { return T('berkas.unggah', { pemilik: 'GRUP', pemilikId: g.id, jenis: jenis, mime: b.mime, data: b.data, namaAsli: f.name }, { batas: 180000 }); })
+        .then(function (r) { if (t) t.tutup(); API.lupakan('berkas.daftar'); MR.UI.toast(r.berkas.nama + ' tersimpan.', 'ok'); var a = w.querySelector('[data-arsip]'); if (a) muatArsip(a, DB.t.Grup.get(g.id), true); })
+        .catch(function (er) { if (t) t.tutup(); MR.UI.galat(er, 'Unggah gagal'); });
+    });
+  }
+})(window, document);
