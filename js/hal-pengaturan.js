@@ -167,7 +167,7 @@
         '<div class="fld" style="margin-top:12px"><label>Menu yang ditampilkan</label><div class="cek-pil">' + App.MENU.reduce(function (a, g) { return a.concat(g.item); }, []).filter(function (x) { return x[0] !== 'pengaturan' && x[0] !== 'beranda'; }).map(function (x) {
           return '<label><input type="checkbox" data-menu-tampil="' + x[0] + '"' + (t.sembunyiMenu.indexOf(x[0]) < 0 ? ' checked' : '') + '>' + e(x[1]) + '</label>';
         }).join('') + '</div></div></div>' +
-        '<div class="ki"><div class="ki-kepala">' + ikon('file-text') + '<h3>Dokumen & pesan</h3></div><div class="baris bungkus"><a class="btn kecil" href="#/pengaturan/dokumen">Kop & kaki PDF (template)</a><a class="btn kecil" href="#/pengaturan/pesan">Teks ucapan & sapaan WhatsApp</a><span class="btn kecil" aria-disabled="true">Desain ID Card · Rilis 4</span></div></div></div>' +
+        '<div class="ki"><div class="ki-kepala">' + ikon('file-text') + '<h3>Dokumen & pesan</h3></div><div class="baris bungkus"><a class="btn kecil" href="#/pengaturan/dokumen">Kop & kaki PDF (template)</a><a class="btn kecil" href="#/pengaturan/pesan">Teks ucapan & sapaan WhatsApp</a><a class="btn kecil" href="#/pengaturan/keanggotaan">Desain ID Card</a></div></div></div>' +
         '<div><div class="ki" style="position:sticky;top:calc(var(--tinggi-atas) + 10px)"><div class="ki-kepala">' + ikon('eye') + '<h3>Pratinjau langsung</h3></div>' +
         '<div data-pratinjau style="border-radius:16px;padding:12px;background:' + e(t.latar) + ';border:1px solid #E5E5E5;font-family:' + e(Tema.HURUF[t.huruf] ? Tema.HURUF[t.huruf].css : '') + '">' +
         '<div style="background:#fff;border-radius:' + t.sudut + 'px;padding:12px;margin-bottom:10px;border:1px solid #E5E5E5"><b style="color:' + e(t.teks) + '">Tugas Saya</b><div style="margin-top:8px;padding:10px;border-radius:' + Math.max(6, t.sudut - 4) + 'px;background:' + e(Tema.teksDiAtas(t.aksen) === '#282828' ? mix(t.aksen) : t.aksen) + ';color:' + e(t.teks) + ';font-size:12px">Jamaah Contoh · Follow up</div></div>' +
@@ -363,10 +363,37 @@
       (rm.length ? rm.map(function (u) { var x = per[u.username] || {}; return '<tr data-u="' + e(u.username) + '"><td class="utama-m" data-l="RM"><b>' + e(u.nama) + '</b>' + (u.aktif === 'YA' ? '' : ' <span class="chip redup">nonaktif</span>') + '</td>' +
         '<td data-l="Dihubungi"><input class="inp kecil angka" type="number" min="0" data-t="dihubungi" value="' + e(x.dihubungi || '') + '" placeholder="' + e(d.dihubungi || 0) + '" aria-label="Target dihubungi"></td><td data-l="Anggota"><input class="inp kecil angka" type="number" min="0" data-t="aktif" value="' + e(x.aktif || '') + '" placeholder="' + e(d.aktif || 0) + '" aria-label="Target anggota"></td></tr>'; }).join('') :
         '<tr><td colspan="3">' + U.kosong('users', 'Belum ada akun Relationship Manager', 'Tambahkan di Pengguna & peran.') + '</td></tr>') + '</tbody></table></div></div>' +
-      '<button type="button" class="btn primer" style="margin-top:14px" data-s="simpan">' + ikon('save') + 'Simpan target</button>';
+      '<button type="button" class="btn primer" style="margin-top:14px" data-s="simpan">' + ikon('save') + 'Simpan target</button>' +
+      '<div class="ki" style="margin-top:24px"><div class="ki-kepala">' + ikon('message-square-text') + '<h3>Template pesan WhatsApp</h3><button type="button" class="btn kecil" data-s="tpl-tambah">' + ikon('plus', 'kecil') + 'Tambah</button></div>' +
+      '<p class="redup teks-kecil" style="margin-bottom:12px">Dipilih RM dari tombol WhatsApp di Follow Up. Penanda yang terisi otomatis: <code>{sapaan}</code> (Bapak/Ibu), <code>{nama}</code>, <code>{grup}</code> (grup keberangkatan terakhir), <code>{rm}</code> (nama pengirim). Maksimal 10 template.</p>' +
+      '<div class="tumpuk-12" data-tpl-daftar></div><button type="button" class="btn primer" style="margin-top:14px" data-s="tpl-simpan">' + ikon('save') + 'Simpan template</button></div>';
+    var tpl = Layanan.templateWa().map(function (x) { return { judul: x.judul, isi: x.isi }; });
+    var daftarTpl = w.querySelector('[data-tpl-daftar]');
+    function gambarTpl() {
+      daftarTpl.innerHTML = tpl.length ? tpl.map(function (x, i) {
+        return '<div class="tpl-baris" data-tpl="' + i + '"><div class="baris" style="gap:8px"><input class="inp" data-tpl-judul maxlength="40" placeholder="Judul template" value="' + e(x.judul) + '" aria-label="Judul template ' + (i + 1) + '">' +
+          '<button type="button" class="btn kecil ikon bahaya" data-s="tpl-hapus" aria-label="Hapus template ' + (i + 1) + '">' + ikon('trash-2', 'kecil') + '</button></div>' +
+          '<textarea class="inp" data-tpl-isi rows="5" maxlength="1000" placeholder="Isi pesan" aria-label="Isi template ' + (i + 1) + '">' + e(x.isi) + '</textarea></div>';
+      }).join('') : '<p class="redup">Belum ada template. Tombol WhatsApp di Follow Up akan membuka pesan sapaan biasa.</p>';
+      w.querySelector('[data-s=tpl-tambah]').disabled = tpl.length >= 10;
+    }
+    function bacaTpl() { daftarTpl.querySelectorAll('[data-tpl]').forEach(function (r) { var i = +r.dataset.tpl; tpl[i] = { judul: r.querySelector('[data-tpl-judul]').value.trim(), isi: r.querySelector('[data-tpl-isi]').value.trim() }; }); }
+    gambarTpl();
     w.onclick = function (ev) {
-      var b = ev.target.closest('[data-s=simpan]'); if (!b) return;
+      var b = ev.target.closest('[data-s]'); if (!b) return;
+      var lama = Data.pengaturanJson('followup', {}) || {}, s = b.dataset.s;
+      if (s === 'tpl-tambah') { bacaTpl(); tpl.push({ judul: '', isi: '' }); gambarTpl(); var r = daftarTpl.lastElementChild; if (r) r.querySelector('input').focus(); return; }
+      if (s === 'tpl-hapus') { bacaTpl(); tpl.splice(+b.closest('[data-tpl]').dataset.tpl, 1); gambarTpl(); return; }
+      if (s === 'tpl-simpan') {
+        bacaTpl();
+        var kurang = tpl.filter(function (x) { return !x.judul || !x.isi; }).length;
+        if (kurang) { MR.UI.toast('Lengkapi judul dan isi setiap template, atau hapus yang kosong.', 'warn'); return; }
+        simpanPengaturan(b, { followup: Object.assign({}, lama, { template: tpl }) }, null, 'Template pesan disimpan.').catch(function () { });
+        return;
+      }
+      if (s !== 'simpan') return;
       var f = w.querySelector('[data-bawaan]'), dd = U.bacaForm(f), v = { target: { dihubungi: +dd.dihubungi || 0, aktif: +dd.aktif || 0 }, perUser: {} };
+      if (Array.isArray(lama.template)) v.template = lama.template;
       w.querySelectorAll('tr[data-u]').forEach(function (r) { var o = {}; r.querySelectorAll('[data-t]').forEach(function (i) { if (i.value !== '') o[i.dataset.t] = +i.value || 0; }); if (Object.keys(o).length) v.perUser[r.dataset.u] = o; });
       simpanPengaturan(b, { followup: v }, f, 'Target disimpan.').catch(function () { });
     };

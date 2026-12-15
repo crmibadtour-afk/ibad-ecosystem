@@ -1,5 +1,5 @@
 /* =====================================================================
- * hal-lain.js — Ringkasan, Ulang Tahun, Log Aktivitas, Segera Hadir, Lainnya (HP)
+ * hal-lain.js — Ringkasan, Ulang Tahun, Kinerja Tim, Log Aktivitas, Segera Hadir, Lainnya (HP)
  * ===================================================================== */
 (function (W, D) {
   'use strict';
@@ -152,6 +152,94 @@
     }
   });
 
+  /* ================= Kinerja Tim (Direktur & Operational) ================= */
+  function periodeKinerja(st) {
+    var hari = B.hariIni(), ym = hari.slice(0, 7), akhir = function (y) { var d = new Date(+y.slice(0, 4), +y.slice(5, 7), 0); return y + '-' + ('0' + d.getDate()).slice(-2); };
+    if (st.per === 'lalu') { var l = B.tambahBulan(ym + '-01', -1).slice(0, 7); return { dari: l + '-01', sampai: akhir(l) }; }
+    if (st.per === 'rentang' && st.dari && st.sampai) return { dari: st.dari, sampai: st.sampai };
+    return { dari: ym + '-01', sampai: akhir(ym) };
+  }
+  function fmtJam(j) { return j < 1 ? 'kurang dari 1 jam' : j < 24 ? String(Math.round(j * 10) / 10).replace('.', ',') + ' jam' : String(Math.round(j / 24 * 10) / 10).replace('.', ',') + ' hari'; }
+  function grafikBatang(judul, data, kunci, satuan) {
+    var maks = Math.max.apply(null, data.map(function (x) { return x[kunci]; }).concat([0]));
+    if (!maks) return '<div class="ki"><div class="ki-kepala"><h3>' + e(judul) + '</h3></div><div class="gb-kosong">' + ikon('chart-column', 'kecil') + 'Belum ada data dalam 6 bulan terakhir.</div></div>';
+    return '<div class="ki"><div class="ki-kepala"><h3>' + e(judul) + '</h3><span class="redup teks-kecil">tertinggi ' + maks + ' ' + e(satuan) + '</span></div>' +
+      '<div class="grafik-batang" role="img" aria-label="' + e(judul + ': ' + data.map(function (x) { return B.BULAN[+x.bulan.slice(5) - 1] + ' ' + x[kunci]; }).join(', ')) + '">' +
+      data.map(function (x, i) {
+        var nm = B.BULAN[+x.bulan.slice(5) - 1], terakhir = i === data.length - 1;
+        return '<div class="gb-kolom" tabindex="0" data-tip="' + e(nm + ' ' + x.bulan.slice(0, 4) + ': ' + x[kunci] + ' ' + satuan) + '">' +
+          '<span class="gb-ruang">' + (terakhir ? '<span class="gb-nilai" style="bottom:calc(' + (x[kunci] / maks * 100).toFixed(1) + '% + 4px)">' + x[kunci] + '</span>' : '') + '<i style="transform:scaleY(' + (x[kunci] / maks).toFixed(3) + ')"></i></span><small>' + e(nm.slice(0, 3)) + '</small></div>';
+      }).join('') + '</div></div>';
+  }
+  function excelKinerja(d) {
+    var per = B.fmtTanggal(d.dari) + ' – ' + B.fmtTanggal(d.sampai), sub = 'IBAD TOUR · ' + per;
+    var blob = XlsxTulis.buat({ lembar: [
+      { sheet: 'Relationship Manager', judul: ['Kinerja Relationship Manager', sub], kolom: [['Peringkat', 10, 'angka'], ['Nama', 26], ['Dihubungi', 12, 'angka'], ['Target dihubungi', 14, 'angka'], ['Interaksi', 12, 'angka'], ['Bersedia', 12, 'angka'], ['Menolak/menunda', 15, 'angka'], ['Diajukan', 12, 'angka'], ['Menjadi anggota', 15, 'angka'], ['Target anggota', 14, 'angka'], ['Konversi (%)', 12, 'angka'], ['Terakhir masuk', 18]].map(function (k) { return { judul: k[0], lebar: k[1], jenis: k[2] || 'teks' }; }),
+        baris: d.rm.map(function (r, i) { return [i + 1, r.nama, r.dihubungi, r.target ? r.target.dihubungi : '', r.interaksi, r.bersedia, r.menolak, r.diajukan, r.aktif, r.target ? r.target.aktif : '', r.konversi, r.terakhirMasuk]; }) },
+      { sheet: 'Operational', judul: ['Kinerja Operational', sub], kolom: [['Nama', 26], ['Jamaah baru', 12, 'angka'], ['Data diperbarui', 14, 'angka'], ['Berkas', 10, 'angka'], ['Verifikasi', 11, 'angka'], ['Rata-rata verifikasi (jam)', 16, 'angka'], ['Setoran (transaksi)', 14, 'angka'], ['Setoran (Rp)', 16, 'angka'], ['Perlu Dicek selesai', 15, 'angka'], ['Aktivasi anggota', 14, 'angka'], ['Absensi majelis', 14, 'angka'], ['Total aktivitas', 14, 'angka'], ['Terakhir masuk', 18]].map(function (k) { return { judul: k[0], lebar: k[1], jenis: k[2] || 'teks' }; }),
+        baris: d.op.map(function (o) { return [o.nama, o.jamaahBaru, o.dataDiubah, o.berkas, o.verifikasi, o.rataVerifikasiJam == null ? '' : o.rataVerifikasiJam, o.setoran, o.setoranNominal, o.cekSelesai, o.aktivasi, o.absensi, o.aktivitas, o.terakhirMasuk]; }) },
+      { sheet: 'Tren 6 bulan', judul: ['Tren follow up 6 bulan', 'IBAD TOUR · sampai ' + B.fmtTanggal(d.sampai)], kolom: [{ judul: 'Bulan', lebar: 16 }, { judul: 'Jamaah dihubungi', lebar: 16, jenis: 'angka' }, { judul: 'Menjadi anggota', lebar: 16, jenis: 'angka' }],
+        baris: d.tren.map(function (x) { return [B.BULAN[+x.bulan.slice(5) - 1] + ' ' + x.bulan.slice(0, 4), x.dihubungi, x.aktif]; }) }
+    ] });
+    U.unduh(blob, 'KINERJA TIM ' + d.dari + ' sd ' + d.sampai + '.xlsx');
+  }
+  MR.Router.daftar('kinerja', {
+    judul: 'Kinerja Tim', kerangka: 'tabel',
+    render: function (ctx) {
+      var st = ctx.st; st.per = st.per || 'ini';
+      var pr = periodeKinerja(st);
+      return API.Q('kinerja.tim', pr, { umur: 60000, saatBerubah: function () { MR.Router.segarkanDiam(); } }).then(function (d) {
+        if (ctx.basi()) return;
+        var jml = function (arr, k) { return arr.reduce(function (s, x) { return s + (+x[k] || 0); }, 0); };
+        var tDh = d.nBulan ? d.rm.reduce(function (s, r) { return s + (r.target ? r.target.dihubungi : 0); }, 0) : 0, tAk = d.nBulan ? d.rm.reduce(function (s, r) { return s + (r.target ? r.target.aktif : 0); }, 0) : 0;
+        var dh = jml(d.rm, 'dihubungi'), ak = jml(d.rm, 'aktif'), vr = jml(d.op, 'verifikasi'), jamArr = d.op.filter(function (o) { return o.rataVerifikasiJam != null; });
+        var rataJam = jamArr.length ? Math.round(jamArr.reduce(function (s, o) { return s + o.rataVerifikasiJam; }, 0) / jamArr.length * 10) / 10 : null;
+        var kpi = [['Jamaah dihubungi', U.angka(dh), tDh ? 'Target ' + U.angka(tDh) + ' · ' + Math.round(dh / tDh * 100) + '%' : 'Oleh semua Relationship Manager'],
+          ['Menjadi anggota', U.angka(ak), tAk ? 'Target ' + U.angka(tAk) + ' · ' + Math.round(ak / tAk * 100) + '%' : (dh ? 'Konversi ' + Math.round(ak / dh * 100) + '%' : 'Lewat follow up')],
+          ['Verifikasi diproses', U.angka(vr), rataJam != null ? 'Rata-rata ' + fmtJam(rataJam) + ' sejak diajukan' : 'Oleh Operational'],
+          ['Setoran dicatat', U.angka(jml(d.op, 'setoran')), U.rupiah(jml(d.op, 'setoranNominal'))]];
+        var ukur = function (n, tg) { return '<span class="ukur-sel"><b class="angka">' + n + '</b>' + (tg ? '<small>/ ' + tg + '</small>' + U.bilah(Math.min(100, Math.round(n / tg * 100)), n >= tg ? 'ok' : '') : '') + '</span>'; };
+        var mini = function (tr) { var m = Math.max.apply(null, tr.map(function (x) { return x.dihubungi; }).concat([1])); return '<span class="tren-mini" title="Dihubungi 6 bulan: ' + tr.map(function (x) { return x.dihubungi; }).join(', ') + '" aria-label="Dihubungi 6 bulan terakhir: ' + tr.map(function (x) { return x.dihubungi; }).join(', ') + '">' + tr.map(function (x) { return '<i style="transform:scaleY(' + Math.max(0.06, x.dihubungi / m).toFixed(3) + ')"></i>'; }).join('') + '</span>'; };
+        var masuk = function (w) { return w ? 'Masuk ' + U.waktu(w) : 'Belum pernah masuk'; };
+        ctx.el.innerHTML = '<div class="kepala-hal"><div class="judul"><h1>Kinerja Tim</h1><p>Relationship Manager dan Operational · ' + e(B.fmtTanggal(d.dari, 'pendek')) + ' – ' + e(B.fmtTanggal(d.sampai, 'pendek')) + '</p></div>' +
+          '<div class="aksi"><div class="seg" role="tablist" aria-label="Periode">' + [['ini', 'Bulan ini'], ['lalu', 'Bulan lalu'], ['rentang', 'Rentang']].map(function (x) { return '<button type="button" role="tab" data-a="per" data-v="' + x[0] + '" class="' + (st.per === x[0] ? 'aktif' : '') + '" aria-selected="' + (st.per === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+          '<button type="button" class="btn" data-a="excel">' + ikon('download') + 'Unduh Excel</button></div></div>' +
+          (st.per === 'rentang' ? '<form class="ki saring-periode" data-rentang><div class="fld"><label for="kp-dari">Dari</label><input class="inp" type="date" id="kp-dari" name="dari" value="' + e(d.dari) + '" required></div><div class="fld"><label for="kp-sampai">Sampai</label><input class="inp" type="date" id="kp-sampai" name="sampai" value="' + e(d.sampai) + '" required></div><button type="submit" class="btn primer">Terapkan</button><span class="redup teks-kecil">Maksimal satu tahun. Target tampil bila periode berupa bulan penuh.</span></form>' : '') +
+          '<div class="grid g4 kpi-baris">' + kpi.map(function (k, i) { return '<div class="kpi' + (i ? ' masuk-' + Math.min(4, i + 1) : ' masuk') + '"><small>' + e(k[0]) + '</small><b class="angka">' + e(k[1]) + '</b><span>' + e(k[2]) + '</span></div>'; }).join('') + '</div>' +
+          '<section class="panel panel-kinerja"><div class="panel-kepala"><h2>Relationship Manager</h2><span class="redup teks-kecil">Diurutkan menurut jamaah yang menjadi anggota</span></div>' +
+          (d.rm.length ? '<div class="tabel-wadah"><table class="tabel responsif tabel-kinerja"><thead><tr><th class="c">#</th><th>Nama</th><th>Dihubungi</th><th class="c k-interaksi" title="Jumlah catatan follow up">Interaksi</th><th class="c">Bersedia</th><th class="c k-menunda" title="Menolak atau menunda">Menunda</th><th class="c">Diajukan</th><th>Anggota</th><th class="c">Konversi</th><th class="k-tren" title="Jamaah dihubungi 6 bulan terakhir">Tren</th></tr></thead><tbody>' +
+            d.rm.map(function (r, i) {
+              return '<tr><td class="c peringkat-sel" data-l="Peringkat"><span class="peringkat-no' + (i < 3 && r.aktif + r.dihubungi ? ' atas' : '') + '">' + (i + 1) + '</span></td><td class="utama-m" data-l="RM"><b>' + e(r.nama) + '</b>' + (r.aktifAkun ? '' : ' <span class="chip redup">nonaktif</span>') + '<small class="redup sel-kecil">' + e(masuk(r.terakhirMasuk)) + '</small></td>' +
+                '<td data-l="Dihubungi">' + ukur(r.dihubungi, r.target && r.target.dihubungi) + '</td><td class="c angka k-interaksi" data-l="Interaksi">' + r.interaksi + '</td><td class="c angka" data-l="Bersedia">' + r.bersedia + '</td><td class="c angka k-menunda" data-l="Menolak/menunda">' + r.menolak + '</td><td class="c angka" data-l="Diajukan">' + r.diajukan + '</td>' +
+                '<td data-l="Menjadi anggota">' + ukur(r.aktif, r.target && r.target.aktif) + '</td><td class="c angka" data-l="Konversi">' + r.konversi + '%</td><td class="k-tren" data-l="Tren 6 bulan">' + mini(r.tren) + '</td></tr>';
+            }).join('') + '</tbody></table></div>' : U.kosong('users', 'Belum ada akun Relationship Manager', 'Tambahkan di Pengaturan → Pengguna & peran.')) + '</section>' +
+          '<div class="grid g2" style="margin-top:16px">' + grafikBatang('Jamaah dihubungi per bulan', d.tren, 'dihubungi', 'jamaah') + grafikBatang('Menjadi anggota per bulan', d.tren, 'aktif', 'anggota') + '</div>' +
+          '<details class="lihat-angka"><summary>Lihat angka tren 6 bulan</summary><div class="tabel-wadah"><table class="tabel"><thead><tr><th>Bulan</th><th class="c">Dihubungi</th><th class="c">Menjadi anggota</th></tr></thead><tbody>' + d.tren.map(function (x) { return '<tr><td>' + e(B.BULAN[+x.bulan.slice(5) - 1] + ' ' + x.bulan.slice(0, 4)) + '</td><td class="c angka">' + x.dihubungi + '</td><td class="c angka">' + x.aktif + '</td></tr>'; }).join('') + '</tbody></table></div></details>' +
+          '<section class="panel panel-kinerja"><div class="panel-kepala"><h2>Operational</h2><span class="redup teks-kecil">Dari Log Aktivitas, Pengajuan, dan Setoran</span></div>' +
+          (d.op.length ? '<div class="tabel-wadah"><table class="tabel responsif tabel-kinerja"><thead><tr><th>Nama</th><th class="c">Jamaah baru</th><th class="c" title="Data jamaah, keluarga, peserta grup, dan kontak yang diperbarui">Data diubah</th><th class="c k-berkas">Berkas</th><th class="c">Verifikasi</th><th class="c">Setoran</th><th class="c k-cek" title="Temuan Perlu Dicek yang diselesaikan">Dicek</th><th class="c k-aktivasi">Aktivasi</th><th class="c k-absensi">Absensi</th><th class="c" title="Jumlah catatan di Log Aktivitas">Aktivitas</th></tr></thead><tbody>' +
+            d.op.map(function (o) {
+              return '<tr><td class="utama-m" data-l="Staf"><b>' + e(o.nama) + '</b>' + (o.aktifAkun ? '' : ' <span class="chip redup">nonaktif</span>') + '<small class="redup sel-kecil">' + e(masuk(o.terakhirMasuk)) + '</small></td>' +
+                '<td class="c angka" data-l="Jamaah baru">' + U.angka(o.jamaahBaru) + '</td><td class="c angka" data-l="Data diperbarui">' + U.angka(o.dataDiubah) + '</td><td class="c angka k-berkas" data-l="Berkas">' + U.angka(o.berkas) + '</td>' +
+                '<td class="c" data-l="Verifikasi"><span class="angka">' + o.verifikasi + '</span>' + (o.rataVerifikasiJam != null ? '<small class="redup sel-kecil">± ' + e(fmtJam(o.rataVerifikasiJam)) + '</small>' : '') + '</td>' +
+                '<td class="c" data-l="Setoran"><span class="angka">' + o.setoran + '</span>' + (o.setoranNominal ? '<small class="redup sel-kecil">' + e(U.rupiah(o.setoranNominal)) + '</small>' : '') + '</td>' +
+                '<td class="c angka k-cek" data-l="Perlu Dicek selesai">' + o.cekSelesai + '</td><td class="c angka k-aktivasi" data-l="Aktivasi">' + o.aktivasi + '</td><td class="c angka k-absensi" data-l="Absensi">' + o.absensi + '</td><td class="c" data-l="Total aktivitas"><b class="angka">' + U.angka(o.aktivitas) + '</b></td></tr>';
+            }).join('') + '</tbody></table></div>' : U.kosong('users', 'Belum ada akun Operational')) + '</section>' +
+          '<p class="redup teks-kecil catatan-kinerja">Menjadi anggota dihitung bila jamaah pernah di-follow up RM tersebut sebelum diaktifkan. Target tampil untuk periode bulan penuh. Data diperbarui ' + e(U.waktu(d.dibuat)) + '.</p>';
+        ctx.aksi({
+          per: function (b) { st.per = b.dataset.v; if (st.per === 'rentang' && !st.dari) { st.dari = pr.dari; st.sampai = pr.sampai; } MR.Router.muatUlang(); },
+          excel: function () { excelKinerja(d); }
+        });
+        var f = ctx.el.querySelector('[data-rentang]');
+        if (f) f.onsubmit = function (ev) {
+          ev.preventDefault(); var a = f.dari.value, z = f.sampai.value;
+          if (!a || !z || a > z) { MR.UI.toast('Tanggal awal harus sebelum atau sama dengan tanggal akhir.', 'warn'); return; }
+          if (B.selisihHari(a, z) > 366) { MR.UI.toast('Periode maksimal satu tahun.', 'warn'); return; }
+          st.dari = a; st.sampai = z; MR.Router.muatUlang();
+        };
+      });
+    }
+  });
+
   /* ================= Log Aktivitas ================= */
   MR.Router.daftar('log', {
     judul: 'Log Aktivitas', kerangka: 'tabel',
@@ -203,7 +291,7 @@
         App.MENU.map(function (g) {
           var it = g.item.filter(function (x) { return x[3].indexOf(Sesi.peran()) > -1 && bawah.indexOf(x[0]) < 0 && sembunyi.indexOf(x[0]) < 0; });
           if (!it.length) return '';
-          return '<div class="menu-grup" style="padding-left:4px">' + e(g.grup) + '</div><div class="panel" style="padding:4px 6px;margin-bottom:8px">' + it.map(function (x) {
+          return (g.item.length > 1 ? '<div class="menu-grup" style="padding-left:4px">' + e(g.grup) + '</div>' : '') + '<div class="panel" style="padding:4px 6px;margin-bottom:8px">' + it.map(function (x) {
             return '<a class="mn" href="#/' + x[0] + '" style="min-height:52px">' + ikon(x[2]) + '<span class="lbl">' + e(x[1]) + '</span>' + (x[4] ? '<span class="segera">Segera hadir</span>' : '') + (hm[x[0]] ? '<span class="hitung">' + hm[x[0]] + '</span>' : '') + ikon('chevron-right', 'kecil') + '</a>';
           }).join('') + '</div>';
         }).join('') +

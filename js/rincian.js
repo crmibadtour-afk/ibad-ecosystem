@@ -195,7 +195,7 @@
     var hadir = (L.hadirProfil.get(p.id) || []).slice().sort(function (a, b) { return a.waktu < b.waktu ? 1 : -1; }), ak = DB.t.AkunPortal.get(p.id);
     var h = '<div class="grid-kartu dua">';
     /* keanggotaan */
-    h += '<div class="ki"><div class="ki-kepala">' + ikon('id-card') + '<h3>Keanggotaan Shahib</h3>' + (ag ? '<a class="btn kecil" style="margin-left:auto" href="#/anggota/' + e(ag.kodeIti) + '">Buka</a>' : '') + '</div>';
+    h += '<div class="ki"><div class="ki-kepala">' + ikon('id-card') + '<h3>Keanggotaan Shahib</h3>' + (ag && !rm ? '<a class="btn kecil" style="margin-left:auto" href="#/anggota/' + e(ag.kodeIti) + '">Buka</a>' : '') + '</div>';
     if (ag) {
       h += '<dl class="bi-dua"><dt>Kode ITI</dt><dd class="angka">' + e(ag.kodeIti) + '</dd><dt>Jenis</dt><dd>' + e(U.jenisAnggota(ag.jenis)) + '</dd><dt>Status</dt><dd>' + (aktif ? '<span class="status lengkap">Aktif</span>' : '<span class="status kurang">Nonaktif</span>') + '</dd>' +
         '<dt>Aktif sejak</dt><dd>' + e(U.tgl(ag.tanggalAktif)) + '</dd>' + (op || dir ? '<dt>Rekening BSI</dt><dd>' + U.nilai(ag.rekeningBsi, 'Belum diisi') + '</dd>' : '') + '</dl>';

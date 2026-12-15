@@ -2,6 +2,7 @@
  * xlsx-tulis.js — penulis .xlsx kecil berformat (judul, garis, tebal, tanggal)
  * Tanpa pustaka luar. Berkas ZIP disusun langsung (tanpa kompresi).
  * buat({ sheet, judul:[teks...], info:[teks...], kolom:[{judul, lebar, jenis:'teks'|'tanggal'|'angka', tengah}], baris:[[...]] }) → Blob
+ * buat({ lembar: [ {sheet, judul, kolom, baris}, ... ] }) → Blob berisi beberapa sheet
  * ===================================================================== */
 (function (W) {
   'use strict';
@@ -48,7 +49,7 @@
     '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
     '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
 
-  function buat(o) {
+  function satuLembar(o) {
     var kol = o.kolom, n = kol.length, rows = [], merges = [], r = 0;
     function sel(c, v, s) {
       var ref = kolHuruf(c) + (r + 1);
@@ -77,14 +78,22 @@
       '<sheetData>' + rows.join('') + '</sheetData>' + (merges.length ? '<mergeCells count="' + merges.length + '">' + merges.map(function (m) { return '<mergeCell ref="' + m + '"/>'; }).join('') + '</mergeCells>' : '') +
       '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>';
     var nama = x(String(o.sheet || 'Manifest').replace(/[\\\/?*\[\]:]/g, ' ').slice(0, 31));
+    return { xml: sheet, nama: nama, barisJudul: barisJudul };
+  }
+  function buat(o) {
+    var daftar = (o.lembar || [o]).map(satuLembar), CT = 'application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml';
+    var ws = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet';
     return zip([
-      { nama: '[Content_Types].xml', isi: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>' },
+      { nama: '[Content_Types].xml', isi: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+        daftar.map(function (l, i) { return '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="' + CT + '"/>'; }).join('') + '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>' },
       { nama: '_rels/.rels', isi: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
-      { nama: 'xl/workbook.xml', isi: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="' + nama + '" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">\'' + nama.replace(/'/g, "''") + '\'!$' + barisJudul + ':$' + barisJudul + '</definedName></definedNames></workbook>' },
-      { nama: 'xl/_rels/workbook.xml.rels', isi: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
-      { nama: 'xl/styles.xml', isi: STYLES },
-      { nama: 'xl/worksheets/sheet1.xml', isi: sheet }
-    ]);
+      { nama: 'xl/workbook.xml', isi: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' +
+        daftar.map(function (l, i) { return '<sheet name="' + l.nama + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>'; }).join('') + '</sheets><definedNames>' +
+        daftar.map(function (l, i) { return '<definedName name="_xlnm.Print_Titles" localSheetId="' + i + '">\'' + l.nama.replace(/'/g, "''") + '\'!$' + l.barisJudul + ':$' + l.barisJudul + '</definedName>'; }).join('') + '</definedNames></workbook>' },
+      { nama: 'xl/_rels/workbook.xml.rels', isi: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        daftar.map(function (l, i) { return '<Relationship Id="rId' + (i + 1) + '" Type="' + ws + '" Target="worksheets/sheet' + (i + 1) + '.xml"/>'; }).join('') + '<Relationship Id="rId' + (daftar.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
+      { nama: 'xl/styles.xml', isi: STYLES }
+    ].concat(daftar.map(function (l, i) { return { nama: 'xl/worksheets/sheet' + (i + 1) + '.xml', isi: l.xml }; })));
   }
   W.XlsxTulis = { buat: buat };
 })(window);
