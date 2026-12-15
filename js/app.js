@@ -5,20 +5,27 @@
 (function (W, D) {
   'use strict';
   var B = W.Bersama, U = W.UIX, e = U.e;
-  var App = { versi: '1.1.0' };
+  var App = { versi: '2.0.0' };
   var akar = function () { return D.getElementById('akar'); };
 
   /* ---------------- menu per peran ---------------- */
   var OP = ['OPERATIONAL'], OPDIR = ['OPERATIONAL', 'DIREKTUR'], OPRM = ['OPERATIONAL', 'RM'], SEMUA = ['OPERATIONAL', 'RM', 'DIREKTUR'];
   var MENU = [
     { grup: 'Utama', item: [['beranda', 'Beranda', 'house', SEMUA], ['ringkasan', 'Ringkasan', 'layout-grid', OPDIR], ['terakhir', 'Terakhir dibuka', 'history', SEMUA], ['sematan', 'Disematkan', 'pin', SEMUA]] },
-    { grup: 'Data', item: [['jamaah', 'Jamaah', 'users', SEMUA], ['grup', 'Grup', 'plane-takeoff', OPDIR], ['kontak', 'Cocokkan Kontak', 'contact-round', OPRM], ['segera/anggota', 'Anggota', 'id-card', OPDIR, 1]] },
-    { grup: 'Layanan', item: [['segera/verifikasi', 'Verifikasi', 'shield-check', OP, 1], ['segera/setoran', 'Setoran', 'wallet', OPDIR, 1], ['segera/followup', 'Follow Up', 'phone-call', SEMUA, 1], ['segera/majelis', 'Majelis dan Poin', 'award', OPDIR, 1], ['ultah', 'Ulang Tahun', 'cake', SEMUA]] },
+    { grup: 'Data', item: [['jamaah', 'Jamaah', 'users', SEMUA], ['grup', 'Grup', 'plane-takeoff', OPDIR], ['kontak', 'Cocokkan Kontak', 'contact-round', OPRM], ['anggota', 'Anggota', 'id-card', OPDIR]] },
+    { grup: 'Layanan', item: [['verifikasi', 'Verifikasi', 'shield-check', OP], ['setoran', 'Setoran', 'wallet', OPDIR], ['followup', 'Follow Up', 'phone-call', SEMUA], ['majelis', 'Majelis dan Poin', 'award', OPDIR], ['ultah', 'Ulang Tahun', 'cake', SEMUA]] },
     { grup: 'Kantor', item: [['impor', 'Impor', 'file-up', OP], ['cek', 'Perlu Dicek', 'list-checks', OPDIR], ['segera/keuangan', 'Keuangan', 'banknote', OPDIR, 1], ['log', 'Log Aktivitas', 'scroll-text', OPDIR], ['pengaturan', 'Pengaturan', 'settings', SEMUA]] }
   ];
   App.MENU = MENU;
   function bolehMenu(it) { var sembunyi = (Data.pengaturanJson('tampilan', {}) || {}).sembunyiMenu || []; return it[3].indexOf(Sesi.peran()) > -1 && sembunyi.indexOf(it[0]) < 0; }
   function hitungCek() { var n = 0; DB.t.PerluDicek.forEach(function (c) { if (c.status === 'TERBUKA') n++; }); return n; }
+  /* angka pada menu: Perlu Dicek, antrean Verifikasi, kehadiran menunggu dicocokkan */
+  function hitungMenu() {
+    var o = { cek: hitungCek(), verifikasi: 0, majelis: 0 };
+    if (Sesi.op()) { DB.t.Pengajuan.forEach(function (x) { if (x.status === 'MENUNGGU') o.verifikasi++; }); DB.t.Kehadiran.forEach(function (k) { if (k.status === 'MENUNGGU') o.majelis++; }); }
+    return o;
+  }
+  App.hitungMenu = hitungMenu;
 
   /* ---------------- halaman masuk ---------------- */
   function tampilMasuk(pesan, jenis) {
@@ -164,13 +171,13 @@
   }
   function gambarMenu() {
     var w = D.querySelector('[data-menu-wadah]'); if (!w) return;
-    var n = hitungCek();
+    var hm = hitungMenu();
     w.innerHTML = '<div class="menu-kepala"><span><b>Menu</b><small>Ecosystem Movement</small></span><button type="button" class="sb-ciut" data-ciut-menu aria-label="Ciutkan menu">' + ikon('chevron-left', 'kecil') + '</button></div>' +
       MENU.map(function (g) {
         var it = g.item.filter(bolehMenu); if (!it.length) return '';
         return '<div class="menu-grup">' + e(g.grup) + '</div>' + it.map(function (x) {
           return '<a class="mn" href="#/' + x[0] + '" data-menu="' + x[0] + '" title="' + e(x[1]) + '">' + ikon(x[2]) + '<span class="lbl">' + e(x[1]) + '</span>' +
-            (x[4] ? '<span class="segera" title="Segera hadir">Segera</span>' : '') + (x[0] === 'cek' && n ? '<span class="hitung">' + n + '</span>' : '') + '</a>';
+            (x[4] ? '<span class="segera" title="Segera hadir">Segera</span>' : '') + (hm[x[0]] ? '<span class="hitung">' + hm[x[0]] + '</span>' : '') + '</a>';
         }).join('');
       }).join('') + '<div class="info-versi">v' + App.versi + '</div>';
     w.querySelector('[data-ciut-menu]').onclick = function () { var k = D.getElementById('kerangka'); k.classList.toggle('ciut'); MR.Pref.simpan('ciut', k.classList.contains('ciut') ? '1' : '0'); };
@@ -192,10 +199,13 @@
   /* dipanggil setiap data berubah: angka Perlu Dicek & titik ulang tahun */
   App.saatData = function () {
     if (!D.getElementById('kerangka')) return;
-    var n = hitungCek();
-    D.querySelectorAll('.mn[data-menu="cek"]').forEach(function (a) {
-      var h = a.querySelector('.hitung'); if (n && !h) { h = D.createElement('span'); h.className = 'hitung'; a.appendChild(h); }
-      if (h) { if (n) h.textContent = n; else h.remove(); }
+    var hm = hitungMenu();
+    Object.keys(hm).forEach(function (k) {
+      var n = hm[k];
+      D.querySelectorAll('.mn[data-menu="' + k + '"]').forEach(function (a) {
+        var h = a.querySelector('.hitung'); if (n && !h) { h = D.createElement('span'); h.className = 'hitung'; a.appendChild(h); }
+        if (h) { if (n) h.textContent = n; else h.remove(); }
+      });
     });
     var hari = B.hariIni(), th = +hari.slice(0, 4), ada = false;
     DB.t.Profil.forEach(function (p) { if (!ada && p.tglLahir && p.arsip !== 'YA' && B.tglUltah(p.tglLahir, th) === hari) ada = true; });

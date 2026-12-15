@@ -35,10 +35,17 @@
     return '<span class="av ' + (kelas || '') + '"' + (f ? ' data-foto="' + e(f) + '"' : '') + '>' + e(B.inisial(p.nama || '?')) + '</span>';
   };
   UI.chip = function (label) {
-    var k = { ALUMNI: '', TAKLIM: '', TABURAH: 'isi', DP: 'isi', AGEN: 'isi' }[label];
+    var k = { ALUMNI: '', TAKLIM: '', TABURAH: 'isi', DP: 'isi', AGEN: 'isi', MEMBERSHIP: 'shahib', TRAVELPRENEUR: 'shahib' }[label];
     return '<span class="chip ' + (k || '') + '">' + e(label) + '</span>';
   };
   UI.chips = function (labels) { return (labels || []).map(UI.chip).join(''); };
+  /* unduh tabel sebagai Excel: kolom = [[judul, lebar, jenis]] */
+  UI.excel = function (namaBerkas, sheet, judul, kolom, baris) {
+    UI.unduh(XlsxTulis.buat({ sheet: sheet, judul: [judul, 'IBAD TOUR · ' + B.fmtTanggal(B.hariIni())], kolom: kolom.map(function (k) { return { judul: k[0], lebar: k[1] || 16, jenis: k[2] || 'teks' }; }), baris: baris }), namaBerkas + ' ' + B.hariIni() + '.xlsx');
+  };
+  UI.rupiah = function (n) { n = Math.round(+n || 0); return 'Rp' + n.toLocaleString('id-ID'); };
+  UI.jenisAnggota = function (j) { return j === 'TRAVELPRENEUR' ? 'Shahib Travelpreneur' : j === 'MEMBERSHIP' ? 'Shahib Membership' : j || '—'; };
+  UI.angka = function (n) { return (+n || 0).toLocaleString('id-ID'); };
   UI.status = function (st) {
     var k = { LENGKAP: 'lengkap', PERLU_DICEK: 'cek', KURANG: 'kurang' }[st] || 'kurang';
     return '<span class="status ' + k + '">' + e(B.NAMA_STATUS[st] || 'Kurang') + '</span>';
@@ -253,11 +260,11 @@
 
   /* ---------- pratinjau berkas tanpa unduh ---------- */
   UI.lihatBerkas = function (b) {
-    var m = MR.UI.modal({ judul: b.nama, sub: (B.BERKAS_PROFIL[b.jenis] || B.BERKAS_GRUP[b.jenis] || b.jenis) + ' · versi ' + (b.versi || 1) + ' · ' + UI.waktu(b.dibuat), lebar: true,
+    var m = MR.UI.modal({ judul: b.nama, sub: b.sub || ((B.BERKAS_PROFIL[b.jenis] || B.BERKAS_GRUP[b.jenis] || b.jenis) + ' · versi ' + (b.versi || 1) + ' · ' + UI.waktu(b.dibuat)), lebar: true,
       isi: '<div data-wadah style="min-height:240px;display:grid;place-items:center">' + MR.htmlPemuat('Memuat berkas…') + '</div>',
       kaki: '<button type="button" class="btn" data-tutup>Tutup</button><button type="button" class="btn primer" data-unduh disabled>' + ikon('download') + 'Unduh</button>' });
     var wadah = m.el.querySelector('[data-wadah]'), data = null;
-    API.panggil('berkas.ambil', { id: b.id }).then(function (d) {
+    (b.ambil ? b.ambil() : API.panggil('berkas.ambil', { id: b.id })).then(function (d) {
       data = d; if (!m.el.isConnected) return;
       var blob = UI.blobDari(d.data, d.mime), u = URL.createObjectURL(blob);
       m.el.querySelector('[data-unduh]').disabled = false;
@@ -265,7 +272,7 @@
       else if (navigator.pdfViewerEnabled !== false && W.innerWidth > 760) wadah.innerHTML = '<iframe class="pdf-bingkai" title="Pratinjau" src="' + u + '"></iframe>';
       else wadah.innerHTML = UI.kosong('file-text', 'Pratinjau PDF tidak didukung di perangkat ini', 'Buka PDF di tab baru atau unduh.', '<a class="btn primer" target="_blank" rel="noopener" href="' + u + '">' + ikon('external-link') + 'Buka PDF</a>');
     }).catch(function (er) { wadah.innerHTML = UI.kosong('triangle-alert', 'Berkas gagal dimuat', er.message); });
-    m.el.querySelector('[data-unduh]').onclick = function () { if (!data) return; API.panggil('berkas.ambil', { id: b.id, unduh: true }, { diam: true }).catch(function () { }); UI.unduh(data.data, data.nama, data.mime); };
+    m.el.querySelector('[data-unduh]').onclick = function () { if (!data) return; if (!b.ambil) API.panggil('berkas.ambil', { id: b.id, unduh: true }, { diam: true }).catch(function () { }); UI.unduh(data.data, data.nama, data.mime); };
   };
 
   /* ---------- pratinjau PDF dokumen (Lembar Profil) ---------- */

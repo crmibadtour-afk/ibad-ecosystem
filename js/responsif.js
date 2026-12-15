@@ -103,7 +103,7 @@
           lap.classList.remove('buka'); el.classList.remove('buka');
           setTimeout(function () { lap.remove(); el.remove(); }, 300);
           tumpukan = tumpukan.filter(function (x) { return x !== api; });
-          if (!tumpukan.length) D.body.style.overflow = '';
+          if (!tumpukan.length) { D.body.style.overflow = ''; if (Router._tertunda) { Router._tertunda = false; Router.segarkanDiam(); } }   /* [IBAD] segarkan yang tertunda saat lapisan terbuka */
           if (o.saatTutup) o.saatTutup(v);
           if (api._fokus && api._fokus.focus) try { api._fokus.focus({ preventScroll: true }); } catch (e) { }
         },
@@ -189,7 +189,7 @@
       return { id: seg[0] || '', arg: seg.slice(1), q: q };
     },
     /* data latar berubah → render ulang diam (tanpa animasi, gulir tetap); ditunda bila ada modal/laci */
-    segarkanDiam: U.debounce(function () { if (Router._ctx && !UI.adaLapis()) Router.tampilkan({ diam: true }); }, 120),
+    segarkanDiam: U.debounce(function () { if (!Router._ctx) return; if (UI.adaLapis()) { Router._tertunda = true; return; } Router.tampilkan({ diam: true }); }, 120),
     /* setelah tulis → isi lama meredup sampai data baru siap */
     muatUlang: function () { Router.tampilkan({ diam: true, bingkai: true }); },
     lupakan: function () { Object.keys(HST).forEach(function (k) { delete HST[k]; }); },   // panggil saat ganti akun

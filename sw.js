@@ -1,32 +1,38 @@
 /* sw.js — menyimpan berkas aplikasi di perangkat agar terbuka instan.
  * Permintaan ke Apps Script (data) TIDAK pernah disimpan. NAIKKAN VERSI setiap rilis. */
 var AWALAN = 'ibad-eco-';
-var VERSI = AWALAN + '1.1.0';
+var VERSI = AWALAN + '2.0.0';
 var INTI = [
   './',
   'index.html',
   'verifikasi.html',
   'manifest.webmanifest',
-  'css/responsif.css?v=1.1.0',
-  'css/app.css?v=1.1.0',
-  'js/config.js?v=1.1.0',
-  'js/responsif.js?v=1.1.0',
-  'js/ikon.js?v=1.1.0',
-  'js/bersama.js?v=1.1.0',
-  'js/data.js?v=1.1.0',
-  'js/tema.js?v=1.1.0',
-  'js/ui.js?v=1.1.0',
-  'js/xlsx-tulis.js?v=1.1.0',
-  'js/rincian.js?v=1.1.0',
-  'js/aksi-umum.js?v=1.1.0',
-  'js/manifest.js?v=1.1.0',
-  'js/hal-ruang.js?v=1.1.0',
-  'js/hal-grup.js?v=1.1.0',
-  'js/hal-impor.js?v=1.1.0',
-  'js/hal-kontak-cek.js?v=1.1.0',
-  'js/hal-lain.js?v=1.1.0',
-  'js/hal-pengaturan.js?v=1.1.0',
-  'js/app.js?v=1.1.0',
+  'css/responsif.css?v=2.0.0',
+  'css/app.css?v=2.0.0',
+  'js/config.js?v=2.0.0',
+  'js/responsif.js?v=2.0.0',
+  'js/ikon.js?v=2.0.0',
+  'js/bersama.js?v=2.0.0',
+  'js/data.js?v=2.0.0',
+  'js/tema.js?v=2.0.0',
+  'js/ui.js?v=2.0.0',
+  'js/xlsx-tulis.js?v=2.0.0',
+  'js/rincian.js?v=2.0.0',
+  'js/aksi-umum.js?v=2.0.0',
+  'js/manifest.js?v=2.0.0',
+  'js/hal-ruang.js?v=2.0.0',
+  'js/hal-grup.js?v=2.0.0',
+  'js/hal-impor.js?v=2.0.0',
+  'js/hal-kontak-cek.js?v=2.0.0',
+  'js/hal-lain.js?v=2.0.0',
+  'js/hal-pengaturan.js?v=2.0.0',
+  'js/kartu.js?v=2.0.0',
+  'js/pindai.js?v=2.0.0',
+  'js/hal-anggota.js?v=2.0.0',
+  'js/hal-layanan.js?v=2.0.0',
+  'js/hal-majelis.js?v=2.0.0',
+  'js/app.js?v=2.0.0',
+  'assets/logo-emas.png',
   'assets/logo-hitam.png',
   'assets/logo-putih.png',
   'assets/ikon-emas.png',
@@ -44,6 +50,8 @@ self.addEventListener('activate', function (e) {
 self.addEventListener('fetch', function (e) {
   var req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin) return;
+  /* Portal Anggota, Halaman Absensi, dan Formulir punya halaman sendiri: jangan dibelokkan ke App Kantor */
+  if (/\/(portal|absen|daftar)\//.test(url.pathname)) return;
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req).then(function (r) { var k = r.clone(); caches.open(VERSI).then(function (c) { c.put(url.pathname.indexOf('verifikasi') > -1 ? 'verifikasi.html' : 'index.html', k); }); return r; })
       .catch(function () { return caches.match(url.pathname.indexOf('verifikasi') > -1 ? 'verifikasi.html' : 'index.html'); }));

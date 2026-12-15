@@ -8,7 +8,8 @@
 (function (W) {
   'use strict';
   var AW = 'ibad_';
-  var KUNCI = { Profil: 'id', Grup: 'id', Peserta: 'id', Hubungan: 'id', PerluDicek: 'id', Pengguna: 'username', Pengaturan: 'kunci', TugasSelesai: 'kunci', Impor: 'id' };
+  var KUNCI = { Profil: 'id', Grup: 'id', Peserta: 'id', Hubungan: 'id', PerluDicek: 'id', Pengguna: 'username', Pengaturan: 'kunci', TugasSelesai: 'kunci', Impor: 'id',
+    Anggota: 'kodeIti', Pengajuan: 'id', Setoran: 'id', FollowUp: 'id', Agenda: 'id', Kehadiran: 'id', Poin: 'id', AkunPortal: 'profilId' };
   var TABEL = Object.keys(KUNCI);
 
   /* ---------------- sesi ---------------- */
@@ -172,6 +173,14 @@
     if (d.hubungan) terapkan('Hubungan', d.hubungan);
     if (d.cek) terapkan('PerluDicek', d.cek);
     if (d.pengaturan) terapkan('Pengaturan', d.pengaturan);
+    if (d.anggota) terapkan('Anggota', d.anggota);
+    if (d.pengajuan) terapkan('Pengajuan', d.pengajuan);
+    if (d.setoran) terapkan('Setoran', d.setoran);
+    if (d.followup) terapkan('FollowUp', d.followup);
+    if (d.agenda) terapkan('Agenda', d.agenda);
+    if (d.kehadiran) terapkan('Kehadiran', d.kehadiran);
+    if (d.poin && d.poin.length) terapkan('Poin', d.poin);
+    if (d.akunPortal) terapkan('AkunPortal', d.akunPortal);
     return d;
   }
 
@@ -243,22 +252,49 @@
       void b;
     });
     DB.t.PerluDicek.forEach(function (c) { if (c.status === 'TERBUKA') (cek.get(c.profilId || '') || cek.set(c.profilId || '', []).get(c.profilId || '')).push(c); });
+    /* keanggotaan: satu baris per profil (yang aktif didahulukan) */
+    var agt = new Map();
+    DB.t.Anggota.forEach(function (a) { var x = agt.get(a.profilId); if (!x || (a.status === 'AKTIF' && x.status !== 'AKTIF')) agt.set(a.profilId, a); });
     P.forEach(function (p) {
       if (p.diajakOleh) (diajak.get(p.diajakOleh) || diajak.set(p.diajakOleh, []).get(p.diajakOleh)).push(p.id);
       var riw = (pesertaProfil.get(p.id) || []).map(function (s) { var g = G.get(s.grupId) || {}; return { s: s, g: g, tanggal: g.tanggal || '', peran: s.peran }; })
         .sort(function (a, b) { return a.tanggal < b.tanggal ? 1 : a.tanggal > b.tanggal ? -1 : 0; });
       var mendatang = null, terakhir = null;
       riw.forEach(function (r) { if (r.tanggal >= hari) { if (!mendatang || r.tanggal < mendatang.tanggal) mendatang = r; } else if (!terakhir) terakhir = r; });
-      var label = B.labelProfil(p, riw, hari);
+      var label = B.labelProfil(p, riw, hari), ag = agt.get(p.id) || null;
+      if (ag && ag.status === 'AKTIF') label.push(ag.jenis === 'TRAVELPRENEUR' ? 'TRAVELPRENEUR' : 'MEMBERSHIP');
       var paspor = B.cekPaspor(p, mendatang ? mendatang.tanggal : null, batas);
       info.set(p.id, {
-        riwayat: riw, mendatang: mendatang, terakhir: terakhir || mendatang, label: label, paspor: paspor,
+        riwayat: riw, mendatang: mendatang, terakhir: terakhir || mendatang, label: label, paspor: paspor, anggota: ag,
         kali: riw.filter(function (r) { return r.peran === 'JAMAAH'; }).length,
-        cari: (B.normTeks(p.nama) + ' ' + p.id + ' ' + (p.nik || '') + ' ' + (p.paspor || '') + ' ' + (p.hp || '') + ' ' + B.hp62(p.hp)).toUpperCase()
+        cari: (B.normTeks(p.nama) + ' ' + p.id + ' ' + (p.nik || '') + ' ' + (p.paspor || '') + ' ' + (p.hp || '') + ' ' + B.hp62(p.hp) + ' ' + (ag ? ag.kodeIti : '')).toUpperCase()
       });
     });
-    _turunan = { versi: DB.versi, hari: hari, pesertaProfil: pesertaProfil, pesertaGrup: pesertaGrup, hub: hub, cek: cek, diajak: diajak, info: info, batasPaspor: batas };
+    _turunan = { versi: DB.versi, hari: hari, pesertaProfil: pesertaProfil, pesertaGrup: pesertaGrup, hub: hub, cek: cek, diajak: diajak, info: info, batasPaspor: batas, agt: agt };
     return _turunan;
+  }
+  /* data turunan Rilis 4–6: poin, follow up, setoran, kehadiran, pengajuan */
+  var _layanan = null;
+  function L() {
+    if (_layanan && _layanan.versi === DB.versi) return _layanan;
+    var poin = new Map(), fu = new Map(), setoran = new Map(), hadir = new Map(), hadirProfil = new Map(), pjMenunggu = [], pjProfil = new Map();
+    function dorong(m, k, v) { (m.get(k) || m.set(k, []).get(k)).push(v); }
+    DB.t.Poin.forEach(function (x) {
+      if (x.status === 'BATAL') return;
+      var o = poin.get(x.profilId) || poin.set(x.profilId, { aktif: 0, tertahan: 0, list: [] }).get(x.profilId);
+      if (x.status === 'AKTIF') o.aktif += +x.jumlah || 0; else o.tertahan += +x.jumlah || 0;
+      o.list.push(x);
+    });
+    DB.t.FollowUp.forEach(function (x) { dorong(fu, x.profilId, x); });
+    fu.forEach(function (a) { a.sort(function (x, y) { return (x.tanggal + x.dibuat) < (y.tanggal + y.dibuat) ? 1 : -1; }); });
+    DB.t.Setoran.forEach(function (x) { dorong(setoran, x.profilId, x); });
+    setoran.forEach(function (a) { a.sort(function (x, y) { return x.tanggal < y.tanggal ? 1 : -1; }); });
+    DB.t.Kehadiran.forEach(function (x) { dorong(hadir, x.agendaId, x); if (x.profilId && x.status === 'SAH') dorong(hadirProfil, x.profilId, x); });
+    DB.t.Pengajuan.forEach(function (x) { if (x.status === 'MENUNGGU') pjMenunggu.push(x); if (x.profilId) dorong(pjProfil, x.profilId, x); });
+    pjProfil.forEach(function (a) { a.sort(function (x, y) { return x.dibuat < y.dibuat ? 1 : -1; }); });
+    pjMenunggu.sort(function (a, b) { return a.dibuat < b.dibuat ? -1 : 1; });
+    _layanan = { versi: DB.versi, poin: poin, fu: fu, setoran: setoran, hadir: hadir, hadirProfil: hadirProfil, pjMenunggu: pjMenunggu, pjProfil: pjProfil };
+    return _layanan;
   }
   function pengaturan(k) { var r = DB.t.Pengaturan.get(k); return r ? r.nilai : ''; }
   function pengaturanJson(k, d) { try { return JSON.parse(pengaturan(k) || 'null') || d; } catch (e) { return d; } }
@@ -303,7 +339,7 @@
 
   W.Sesi = Sesi; W.API = { panggil: panggil, get: ambilGet, Q: Q, lupakan: lupakanSimpanan };
   W.DB = DB; W.Data = { muatLokal: muatLokal, simpanLokal: simpanLokal, kosongkan: kosongkanLokal, terapkan: terapkan, buang: buang, terapkanRespons: terapkanRespons,
-    sinkron: sinkron, Pengulang: Pengulang, T: T, pengaturan: pengaturan, pengaturanJson: pengaturanJson, KUNCI: KUNCI };
+    sinkron: sinkron, Pengulang: Pengulang, T: T, L: L, pengaturan: pengaturan, pengaturanJson: pengaturanJson, KUNCI: KUNCI };
   W.Foto = Foto;
   /* tulis ke server lalu terapkan baris yang dikembalikan ke replika */
   W.T = function (action, payload, o) { return panggil(action, payload, o).then(terapkanRespons); };

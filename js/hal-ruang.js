@@ -50,12 +50,35 @@
       var nama = p ? p.nama : (function () { try { return (JSON.parse(c.data || '{}').data || {}).nama || 'Baris impor ditahan'; } catch (x) { return 'Baris impor ditahan'; } })();
       out.push({ p: p || { id: '', nama: nama }, inf: p ? t.info.get(p.id) : null, jenis: 'cek', cek: c, kel: +c.prioritas === 1 ? 0 : +c.prioritas === 2 ? 1 : 2, urut: +c.prioritas, judul: c.masalah, waktu: 'Perlu dicek' });
     });
+    /* Rilis 4–6: jadwal follow up milik sendiri, antrean verifikasi, kehadiran menunggu dicocokkan */
+    var L = Data.L(), batasFu = B.tambahHari(hari, 6);
+    L.fu.forEach(function (list, pid) {
+      var f = list[0]; if (!f || f.oleh !== u || !f.jadwalBerikutnya || f.jadwalBerikutnya > batasFu) return;
+      var p = DB.t.Profil.get(pid); if (!p || p.arsip === 'YA') return;
+      var ag = t.agt.get(pid); if (ag && ag.status === 'AKTIF') return;
+      var k = 'fu|' + f.id; if (selesai[k]) return;
+      var d = B.selisihHari(hari, f.jadwalBerikutnya);
+      out.push({ p: p, inf: t.info.get(pid), jenis: 'fu', kel: d <= 0 ? 0 : 1, urut: d, judul: d < 0 ? 'Follow up terlambat ' + (-d) + ' hari' : d === 0 ? 'Follow up hari ini' : 'Follow up ' + B.fmtTanggal(f.jadwalBerikutnya, 'pendek'), waktu: Layanan.STATUS_FU[f.status] || '', href: '#/followup/' + pid, kunci: k });
+    });
+    if (Sesi.op()) {
+      L.pjMenunggu.forEach(function (x) {
+        var p = x.profilId ? DB.t.Profil.get(x.profilId) : null, nama = p ? p.nama : (function () { try { return JSON.parse(x.dataPemohon || '{}').nama || x.id; } catch (er) { return x.id; } })();
+        var lama = B.selisihHari(String(x.dibuat).slice(0, 10), hari);
+        out.push({ p: p || { id: '', nama: nama }, inf: p ? t.info.get(p.id) : null, jenis: 'verif', kel: lama >= 2 ? 0 : 1, urut: -lama, judul: 'Verifikasi ' + U.jenisAnggota(x.jenis), waktu: U.waktu(x.dibuat), href: '#/verifikasi/' + x.id });
+      });
+      var tunggu = {};
+      DB.t.Kehadiran.forEach(function (k) { if (k.status === 'MENUNGGU') tunggu[k.agendaId] = (tunggu[k.agendaId] || 0) + 1; });
+      Object.keys(tunggu).forEach(function (aid) {
+        var a = DB.t.Agenda.get(aid); if (!a) return;
+        out.push({ p: { id: '', nama: a.nama }, inf: null, jenis: 'absen', kel: 0, urut: 0, judul: tunggu[aid] + ' kehadiran menunggu dicocokkan', waktu: B.fmtTanggal(a.tanggal, 'pendek'), href: '#/majelis/' + aid });
+      });
+    }
     out.sort(function (a, b) { return a.kel - b.kel || a.urut - b.urut || (a.p.nama < b.p.nama ? -1 : 1); });
     return out;
   }
-  var IKON_TUGAS = { ultah: 'cake', paspor: 'plane', kurang: 'list-checks', cek: 'circle-alert', hp: 'phone' };
+  var IKON_TUGAS = { ultah: 'cake', paspor: 'plane', kurang: 'list-checks', cek: 'circle-alert', hp: 'phone', fu: 'phone-call', verif: 'shield-check', absen: 'user-check' };
   function kartuTugas(x, pilihId) {
-    var p = x.p, id = p.id || '', href = id ? '#/beranda/' + id : '#/cek/' + x.cek.id;
+    var p = x.p, id = p.id || '', href = x.href || (id ? '#/beranda/' + id : '#/cek/' + x.cek.id);
     var bisaWa = id && (x.jenis === 'ultah' || x.jenis === 'paspor') && B.hpValid(p.hp);
     return '<a class="kd' + (id && id === pilihId ? ' pilih' : '') + '" href="' + href + '" data-pilih-id="' + e(id) + '"><div class="kd-atas">' + U.avatar(p, id ? '' : 'emas') +
       '<div class="tumbuh"><div class="kd-nama">' + e(p.nama) + '</div><div class="kd-sub">' + ikon(IKON_TUGAS[x.jenis], 'kecil') + ' ' + e(x.judul) + '</div></div>' +
