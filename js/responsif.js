@@ -48,10 +48,11 @@
   };
 
   /* ===================== 3. LAYAR PEMBUKA & PEMUAT ===================== */
-  /* MR.logo = path logo app. MR.garisPemuat = path SVG garis denyut (panjang ±320); bawaan: garis EKG. */
+  /* MR.logo = path logo app. MR.garisPemuat = path SVG motif (panjang ±230); bawaan: tiga lingkaran bertumpuk. */
+  var MOTIF_BAWAAN = 'M16 17a12 12 0 1 1 24 0a12 12 0 1 1-24 0M42 17a12 12 0 1 1 24 0a12 12 0 1 1-24 0M68 17a12 12 0 1 1 24 0a12 12 0 1 1-24 0';
   function htmlPemuat(teks, sub) {
     return '<div class="pemuat"><div class="orbit"><svg class="jejak" viewBox="0 0 74 74"><circle cx="37" cy="37" r="34"/></svg><svg class="cincin" viewBox="0 0 74 74"><circle cx="37" cy="37" r="34"/></svg><div class="inti"><img src="' + U.e(MR.logo || 'assets/logo.svg') + '" alt=""></div></div>' +
-      '<svg class="ekg" viewBox="0 0 180 36"><path d="' + U.e(MR.garisPemuat || 'M0 18h52l6-10 8 22 7-28 7 24 5-8h95') + '"/></svg>' +
+      '<svg class="motif-muat" viewBox="0 0 108 34" aria-hidden="true"><path d="' + U.e(MR.garisPemuat || MOTIF_BAWAAN) + '"/></svg>' +
       (teks ? '<div class="teks-muat">' + U.e(teks) + (sub ? '<span>' + U.e(sub) + '</span>' : '') + '</div>' : '') + '</div>';
   }
   var Layar = {

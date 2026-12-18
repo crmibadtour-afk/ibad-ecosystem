@@ -9,8 +9,11 @@
 
   /* ================= Cocokkan Kontak ================= */
   var K = null;   /* { kontak, label, hasil:{cocok, mirip, tidak}, tab, ambilFoto } */
+  /* kata yang dipakai banyak kontak (SITI, MUHAMMAD) tidak cukup khas untuk mencocokkan sendirian */
+  var KHAS_MAKS = 8;
   function cocokkan(data) {
     var t = Data.T(), tokenIdx = {}, namaIdx = {};
+    var khasKata = function (w) { return w.length >= 4 && (tokenIdx[w] || []).length <= KHAS_MAKS; };
     data.kontak.forEach(function (k, i) {
       k.nn = B.normNama(k.n); k.i = i;
       (namaIdx[k.nn] = namaIdx[k.nn] || []).push(k);
@@ -24,17 +27,23 @@
       var persis = (namaIdx[nn] || []).filter(function (k) { return k.hp.length; });
       if (persis.length === 1 && persis[0].hp.length === 1) { cocok.push({ p: p, k: persis[0], hp: persis[0].hp[0], pilih: true }); return; }
       var calon = {};
-      persis.forEach(function (k) { calon[k.i] = { k: k, s: 1 }; });
+      persis.forEach(function (k) { calon[k.i] = { k: k, s: 1, urut: 1 }; });
       nn.split(' ').forEach(function (tok) {
         (tokenIdx[tok] || []).forEach(function (k) {
           if (calon[k.i] || !k.hp.length) return;
           var s = B.kemiripan(p.nama, k.n);
           var lb = (k.l || []).some(function (l) { var x = B.bacaLabelBerangkat(l); return x && labelGrup.indexOf(x.th + '|' + x.bl) > -1; });
           if (lb) s += 0.12;
-          if (s >= 0.72) calon[k.i] = { k: k, s: s };
+          if (s >= 0.72) { calon[k.i] = { k: k, s: s, urut: s }; return; }
+          /* nama di Google Kontak sesuai KTP, nama di aplikasi punya tambahan (atau sebaliknya):
+             semua kata nama terpendek termuat di nama terpanjang, dan kata itu cukup khas */
+          var ks = B.kataSama(p.nama, k.n), khas = ks.kata.filter(khasKata);
+          if (!ks.kata.length) return;
+          if (!(ks.semua && (ks.kata.length >= 2 || khas.length)) && !(ks.kata.length >= 2 && khas.length)) return;
+          calon[k.i] = { k: k, s: s, urut: 0.6 + 0.02 * ks.kata.length + (lb ? 0.01 : 0), kata: ks.kata };
         });
       });
-      var c = Object.keys(calon).map(function (i) { return calon[i]; }).sort(function (a, b) { return b.s - a.s; }).slice(0, 4);
+      var c = Object.keys(calon).map(function (i) { return calon[i]; }).sort(function (a, b) { return b.urut - a.urut; }).slice(0, 4);
       if (c.length) mirip.push({ p: p, calon: c, labelGrup: labelGrup });
       else tidak.push({ p: p, labelGrup: labelGrup });
     });
@@ -44,6 +53,7 @@
   }
   function grupTerakhir(p) { var i = Data.T().info.get(p.id); return i && i.terakhir ? i.terakhir.g.nama || '' : ''; }
   function fotoKontak(k) { return k.f ? '<span class="av kecil"><img alt="" loading="lazy" referrerpolicy="no-referrer" src="' + e(k.f.replace(/=s\d+(-c)?$/, '=s96-c')) + '"></span>' : '<span class="av kecil">' + e(B.inisial(k.n)) + '</span>'; }
+  function alasanCalon(c) { return c.kata ? 'nama sebagian sama: ' + c.kata.join(' ') : 'kemiripan ' + Math.round(Math.min(1, c.s) * 100) + '%'; }
   /* kirim persetujuan per 20 (batas server 25), dengan bilah kemajuan; berhenti di galat pertama */
   function terapkan(items, judul) {
     var bagian = []; for (var i = 0; i < items.length; i += 20) bagian.push(items.slice(i, i + 20));
@@ -111,12 +121,12 @@
           }).join('') + '</div>' + (H.cocok.length > K.n ? '<button type="button" class="btn kecil lebar-penuh" data-a="lagi">Tampilkan ' + Math.min(100, H.cocok.length - K.n) + ' lagi (' + (H.cocok.length - K.n) + ' tersisa)</button>' : '')
             : U.kosong('check', 'Tidak ada nama yang cocok persis');
         } else if (tab === 'mirip') {
-          h += '<p class="redup teks-kecil" style="margin-bottom:10px">Nama mirip, belum tentu orang yang sama. Kandidat teratas sudah terpilih; ganti bila perlu, centang barisnya, lalu setujui sekaligus.</p>';
+          h += '<p class="redup teks-kecil" style="margin-bottom:10px">Nama mirip atau sebagian sama, misalnya kontak "Suparto" dengan jamaah "Suparto Sudiman". Belum tentu orang yang sama. Kandidat teratas sudah terpilih; ganti bila perlu, centang barisnya, lalu setujui sekaligus.</p>';
           h += H.mirip.length ? (op ? bilahMassal('mirip', H.mirip) : '') + '<div class="daftar-pilih">' + H.mirip.slice(0, K.n).map(function (x, i) {
             return '<div class="kd-pilih mirip' + (x.pilih ? ' dipilih' : '') + '">' + (op ? '<input type="checkbox" data-pilih-mirip="' + i + '"' + (x.pilih ? ' checked' : '') + ' aria-label="Pilih ' + e(x.p.nama) + '">' : '') +
               '<div class="kd-pilih-isi"><a class="baris" href="#/jamaah/' + e(x.p.id) + '">' + U.avatar(x.p, 'kecil') + '<span class="tumbuh"><b>' + e(x.p.nama) + '</b><small>' + e(grupTerakhir(x.p) || x.p.id) + '</small></span></a>' +
               '<div class="konflik">' + x.calon.map(function (c, ci) {
-                return c.k.hp.map(function (n, ni) { return '<label><input type="radio" name="m' + i + '" data-calon="' + i + '|' + ci + '|' + ni + '"' + (ci === x.ci && ni === x.ni ? ' checked' : '') + (op ? '' : ' disabled') + '>' + fotoKontak(c.k) + '<span class="tumbuh"><b>' + e(c.k.n) + '</b> · <span class="angka">' + e(B.fmtHp(n)) + '</span><br><small class="redup">' + e((c.k.l || []).join(', ')) + ' · kemiripan ' + Math.round(Math.min(1, c.s) * 100) + '%</small></span></label>'; }).join('');
+                return c.k.hp.map(function (n, ni) { return '<label><input type="radio" name="m' + i + '" data-calon="' + i + '|' + ci + '|' + ni + '"' + (ci === x.ci && ni === x.ni ? ' checked' : '') + (op ? '' : ' disabled') + '>' + fotoKontak(c.k) + '<span class="tumbuh"><b>' + e(c.k.n) + '</b> · <span class="angka">' + e(B.fmtHp(n)) + '</span><br><small class="redup">' + e((c.k.l || []).join(', ')) + ' · ' + e(alasanCalon(c)) + '</small></span></label>'; }).join('');
               }).join('') + '</div></div></div>';
           }).join('') + '</div>' + (H.mirip.length > K.n ? '<button type="button" class="btn kecil lebar-penuh" data-a="lagi">Tampilkan ' + Math.min(100, H.mirip.length - K.n) + ' lagi (' + (H.mirip.length - K.n) + ' tersisa)</button>' : '')
             : U.kosong('check', 'Tidak ada nama mirip');
@@ -210,6 +220,8 @@
       var t = B.normTeks(q.value), list = t.length >= 2 ? K.kontak.filter(function (k) { return k.hp.length && B.normTeks(k.n).indexOf(t) > -1; }).slice(0, 60) : sama.slice(0, 80);
       h.innerHTML = list.length ? list.map(function (k) { return k.hp.map(function (n) { return '<button type="button" class="orang-mini" data-k="' + k.i + '" data-n="' + e(n) + '">' + fotoKontak(k) + '<span class="tumbuh"><b>' + e(k.n) + '</b><small>' + e(B.fmtHp(n)) + ' · ' + e((k.l || []).join(', ')) + '</small></span>' + ikon('check', 'kecil') + '</button>'; }).join(''); }).join('') : U.kosong('search', 'Tidak ada kontak');
     }
+    /* diisi dengan kata terpanjang dari nama jamaah, agar kontak bernama sebagian langsung terlihat */
+    q.value = B.normNama(x.p.nama).split(' ').filter(Boolean).sort(function (a, b) { return b.length - a.length; })[0] || '';
     q.addEventListener('input', MR.U.debounce(gambar, 120)); gambar();
     h.addEventListener('click', function (ev) {
       var b = ev.target.closest('[data-k]'); if (!b) return;

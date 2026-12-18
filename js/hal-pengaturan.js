@@ -8,7 +8,7 @@
   var OP = ['OPERATIONAL'], SEMUA = ['OPERATIONAL', 'RM', 'DIREKTUR'];
   var BAGIAN = [
     ['akun', 'Akun saya', 'user', SEMUA], ['pengguna', 'Pengguna & peran', 'users', OP], ['umum', 'Umum', 'settings', OP], ['pilihan', 'Daftar pilihan', 'list', OP],
-    ['tampilan', 'Tampilan', 'palette', OP], ['dokumen', 'Dokumen & template', 'file-text', ['OPERATIONAL', 'DIREKTUR']], ['pesan', 'Pesan & ulang tahun', 'message-circle', OP],
+    ['tampilan', 'Tampilan', 'palette', OP], ['peran', 'Aturan peran', 'shield', SEMUA], ['berkasgrup', 'Berkas grup', 'file-spreadsheet', OP], ['dokumen', 'Dokumen & template', 'file-text', ['OPERATIONAL', 'DIREKTUR']], ['pesan', 'Pesan & ulang tahun', 'message-circle', OP],
     ['whatsapp', 'WhatsApp otomatis', 'phone', OP], ['keanggotaan', 'Keanggotaan & ID Card', 'id-card', OP], ['targetrm', 'Follow up & target RM', 'target', OP],
     ['poin', 'Poin loyalitas', 'award', OP], ['majelis', 'Majelis & absensi', 'map-pin', OP], ['portal', 'Portal & formulir', 'globe', OP], ['perangkat', 'Data di perangkat', 'download', SEMUA]
   ];
@@ -40,7 +40,7 @@
     var b = BAGIAN.filter(function (x) { return x[0] === id; })[0]; if (!b) return;
     w.innerHTML = '<a class="btn kecil kembali-hp" href="#/pengaturan" style="margin-bottom:12px">' + ikon('arrow-left') + 'Pengaturan</a><h1 style="margin-bottom:6px">' + e(b[1]) + '</h1><div data-bagian></div>';
     var isi = w.querySelector('[data-bagian]');
-    ({ akun: akun, pengguna: pengguna, umum: umum, pilihan: pilihan, tampilan: tampilan, dokumen: dokumen, pesan: pesan, whatsapp: whatsapp, keanggotaan: keanggotaan, targetrm: targetRm, poin: poin, majelis: majelis, portal: portal, perangkat: perangkat })[id](isi, ctx);
+    ({ akun: akun, pengguna: pengguna, umum: umum, pilihan: pilihan, tampilan: tampilan, peran: peran, berkasgrup: berkasGrup, dokumen: dokumen, pesan: pesan, whatsapp: whatsapp, keanggotaan: keanggotaan, targetrm: targetRm, poin: poin, majelis: majelis, portal: portal, perangkat: perangkat })[id](isi, ctx);
   }
 
   /* ---------------- akun ---------------- */
@@ -235,27 +235,123 @@
   }
 
   /* ---------------- dokumen & template ---------------- */
-  function dokumen(w) {
+  /* ---------------- aturan peran (hanya dibaca) ---------------- */
+  var ATURAN_PERAN = [
+    ['Data Jamaah', 'Lihat semua, tambah, ubah', 'Lihat Alumni & Taklim saja', 'Lihat semua'],
+    ['Hapus jamaah permanen', 'Ya, dengan konfirmasi', '—', '—'],
+    ['Nomor HP jamaah', 'Isi & ubah', 'Isi & ubah', 'Lihat'],
+    ['Grup Keberangkatan', 'Buat, ubah, arsipkan, hapus', 'Tidak ada akses', 'Lihat'],
+    ['Peserta grup', 'Tambah, ubah, keluarkan', '—', 'Lihat'],
+    ['Berkas & arsip dokumen', 'Unggah & tandai', '—', 'Lihat'],
+    ['Cocokkan Kontak', 'Nomor HP & foto', 'Nomor HP saja', '—'],
+    ['Perlu Dicek', 'Selesaikan temuan', '—', 'Lihat'],
+    ['Impor Data', 'Ya', '—', '—'],
+    ['Follow Up', 'Ya, tugas tambahan tanpa target', 'Ya, dengan target bulanan', 'Lihat & laporan'],
+    ['Hapus catatan follow up', 'Ya', '—', '—'],
+    ['Cold Prospek', 'Tambah, impor, konversi, hapus', 'Tambah, impor, konversi', '—'],
+    ['Keanggotaan Shahib', 'Aktifkan & verifikasi', 'Ajukan aktivasi', 'Lihat'],
+    ['Setoran', 'Catat, ubah, batalkan', '—', 'Lihat'],
+    ['Majelis & absensi', 'Kelola agenda & kehadiran', '—', 'Lihat'],
+    ['Poin loyalitas', 'Hitung ulang', '—', 'Lihat'],
+    ['Kinerja Tim & Ringkasan', 'Ya', '—', 'Ya'],
+    ['Log Aktivitas', 'Ya', '—', 'Ya'],
+    ['Dokumen PDF ber-QR', 'Buat', '—', 'Buat'],
+    ['Pengaturan aplikasi', 'Ubah semua', 'Akun sendiri', 'Akun sendiri & dokumen'],
+    ['Pengguna & peran', 'Kelola', '—', '—']
+  ];
+  function peran(w) {
+    w.innerHTML = '<p class="redup" style="margin-bottom:14px">Hak akses tiap peran sudah ditetapkan dan diperiksa ulang di server, jadi tidak bisa diubah dari layar ini. Peran pengguna diatur di <a class="tautan" href="#/pengaturan/pengguna">Pengguna &amp; peran</a>.</p>' +
+      '<div class="ki" style="padding:4px 18px"><div class="tabel-wadah"><table class="tabel responsif tabel-peran"><thead><tr><th>Bagian</th><th>Operational</th><th>Relationship Manager</th><th>Direktur</th></tr></thead><tbody>' +
+      ATURAN_PERAN.map(function (r) {
+        return '<tr><td class="utama-m" data-l="Bagian"><b>' + e(r[0]) + '</b></td>' +
+          ['Operational', 'Relationship Manager', 'Direktur'].map(function (p, i) {
+            var v = r[i + 1];
+            return '<td data-l="' + e(p) + '">' + (v === '—' ? '<span class="redup">—</span>' : e(v)) + '</td>';
+          }).join('') + '</tr>';
+      }).join('') + '</tbody></table></div></div>' +
+      '<div class="ki" style="margin-top:16px"><div class="ki-kepala">' + ikon('info') + '<h3>Catatan</h3></div>' +
+      '<ul class="daftar-titik"><li><b>Anggota</b> hanya masuk lewat Portal Anggota di HP masing-masing: melihat kartu, poin, dan riwayatnya sendiri.</li>' +
+      '<li>Halaman Absensi dan Formulir Travelpreneur terbuka tanpa akun, tetapi hanya bisa mengirim data, tidak membacanya.</li>' +
+      '<li>Setiap penghapusan permanen tercatat di <a class="tautan" href="#/log">Log Aktivitas</a> beserta isi datanya.</li></ul></div>';
+  }
+
+  /* ---------------- kartu berkas Grup Keberangkatan ---------------- */
+  function berkasGrup(w) {
+    var set = Data.pengaturanJson('berkasGrup', {}) || {}, isian = Manifest.isianWajib();
+    var daftar = Object.keys(Manifest.JENIS).map(function (j) { return [j, Manifest.JENIS[j]]; });
+    daftar.push(['siskopatuh', { nama: 'SISKOPATUH', ket: 'Diisi ke template resmi kantor (.xlsx/.xlsm) sesuai pemetaan kolom.', wajib: Manifest.JENIS.general.wajib }]);
+    w.innerHTML = '<p class="redup" style="margin-bottom:14px">Kartu yang tampil di tab <b>Manifest</b> tiap grup. Matikan kartu yang tidak dipakai kantor, ubah judul dan keterangannya, serta pilih isian mana yang dihitung wajib untuk status "Lengkap".</p>' +
+      daftar.map(function (x) {
+        var j = x[0], def = x[1], a = set[j] || {}, aktif = a.aktif !== false;
+        var wajib = Array.isArray(a.wajib) && a.wajib.length ? a.wajib : (def.wajib || []);
+        return '<div class="ki kartu-atur' + (aktif ? '' : ' mati') + '" data-kartu="' + e(j) + '" style="margin-bottom:14px">' +
+          '<div class="baris renggang bungkus"><label class="baris" style="gap:10px"><span class="saklar"><input type="checkbox" data-k="aktif"' + (aktif ? ' checked' : '') + '><i></i></span><b>' + e(def.nama) + '</b></label>' +
+          '<small class="redup">' + (j === 'siskopatuh' ? 'Memakai isian General' : 'Kode ' + e(j)) + '</small></div>' +
+          '<div class="form" style="margin-top:12px"><div class="fld l3"><label>Judul kartu</label><input class="inp" data-k="judul" maxlength="40" value="' + e(a.judul || def.nama) + '"></div>' +
+          '<div class="fld l3"><label>Keterangan</label><input class="inp" data-k="ket" maxlength="160" value="' + e(a.ket === undefined ? def.ket : a.ket) + '"></div></div>' +
+          (j === 'siskopatuh' ? '' : '<details class="atur-isian" style="margin-top:10px"><summary><span>' + wajib.length + ' isian dihitung wajib</span><small class="redup">' +
+            e(wajib.slice(0, 4).map(function (k) { return (isian.filter(function (i) { return i[0] === k; })[0] || [k, k])[1]; }).join(', ') + (wajib.length > 4 ? ', …' : '')) + '</small></summary>' +
+            '<div class="baris bungkus pilih-isian" style="margin-top:8px">' +
+            isian.map(function (i) { return '<label class="chip-pilih' + (wajib.indexOf(i[0]) > -1 ? ' aktif' : '') + '"><input type="checkbox" data-wajib="' + e(i[0]) + '"' + (wajib.indexOf(i[0]) > -1 ? ' checked' : '') + '><span>' + e(i[1]) + '</span></label>'; }).join('') +
+            '</div></details>') + '</div>';
+      }).join('') +
+      '<div class="baris bungkus" style="margin-top:4px"><button type="button" class="btn primer" data-s="simpan">' + ikon('save') + 'Simpan</button>' +
+      '<button type="button" class="btn hantu" data-s="bawaan">Kembalikan ke bawaan</button></div>';
+    w.addEventListener('change', function (ev) {
+      var c = ev.target.closest('[data-k=aktif]'); if (c) c.closest('.kartu-atur').classList.toggle('mati', !c.checked);
+      var p = ev.target.closest('.chip-pilih'); if (p) p.classList.toggle('aktif', p.querySelector('input').checked);
+    });
+    w.onclick = function (ev) {
+      var b = ev.target.closest('[data-s]'); if (!b) return;
+      if (b.dataset.s === 'bawaan') {
+        MR.UI.konfirmasi({ judul: 'Kembalikan ke bawaan?', pesan: 'Semua kartu dinyalakan kembali dengan judul, keterangan, dan isian wajib bawaan.', ok: 'Kembalikan' }).then(function (ya) {
+          if (ya) simpanPengaturan(b, { berkasGrup: {} }, null, 'Kartu berkas dikembalikan ke bawaan.').then(function () { MR.Router.muatUlang(); }).catch(function () { });
+        });
+        return;
+      }
+      var out = {};
+      w.querySelectorAll('[data-kartu]').forEach(function (el) {
+        var j = el.getAttribute('data-kartu'), def = j === 'siskopatuh' ? { nama: 'SISKOPATUH', ket: 'Diisi ke template resmi kantor (.xlsx/.xlsm) sesuai pemetaan kolom.' } : Manifest.JENIS[j];
+        var o = { aktif: el.querySelector('[data-k=aktif]').checked };
+        var judul = el.querySelector('[data-k=judul]').value.trim(), ket = el.querySelector('[data-k=ket]').value.trim();
+        if (judul && judul !== def.nama) o.judul = judul;
+        if (ket !== (def.ket || '')) o.ket = ket;
+        var wajib = Array.from(el.querySelectorAll('[data-wajib]')).filter(function (c) { return c.checked; }).map(function (c) { return c.getAttribute('data-wajib'); });
+        if (wajib.length && j !== 'siskopatuh' && wajib.join(',') !== (def.wajib || []).join(',')) o.wajib = wajib;
+        if (!o.aktif || o.judul || o.ket !== undefined || o.wajib) out[j] = o;
+      });
+      simpanPengaturan(b, { berkasGrup: out }, null, 'Kartu berkas disimpan.').catch(function () { });
+    };
+  }
+
+  /* ---------------- dokumen: susunan (diatur di aplikasi) + template Google Docs ---------------- */
+  var DOK_JENIS = [['LEMBAR_PROFIL', 'profil', 'Lembar Profil'], ['LEMBAR_GRUP', 'grup', 'Lembar Grup'], ['LAPORAN_FU', 'followup', 'Laporan Follow Up']];
+  function dokumen(w, ctx) {
     var op = Sesi.op(), aset = Data.pengaturanJson('aset', {}) || {}, peta = Data.pengaturanJson('petaSiskopatuh', {}) || {};
-    w.innerHTML = '<div class="ki"><div class="ki-kepala">' + ikon('file-text') + '<h3>Template Lembar Profil (Google Docs)</h3></div><div data-tpl>' + MR.htmlPemuat('Memeriksa template…') + '</div></div>' +
+    var st = ctx && ctx.st ? ctx.st : {};
+    st.dok = st.dok || 'LEMBAR_PROFIL';
+    w.innerHTML = '<div class="seg seg-penuh" style="margin-bottom:14px">' + DOK_JENIS.map(function (x) {
+        return '<button type="button" data-s="jenis" data-v="' + x[0] + '" class="' + (st.dok === x[0] ? 'aktif' : '') + '">' + e(x[2]) + '</button>'; }).join('') + '</div>' +
+      '<div data-susun>' + MR.htmlPemuat('Memuat susunan dokumen…') + '</div>' +
       '<div class="ki" style="margin-top:16px"><div class="ki-kepala">' + ikon('image') + '<h3>Logo di kop PDF</h3></div><p class="redup">' + (aset.logoDokumen ? 'Memakai ' + e(aset.logoDokumen.nama) + '.' : 'Belum ada; logo brand dikirim otomatis saat Operational masuk.') + '</p>' +
       (op ? '<button type="button" class="btn kecil" style="margin-top:10px" data-s="logoDok">' + ikon('upload', 'kecil') + 'Ganti logo dokumen</button>' : '') + '</div>' +
       '<div class="ki" style="margin-top:16px"><div class="ki-kepala">' + ikon('file-spreadsheet') + '<h3>Template SISKOPATUH</h3></div>' +
       '<p class="redup">' + (aset.siskopatuh ? 'Terpasang: <b>' + e(aset.siskopatuh.nama) + '</b> (' + e(aset.siskopatuh.waktu) + '). Pemetaan kolom tersimpan: ' + Object.keys(peta).length + ' kolom.' : 'Belum ada. Unggah template unggahan SISKOPATUH (.xlsx atau .xlsm). Kolom dikenali otomatis dan bisa diatur saat membuat manifest.') + '</p>' +
       (op ? '<div class="baris bungkus" style="margin-top:10px"><button type="button" class="btn kecil primer" data-s="sisko">' + ikon('upload', 'kecil') + (aset.siskopatuh ? 'Ganti template' : 'Unggah template') + '</button>' + (Object.keys(peta).length ? '<button type="button" class="btn kecil hantu" data-s="resetPeta">Atur ulang pemetaan</button>' : '') + '</div>' : '') + '</div>';
-    var tpl = w.querySelector('[data-tpl]');
-    API.Q('dokumen.template', {}, { umur: 60000 }).then(function (d) {
-      if (!tpl.isConnected) return;
-      var per = { gambar: [], teks: [], blok: [], kolom: [] }; d.placeholder.forEach(function (p) { (per[p.jenis] || (per[p.jenis] = [])).push(p.literal); });
-      tpl.innerHTML = '<dl class="bi-dua"><dt>Nama</dt><dd>' + e(d.nama) + '</dd><dt>Versi</dt><dd>' + e(d.versi) + '</dd><dt>Placeholder</dt><dd>' + d.placeholder.length + ' ditemukan</dd></dl>' +
-        (d.tidakDikenal.length ? '<div class="pemberitahuan" style="margin-top:10px">' + ikon('info') + '<div>Placeholder tidak dikenal (akan dikosongkan): ' + d.tidakDikenal.map(e).join(', ') + '</div></div>' : '') +
-        '<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Lihat placeholder</summary><p class="baris bungkus daftar-placeholder" style="margin-top:8px">' + d.placeholder.map(function (p) { return '<span class="chip isi">' + e(p.literal) + '</span>'; }).join('') + '</p></details>' +
-        '<p class="teks-kecil redup" style="margin-top:10px">Ubah kop, kaki halaman, warna, atau susunan langsung di Google Docs (akun kantor). Pengubah: |kapital, |kecil, |judul, |bawaan:teks, |tanggal:dd/MM/yyyy. Baris berulang: {{#KELUARGA}} dan {{#RIWAYAT}}.</p>' +
-        '<div class="baris bungkus" style="margin-top:10px"><a class="btn kecil" target="_blank" rel="noopener" href="' + e(d.url) + '">' + ikon('external-link', 'kecil') + 'Buka template di Google Docs</a>' + (op ? '<button type="button" class="btn kecil hantu" data-s="tplBaru">Buat ulang template bawaan</button>' : '') + '</div>';
-    }).catch(function (er) { if (tpl.isConnected) tpl.innerHTML = '<p class="redup">' + e(er.message) + '</p>'; });
+    muatSusunan(w, st, op);
     w.onclick = function (ev) {
       var b = ev.target.closest('[data-s]'); if (!b) return;
       var s = b.dataset.s;
+      if (s === 'jenis') { st.dok = b.dataset.v; dokumen(w, ctx); return; }
+      if (s === 'simpanSusun') return simpanSusunan(w, st, b);
+      if (s === 'bawaanSusun') {
+        return MR.UI.konfirmasi({ judul: 'Kembalikan susunan ke bawaan?', pesan: 'Semua bagian dinyalakan kembali dengan judul dan isian bawaan untuk ketiga dokumen. Template Google Docs dibuat ulang.', ok: 'Kembalikan' }).then(function (ya) {
+          if (ya) simpanPengaturan(b, { dokumen: {} }, null, 'Susunan dokumen dikembalikan ke bawaan.').then(function () { API.lupakan('dokumen.template'); MR.Router.muatUlang(); }).catch(function () { });
+        });
+      }
+      if (s === 'tplBaru') return MR.UI.konfirmasi({ judul: 'Buat ulang template?', pesan: 'Template dibuat ulang dari susunan di atas. Perubahan yang Anda ketik langsung di Google Docs akan hilang.', ok: 'Buat ulang' }).then(function (ya) {
+        if (ya) MR.UI.kerja(b, function () { return API.panggil('dokumen.templateBaru', { kode: st.dok }, { batas: 120000 }); }).then(function () { API.lupakan('dokumen.template'); MR.UI.toast('Template baru dibuat.', 'ok'); dokumen(w, ctx); }).catch(function () { });
+      });
       if (s === 'logoDok') U.pilihBerkas({ accept: 'image/png,image/jpeg' }).then(function (f) {
         if (!f) return;
         MR.UI.kerja(b, function () { return U.base64(f).then(function (d) { return API.panggil('aset.unggah', { jenis: 'logoDokumen', mime: f.type, data: d, nama: f.name }); }); }).then(function () { return Data.sinkron({ diam: true }); }).then(function () { MR.UI.toast('Logo dokumen disimpan.', 'ok'); MR.Router.muatUlang(); }).catch(function () { });
@@ -266,10 +362,67 @@
         MR.UI.kerja(b, function () { return U.base64(f).then(function (d) { return API.panggil('aset.unggah', { jenis: 'siskopatuh', mime: mime, data: d, nama: f.name }); }); }).then(function () { return Data.sinkron({ diam: true }); }).then(function () { MR.UI.toast('Template SISKOPATUH disimpan.', 'ok'); MR.Router.muatUlang(); }).catch(function () { });
       });
       if (s === 'resetPeta') simpanPengaturan(b, { petaSiskopatuh: {} }, null, 'Pemetaan kolom diatur ulang.').then(function () { MR.Router.muatUlang(); }).catch(function () { });
-      if (s === 'tplBaru') MR.UI.konfirmasi({ judul: 'Buat ulang template bawaan?', pesan: 'Template baru dibuat dari desain bawaan. Template lama tidak dihapus dan tetap ada di folder Template.', ok: 'Buat ulang' }).then(function (ya) {
-        if (ya) MR.UI.kerja(b, function () { return API.panggil('dokumen.templateBaru', {}, { batas: 120000 }); }).then(function () { API.lupakan('dokumen.template'); MR.UI.toast('Template baru dibuat.', 'ok'); MR.Router.muatUlang(); }).catch(function () { });
-      });
     };
+  }
+  function muatSusunan(w, st, op) {
+    var wadah = w.querySelector('[data-susun]'), jenis = DOK_JENIS.filter(function (x) { return x[0] === st.dok; })[0];
+    API.Q('dokumen.template', { kode: st.dok }, { umur: 60000 }).then(function (d) {
+      if (!wadah.isConnected) return;
+      var cfg = d.konfig[jenis[1]] || {}, bidang = d.bidang[jenis[1]] || {}, r = d.rinci || {};
+      var urutBidang = Object.keys(bidang);
+      wadah.innerHTML = '<div class="ki" data-susunan><div class="ki-kepala">' + ikon('layout-list') + '<h3>Susunan ' + e(jenis[2]) + '</h3>' +
+        '<span class="chip waktu">Versi ' + e(r.versi || 1) + '</span></div>' +
+        '<p class="redup teks-kecil">Matikan bagian yang tidak dipakai, ubah judulnya, dan pilih isian yang tampil. Urutan isian mengikuti daftar di bawah.</p>' +
+        '<div class="form" style="margin-top:12px"><div class="fld l3"><label>Judul dokumen</label><input class="inp" data-d="judul" maxlength="60" value="' + e(cfg.judul || '') + '"' + (op ? '' : ' disabled') + '></div>' +
+        '<div class="fld l3"><label>Teks kecil di bawah judul</label><input class="inp" data-d="tagline" maxlength="60" value="' + e(cfg.tagline || '') + '"' + (op ? '' : ' disabled') + '></div></div>' +
+        '<div style="margin-top:14px">' + (cfg.bagian || []).map(function (b) {
+          return '<div class="ki kartu-atur' + (b.aktif ? '' : ' mati') + '" data-bagian="' + e(b.id) + '" style="margin-bottom:10px">' +
+            '<div class="baris renggang bungkus"><label class="baris bagian-judul"><span class="saklar"><input type="checkbox" data-b="aktif"' + (b.aktif ? ' checked' : '') + (op ? '' : ' disabled') + '><i></i></span>' +
+            '<input class="inp kecil" data-b="judul" maxlength="60" value="' + e(b.judul) + '" aria-label="Judul bagian"' + (op ? '' : ' disabled') + '></label></div>' +
+            (b.kolom ? '<details class="atur-isian" style="margin-top:8px"><summary><span>' + b.kolom.length + ' isian dipilih</span><small class="redup">' + e(b.kolom.slice(0, 4).map(function (k) { return bidang[k]; }).join(', ') + (b.kolom.length > 4 ? ', …' : '')) + '</small></summary>' +
+              '<div class="baris bungkus pilih-isian" style="margin-top:8px">' +
+              urutBidang.map(function (k) { return '<label class="chip-pilih' + (b.kolom.indexOf(k) > -1 ? ' aktif' : '') + '"><input type="checkbox" data-kol="' + e(k) + '"' + (b.kolom.indexOf(k) > -1 ? ' checked' : '') + (op ? '' : ' disabled') + '><span>' + e(bidang[k]) + '</span></label>'; }).join('') +
+              '</div></details>' : '<p class="redup teks-kecil" style="margin-top:6px">Tabel otomatis, isinya mengikuti data.</p>') + '</div>';
+        }).join('') + '</div>' +
+        '<div class="form"><div class="fld l2"><label>Nama institusi</label><input class="inp" data-i="nama" maxlength="240" value="' + e(d.konfig.institusi.nama) + '"' + (op ? '' : ' disabled') + '></div>' +
+        '<div class="fld l2"><label>Alamat</label><input class="inp" data-i="alamat" maxlength="240" value="' + e(d.konfig.institusi.alamat) + '"' + (op ? '' : ' disabled') + '></div>' +
+        '<div class="fld l2"><label>Kontak di kaki halaman</label><input class="inp" data-i="kontak" maxlength="240" value="' + e(d.konfig.institusi.kontak) + '"' + (op ? '' : ' disabled') + '></div></div>' +
+        (op ? '<div class="baris bungkus" style="margin-top:14px"><button type="button" class="btn primer" data-s="simpanSusun">' + ikon('save') + 'Simpan susunan</button>' +
+          '<button type="button" class="btn hantu" data-s="bawaanSusun">Kembalikan ke bawaan</button></div>' +
+          '<p class="redup teks-kecil" style="margin-top:8px">Menyimpan susunan akan membuat template Google Docs baru. Perubahan yang diketik langsung di Google Docs akan hilang.</p>' : '') + '</div>' +
+        '<div class="ki" style="margin-top:14px"><div class="ki-kepala">' + ikon('file-text') + '<h3>Template Google Docs</h3></div>' +
+        '<dl class="bi-dua"><dt>Nama</dt><dd>' + e(r.nama || jenis[2]) + '</dd><dt>Versi</dt><dd>' + e(r.versi || 1) + '</dd><dt>Placeholder</dt><dd>' + ((r.placeholder || []).length) + ' ditemukan</dd></dl>' +
+        ((r.tidakDikenal || []).length ? '<div class="pemberitahuan" style="margin-top:10px">' + ikon('info') + '<div>Placeholder tidak dikenal (akan dikosongkan): ' + r.tidakDikenal.map(e).join(', ') + '</div></div>' : '') +
+        '<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Lihat placeholder</summary><p class="baris bungkus daftar-placeholder" style="margin-top:8px">' + (r.placeholder || []).map(function (x) { return '<span class="chip isi">' + e(x.literal) + '</span>'; }).join('') + '</p></details>' +
+        '<p class="teks-kecil redup" style="margin-top:10px">Untuk perubahan halus (warna, jarak, kop), buka template di Google Docs. Pengubah: |kapital, |kecil, |judul, |bawaan:teks, |tanggal:dd/MM/yyyy.</p>' +
+        '<div class="baris bungkus" style="margin-top:10px"><a class="btn kecil" target="_blank" rel="noopener" href="' + e(r.url || '#') + '">' + ikon('external-link', 'kecil') + 'Buka di Google Docs</a>' +
+        (op ? '<button type="button" class="btn kecil hantu" data-s="tplBaru">Buat ulang dari susunan</button>' : '') + '</div></div>';
+      wadah.addEventListener('change', function (ev) {
+        var c = ev.target.closest('[data-b=aktif]'); if (c) c.closest('.kartu-atur').classList.toggle('mati', !c.checked);
+        var p2 = ev.target.closest('.chip-pilih'); if (p2) p2.classList.toggle('aktif', p2.querySelector('input').checked);
+      });
+    }).catch(function (er) { if (wadah.isConnected) wadah.innerHTML = '<p class="redup">' + e(er.message) + '</p>'; });
+  }
+  function simpanSusunan(w, st, btn) {
+    var jenis = DOK_JENIS.filter(function (x) { return x[0] === st.dok; })[0], akar = w.querySelector('[data-susunan]');
+    if (!akar) return;
+    var lama = Data.pengaturanJson('dokumen', {}) || {};
+    var o = { judul: akar.querySelector('[data-d=judul]').value.trim(), tagline: akar.querySelector('[data-d=tagline]').value.trim(), bagian: [] };
+    akar.querySelectorAll('[data-bagian]').forEach(function (el) {
+      var b = { id: el.getAttribute('data-bagian'), aktif: el.querySelector('[data-b=aktif]').checked, judul: el.querySelector('[data-b=judul]').value.trim() };
+      var kol = Array.from(el.querySelectorAll('[data-kol]')).filter(function (c) { return c.checked; }).map(function (c) { return c.getAttribute('data-kol'); });
+      if (el.querySelector('[data-kol]')) {
+        if (!kol.length) { MR.UI.toast('Bagian "' + b.judul + '" belum punya isian yang dipilih.', 'warn'); throw 0; }
+        b.kolom = kol;
+      }
+      o.bagian.push(b);
+    });
+    var data = Object.assign({}, lama);
+    data[jenis[1]] = o;
+    data.institusi = { nama: akar.querySelector('[data-i=nama]').value.trim(), alamat: akar.querySelector('[data-i=alamat]').value.trim(), kontak: akar.querySelector('[data-i=kontak]').value.trim() };
+    simpanPengaturan(btn, { dokumen: data }, null, 'Susunan disimpan. Template dibuat ulang saat dokumen berikutnya dibuat.').then(function () {
+      API.lupakan('dokumen.template'); muatSusunan(w, st, true);
+    }).catch(function () { });
   }
 
   /* ---------------- pesan & ulang tahun ---------------- */

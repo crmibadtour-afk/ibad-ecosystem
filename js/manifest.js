@@ -90,8 +90,17 @@
       } }
   };
   var NAMA_ISIAN = Object.assign({}, B.BIDANG, { 's.polis': 'Nomor polis', 's.icv': 'Nomor ICV' });
+  /* Kartu berkas bisa diatur admin di Pengaturan → Berkas grup: tampil/sembunyi,
+     judul, keterangan, dan isian mana yang dihitung wajib untuk status "Lengkap". */
+  function aturan() { return Data.pengaturanJson('berkasGrup', {}) || {}; }
+  function kartu(j) {
+    var def = JENIS[j] || { nama: j, ket: '', wajib: [] }, a = aturan()[j] || {};
+    var w = Array.isArray(a.wajib) ? a.wajib.filter(function (x) { return NAMA_ISIAN[x]; }) : null;
+    return { kode: j, nama: a.judul || def.nama, ket: a.ket === undefined ? def.ket : a.ket, wajib: w && w.length ? w : def.wajib, aktif: a.aktif !== false };
+  }
+  function kartuAktif() { return Object.keys(JENIS).filter(function (j) { return aturan()[j] ? aturan()[j].aktif !== false : true; }); }
   function kurang(jenis, rows) {
-    var w = JENIS[jenis] ? JENIS[jenis].wajib : [];
+    var w = kartu(jenis).wajib;
     return rows.map(function (r) {
       var k = w.filter(function (f) {
         if (f.indexOf('s.') === 0) return !String(r.s[f.slice(2)] || '').trim();
@@ -219,5 +228,12 @@
     out.siskopatuh = out.general;
     return { rows: rows, kurang: out };
   }
-  W.Manifest = { JENIS: JENIS, unduh: unduh, pratinjau: pratinjau, ringkas: ringkas, barisGrup: barisGrup, periode: periode };
+  /* daftar isian yang bisa dipilih admin sebagai wajib, untuk halaman Pengaturan.
+     'polis'/'icv' tingkat profil tidak dipakai manifest; yang dipakai milik peserta (s.polis, s.icv). */
+  var TANPA_WAJIB = { abaikan: 1, ttl: 1, relasi: 1, polis: 1, icv: 1 };
+  function isianWajib() {
+    return Object.keys(NAMA_ISIAN).filter(function (k) { return !TANPA_WAJIB[k]; })
+      .map(function (k) { return [k, NAMA_ISIAN[k] + (k.indexOf('s.') === 0 ? ' (peserta)' : '')]; });
+  }
+  W.Manifest = { JENIS: JENIS, unduh: unduh, pratinjau: pratinjau, ringkas: ringkas, barisGrup: barisGrup, periode: periode, kartu: kartu, kartuAktif: kartuAktif, isianWajib: isianWajib };
 })(window, document);

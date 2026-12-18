@@ -5,7 +5,7 @@
 (function (W, D) {
   'use strict';
   var B = W.Bersama, U = W.UIX, e = U.e;
-  var App = { versi: '2.1.0' };
+  var App = { versi: '2.2.0' };
   var akar = function () { return D.getElementById('akar'); };
 
   /* ---------------- menu per peran ---------------- */
@@ -14,7 +14,7 @@
   var MENU = [
     { grup: 'Menu Utama', item: [['beranda', 'Beranda', 'house', SEMUA], ['terakhir', 'Terakhir dibuka', 'history', SEMUA], ['sematan', 'Disematkan', 'pin', SEMUA]] },
     { grup: 'Manajemen Jamaah', item: [['jamaah', 'Data Jamaah', 'users', SEMUA], ['grup', 'Grup Keberangkatan', 'plane-takeoff', OPDIR], ['kontak', 'Cocokkan Kontak', 'contact-round', OPRM], ['cek', 'Perlu Dicek', 'list-checks', OPDIR], ['impor', 'Impor Data', 'file-up', OP]] },
-    { grup: 'Relationship (CRM)', item: [['followup', 'Follow Up', 'phone-call', SEMUA], ['ultah', 'Ulang Tahun', 'cake', SEMUA]] },
+    { grup: 'Relationship (CRM)', item: [['followup', 'Follow Up', 'phone-call', SEMUA], ['prospek', 'Cold Prospek', 'user-search', OPRM], ['ultah', 'Ulang Tahun', 'cake', SEMUA]] },
     { grup: 'Keanggotaan Shahib', item: [['anggota', 'Anggota', 'id-card', OPDIR], ['verifikasi', 'Verifikasi', 'shield-check', OP], ['setoran', 'Setoran', 'wallet', OPDIR]] },
     { grup: 'Majelis Taklim', item: [['majelis', 'Agenda & Absensi', 'calendar-check', OPDIR], ['majelis/poin', 'Poin Loyalitas', 'award', OPDIR]] },
     { grup: 'Laporan & Kinerja', item: [['ringkasan', 'Ringkasan', 'layout-grid', OPDIR], ['kinerja', 'Kinerja Tim', 'target', OPDIR], ['log', 'Log Aktivitas', 'scroll-text', OPDIR]] },
@@ -353,6 +353,6 @@
       }
     });
   });
-  App.izinHalaman = { ringkasan: OPDIR, grup: OPDIR, kontak: OPRM, impor: OP, cek: OPDIR, log: OPDIR, kinerja: OPDIR, anggota: OPDIR, verifikasi: OP, setoran: OPDIR, majelis: OPDIR };
+  App.izinHalaman = { ringkasan: OPDIR, grup: OPDIR, kontak: OPRM, impor: OP, cek: OPDIR, log: OPDIR, kinerja: OPDIR, anggota: OPDIR, verifikasi: OP, setoran: OPDIR, majelis: OPDIR, prospek: OPRM };
   W.App = App;
 })(window, document);

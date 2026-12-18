@@ -28,7 +28,7 @@ var Bersama = (function () {
     return s(v).toUpperCase().replace(/[‘’`´]/g, "'").replace(/[^A-Z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim();
   }
   /* gelar & sapaan dibuang hanya untuk pencocokan, bukan untuk disimpan */
-  var GELAR = /^(H|HJ|HAJI|HAJJAH|HJH|IR|DR|DRS|DRA|PROF|USTADZ|UST|USTADZAH|KH|NY|NYONYA|TN|TUAN|BPK|BAPAK|BP|IBU|IB|SDR|SDRI|MR|MRS|MS|MISS|ALM|ALMH|AN)$/;
+  var GELAR = /^(H|HJ|HAJI|HAJJAH|HJH|IR|DR|DRS|DRA|PROF|USTADZ|UST|USTADZAH|KH|NY|NYONYA|TN|TUAN|BPK|BAPAK|BP|PAK|IBU|IB|BU|SDR|SDRI|MR|MRS|MS|MISS|ALM|ALMH|AN)$/;
   var GELAR_BLKG = /^(S|SE|SH|SPD|SPDI|SAG|SKOM|SKM|SKED|SPSI|SSOS|SST|ST|STP|SP|SPT|SS|SIP|SIKOM|SFARM|SGZ|AMD|AMK|AMKEB|MM|MPD|MSI|MKES|MH|MT|MA|MAG|MKOM|MBA|DR|SPOG|SPA|SPB|SPPD|SPKK|SPM|APT|NS|BSC|LC)$/;
   function normNama(v) {
     var t = s(v).toUpperCase().replace(/\(.*?\)/g, ' ');
@@ -64,6 +64,45 @@ var Bersama = (function () {
     /* nama panggilan: "SITI" cocok sebagian dengan "SITI AMINAH" */
     var awal = (a.indexOf(b) === 0 || b.indexOf(a) === 0) ? 0.82 : 0;
     return Math.max(jaccard * 0.55 + lev * 0.45, awal);
+  }
+  /* Nama dengan tambahan: "SUPARTO" (KTP, di Google Kontak) vs "MUHAMAD SUPARTO SUDIMAN" (hasil impor).
+   * Mengembalikan kata yang sama, dan apakah SEMUA kata nama terpendek termuat di nama terpanjang. */
+  function kataSama(a, b) {
+    var ka = normNama(a).split(' ').filter(Boolean), kb = normNama(b).split(' ').filter(Boolean);
+    if (!ka.length || !kb.length) return { kata: [], semua: false, pendek: 0 };
+    var pendek = ka.length <= kb.length ? ka : kb, sisa = (pendek === ka ? kb : ka).slice(), sama = [];
+    pendek.forEach(function (k) { var i = sisa.indexOf(k); if (i > -1) { sisa.splice(i, 1); sama.push(k); } });
+    return { kata: sama, semua: sama.length === pendek.length, pendek: pendek.length };
+  }
+  /* Ringkasan laporan follow up dari baris FollowUp, dipakai halaman Laporan dan dokumen PDF
+   * supaya angkanya selalu sama. Satu orang dihitung sekali per periode. */
+  function ringkasFollowUp(rows, dari, sampai) {
+    var o = { interaksi: 0, orang: {}, bersedia: {}, menolak: {}, prospek: {}, perUser: {}, perHari: {} };
+    (rows || []).forEach(function (f) {
+      var t = s(f.tanggal).slice(0, 10);
+      if ((dari && t < dari) || (sampai && t > sampai)) return;
+      var kunci = f.prospekId ? 'P' + f.prospekId : f.profilId;
+      if (!kunci) return;
+      o.interaksi++; o.orang[kunci] = 1;
+      if (f.prospekId) o.prospek[kunci] = 1;
+      if (f.status === 'BERSEDIA') o.bersedia[kunci] = 1;
+      if (f.status === 'MENOLAK') o.menolak[kunci] = 1;
+      var u = o.perUser[f.oleh] || (o.perUser[f.oleh] = { interaksi: 0, orang: {}, bersedia: {}, menolak: {} });
+      u.interaksi++; u.orang[kunci] = 1;
+      if (f.status === 'BERSEDIA') u.bersedia[kunci] = 1;
+      if (f.status === 'MENOLAK') u.menolak[kunci] = 1;
+      var h = o.perHari[t] || (o.perHari[t] = { interaksi: 0, orang: {} });
+      h.interaksi++; h.orang[kunci] = 1;
+    });
+    var n = function (x) { return Object.keys(x).length; };
+    var out = { interaksi: o.interaksi, orang: n(o.orang), bersedia: n(o.bersedia), menolak: n(o.menolak), prospek: n(o.prospek), perUser: [], perHari: [] };
+    Object.keys(o.perUser).forEach(function (u) {
+      var x = o.perUser[u];
+      out.perUser.push({ oleh: u, interaksi: x.interaksi, orang: n(x.orang), bersedia: n(x.bersedia), menolak: n(x.menolak) });
+    });
+    out.perUser.sort(function (a, b) { return b.orang - a.orang || (a.oleh < b.oleh ? -1 : 1); });
+    Object.keys(o.perHari).sort().forEach(function (t) { out.perHari.push({ tanggal: t, interaksi: o.perHari[t].interaksi, orang: n(o.perHari[t].orang) }); });
+    return out;
   }
   function inisial(nama) {
     var k = normNama(nama).split(' ').filter(Boolean);
@@ -458,13 +497,13 @@ var Bersama = (function () {
   return {
     BULAN: BULAN, BULAN_P: BULAN_P, HARI: HARI, BERKAS_UTAMA: BERKAS_UTAMA, BERKAS_PROFIL: BERKAS_PROFIL, BERKAS_GRUP: BERKAS_GRUP,
     ISIAN_LENGKAP: ISIAN_LENGKAP, NAMA_STATUS: NAMA_STATUS, HUBUNGAN: HUBUNGAN, BIDANG: BIDANG, PERAN: PERAN, LABEL_MANUAL: LABEL_MANUAL,
-    s: s, normTeks: normTeks, normNama: normNama, kemiripan: kemiripan, levenshtein: levenshtein, inisial: inisial, judul: judul,
+    s: s, normTeks: normTeks, normNama: normNama, kemiripan: kemiripan, kataSama: kataSama, levenshtein: levenshtein, inisial: inisial, judul: judul,
     normNik: normNik, nikValid: nikValid, nikInfo: nikInfo, normPaspor: normPaspor, pasporValid: pasporValid, pasporIndonesia: pasporIndonesia,
     normJk: normJk, normHp: normHp, hpValid: hpValid, hp62: hp62, fmtHp: fmtHp, samarkanNik: samarkanNik, samarkanPaspor: samarkanPaspor,
     iso: iso, parseTanggal: parseTanggal, hariIni: hariIni, keDate: keDate, tambahBulan: tambahBulan, tambahHari: tambahHari, selisihHari: selisihHari,
     fmtTanggal: fmtTanggal, usia: usia, kabisat: kabisat, tglUltah: tglUltah, wilayah: wilayah,
     hitungSkor: hitungSkor, daftarKurang: daftarKurang, statusData: statusData, berkasAda: berkasAda, berkasTanda: berkasTanda, petugasGrup: petugasGrup, validasiProfil: validasiProfil,
-    adalahAlumni: adalahAlumni, labelProfil: labelProfil, tahapan: tahapan, cekPaspor: cekPaspor, kebalikan: kebalikan,
+    adalahAlumni: adalahAlumni, labelProfil: labelProfil, tahapan: tahapan, cekPaspor: cekPaspor, kebalikan: kebalikan, ringkasFollowUp: ringkasFollowUp,
     normJudul: normJudul, tebakKolom: tebakKolom, tebakIsi: tebakIsi, cariBarisJudul: cariBarisJudul, tebakPeriode: tebakPeriode,
     bacaRelasi: bacaRelasi, bacaLabelBerangkat: bacaLabelBerangkat, sapaan: sapaan, isiTemplate: isiTemplate
   };

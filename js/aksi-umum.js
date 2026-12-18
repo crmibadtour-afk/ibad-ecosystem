@@ -139,6 +139,70 @@
     return { nilai: function () { return daftar.map(function (x) { return x.id ? { id: x.id, nama: x.nama } : { nama: x.nama, hp: x.hp || '' }; }); } };
   }
 
+  /* Editor tabel berbaris: jadwal penerbangan & hotel di formulir grup (v2.2).
+   * kolom: [kunci, label, jenis, lebar]. jenis: teks | pilih | waktu (tanggal + jam). */
+  var _nTabel = 0;
+  function EditorTabel(el, awal, kolom, o) {
+    var MAKS = o.maks || 8, baris = (awal || []).map(function (x) { return Object.assign({}, x); }), uid = 'tb' + (++_nTabel);
+    var daftarSaran = kolom.filter(function (c) { return (c[5] || []).length; }).map(function (c) {
+      return '<datalist id="' + uid + '-' + c[0] + '">' + c[5].map(function (x) { return '<option value="' + e(x) + '">'; }).join('') + '</datalist>';
+    }).join('');
+    function sel(k, v) {
+      var c = kolom.filter(function (x) { return x[0] === k; })[0];
+      if (c[2] === 'pilih') return '<select class="inp kecil" data-k="' + k + '">' + c[4].map(function (p) { return '<option value="' + e(p[0]) + '"' + (v === p[0] ? ' selected' : '') + '>' + e(p[1]) + '</option>'; }).join('') + '</select>';
+      if (c[2] === 'waktu') return '<span class="sel-waktu"><input class="inp kecil" type="date" data-k="' + k + '" value="' + e(String(v || '').slice(0, 10)) + '" aria-label="Tanggal ' + e(c[1]) + '">' +
+        '<input class="inp kecil" type="time" data-k="' + k + '-jam" value="' + e(String(v || '').slice(11, 16)) + '" aria-label="Jam ' + e(c[1]) + '"></span>';
+      return '<input class="inp kecil" data-k="' + k + '" value="' + e(v == null ? '' : v) + '" maxlength="' + (c[4] || 60) + '" placeholder="' + e(c[3] || '') + '" autocomplete="off"' + ((c[5] || []).length ? ' list="' + uid + '-' + k + '"' : '') + '>';
+    }
+    function gambar() {
+      el.innerHTML = daftarSaran + (baris.length ? '<div class="tabel-isi">' + baris.map(function (r, i) {
+        return '<div class="tabel-isi-baris"><span class="tib-no">' + (i + 1) + '</span><div class="tib-sel">' + kolom.map(function (c) {
+          return '<label class="tib-kolom"><small>' + e(c[1]) + '</small>' + sel(c[0], r[c[0]]) + '</label>'; }).join('') + '</div>' +
+          '<button type="button" class="btn kecil ikon hantu" data-hapus="' + i + '" aria-label="Hapus baris ' + (i + 1) + '">' + ikon('x', 'kecil') + '</button></div>';
+      }).join('') + '</div>' : '<p class="petugas-kosong">' + e(o.kosong || 'Belum ada baris.') + '</p>') +
+        '<button type="button" class="btn kecil" data-tambah' + (baris.length >= MAKS ? ' disabled' : '') + '>' + ikon('plus', 'kecil') + (o.tombol || 'Tambah baris') + '</button>';
+    }
+    function baca() {
+      var out = [];
+      el.querySelectorAll('.tabel-isi-baris').forEach(function (b) {
+        var r = {};
+        kolom.forEach(function (c) {
+          var i = b.querySelector('[data-k="' + c[0] + '"]');
+          if (c[2] === 'waktu') { var j = b.querySelector('[data-k="' + c[0] + '-jam"]'); r[c[0]] = i.value ? (i.value + (j.value ? ' ' + j.value : '')) : ''; }
+          else r[c[0]] = i.value.trim();
+        });
+        out.push(r);
+      });
+      return out;
+    }
+    el.addEventListener('click', function (ev) {
+      var t = ev.target.closest('button'); if (!t || !el.contains(t)) return;
+      ev.preventDefault();
+      baris = baca();
+      if (t.hasAttribute('data-hapus')) baris.splice(+t.getAttribute('data-hapus'), 1);
+      else if (t.hasAttribute('data-tambah') && baris.length < MAKS) baris.push(Object.assign({}, o.baru || {}));
+      gambar();
+    });
+    gambar();
+    return { nilai: function () { return baca().filter(function (r) { return kolom.some(function (c) { return String(r[c[0]] || '').trim() && c[2] !== 'pilih'; }); }); } };
+  }
+
+  /* grup lama hanya punya isian satu baris; dipakai sebagai baris pertama tabel agar tidak hilang */
+  function bacaTabel(g, k) { try { var a = JSON.parse((g || {})[k] || '[]'); return Array.isArray(a) ? a : []; } catch (x) { return []; } }
+  function awalTerbang(g) {
+    var a = bacaTabel(g, 'penerbanganTabel');
+    if (a.length || !g) return a;
+    return (g.maskapai || g.penerbangan) ? [{ maskapai: g.maskapai || '', nomor: g.penerbangan || '', arah: 'BERANGKAT', sektor: '', berangkat: g.tanggal || '', tiba: '' }] : [];
+  }
+  function awalHotel(g) {
+    var a = bacaTabel(g, 'hotelTabel');
+    if (a.length || !g) return a;
+    var out = [];
+    if (g.hotelMadinah) out.push({ nama: g.hotelMadinah, lokasi: 'Madinah', masuk: '', keluar: '' });
+    if (g.hotelMakkah || (!g.hotelMadinah && g.hotel)) out.push({ nama: g.hotelMakkah || g.hotel, lokasi: 'Makkah', masuk: '', keluar: '' });
+    return out;
+  }
+
   /* ---------------- Formulir grup ---------------- */
   var FormGrup = {
     buka: function (g) {
@@ -157,10 +221,8 @@
         { k: 'jenisPaket', label: 'Jenis paket', jenis: (pil.jenisPaket || []).length ? 'pilih' : 'teks', opsi: pil.jenisPaket, lebar: 'l2' },
         { k: 'tanggal', label: 'Tanggal berangkat', jenis: 'tanggal', wajib: true, lebar: 'l3' },
         { k: 'tanggalPulang', label: 'Tanggal pulang', jenis: 'tanggal', lebar: 'l3' },
-        { k: 'maskapai', label: 'Maskapai', jenis: (pil.maskapai || []).length ? 'pilih' : 'teks', opsi: pil.maskapai, lebar: 'l3' },
-        { k: 'penerbangan', label: 'Nomor penerbangan', ph: 'Mis. GA 980', lebar: 'l3' },
-        { k: 'hotelMakkah', label: 'Hotel Makkah', ph: 'Nama hotel di Makkah', saran: hotel, lebar: 'l3', nilai: g && !g.hotelMakkah && !g.hotelMadinah ? g.hotel : '' },
-        { k: 'hotelMadinah', label: 'Hotel Madinah', ph: 'Nama hotel di Madinah', saran: hotel, lebar: 'l3' },
+        { k: 'penerbanganTabel', label: 'Maskapai & penerbangan', jenis: 'html', html: '<div data-tabel="terbang"></div>', bantu: 'Satu baris untuk tiap penerbangan, berangkat maupun kembali.' },
+        { k: 'hotelTabel', label: 'Hotel', jenis: 'html', html: '<div data-tabel="hotel"></div>', bantu: 'Jumlah malam dihitung otomatis dari tanggal check-in dan check-out.' },
         { k: 'tourLeader', label: 'Tour Leader', jenis: 'html', lebar: 'l3', html: '<div class="petugas" data-petugas="tourLeader"></div>', bantu: tl.dariPeserta ? 'Diisi dari peserta berperan Tour Leader. Simpan untuk menetapkan.' : '' },
         { k: 'muthawwif', label: 'Muthawwif', jenis: 'html', lebar: 'l3', html: '<div class="petugas" data-petugas="muthawwif"></div>', bantu: mu.dariPeserta ? 'Diisi dari peserta berperan Muthawwif. Simpan untuk menetapkan.' : '' },
         { k: 'linkOneDrive', label: 'Tautan dokumentasi OneDrive', ph: 'https://…', bantu: 'Foto dan video dokumentasi cukup berupa tautan.' },
@@ -169,9 +231,19 @@
       var f = m.el.querySelector('form');
       var edTl = EditorPetugas(f.querySelector('[data-petugas="tourLeader"]'), tl.daftar, 'Tour Leader');
       var edMu = EditorPetugas(f.querySelector('[data-petugas="muthawwif"]'), mu.daftar, 'Muthawwif');
+      var edTerbang = EditorTabel(f.querySelector('[data-tabel="terbang"]'), awalTerbang(g), [
+        ['maskapai', 'Nama Maskapai', 'teks', 'Lion Air', 40, pil.maskapai || []], ['nomor', 'Nomor Penerbangan', 'teks', 'JT104', 14],
+        ['arah', 'Arah', 'pilih', '', [['BERANGKAT', 'Berangkat'], ['KEMBALI', 'Kembali']]],
+        ['sektor', 'Sektor', 'teks', 'SUB - JED', 24], ['berangkat', 'Berangkat', 'waktu'], ['tiba', 'Tiba', 'waktu']
+      ], { kosong: 'Belum ada jadwal penerbangan.', tombol: 'Tambah penerbangan', baru: { arah: 'BERANGKAT' } });
+      var edHotel = EditorTabel(f.querySelector('[data-tabel="hotel"]'), awalHotel(g), [
+        ['nama', 'Nama Hotel', 'teks', 'Nama hotel', 80, hotel], ['lokasi', 'Lokasi', 'teks', 'Makkah / Madinah', 40, ['Makkah', 'Madinah', 'Jeddah', 'Thaif', 'Transit']],
+        ['masuk', 'Check-In', 'waktu'], ['keluar', 'Check-Out', 'waktu']
+      ], { kosong: 'Belum ada hotel.', tombol: 'Tambah hotel', maks: 6 });
       m.el.querySelector('[data-simpan]').onclick = function () {
         var d = U.bacaForm(f); if (!baru) d.id = g.id;
         d.tourLeader = edTl.nilai(); d.muthawwif = edMu.nilai();
+        d.penerbanganTabel = edTerbang.nilai(); d.hotelTabel = edHotel.nilai();
         var gal = {};
         if (!d.nama) gal.nama = 'Nama grup wajib diisi.'; if (!d.tanggal) gal.tanggal = 'Tanggal berangkat wajib diisi.';
         if (d.tanggalPulang && d.tanggal && d.tanggalPulang < d.tanggal) gal.tanggalPulang = 'Tanggal pulang tidak boleh sebelum tanggal berangkat.';
@@ -231,6 +303,18 @@
             ringkas: '<div class="ki" style="text-align:left">' + U.avatar(p, 'sedang') + '<h3 style="margin-top:10px">' + e(p.nama) + '</h3><p class="redup">' + e(d.nomor) + '</p></div>' });
         }).catch(function () { });
       };
+    },
+    /* ringkasan satu grup: informasi, maskapai, hotel, dan daftar peserta */
+    lembarGrup: function (g) {
+      MR.UI.kerja(null, function () { return API.panggil('dokumen.lembarGrup', { grupId: g.id, basisUrl: Dok.basis() }, { batas: 120000 }); }).then(function (d) {
+        U.tampilPdf({ judul: 'Lembar Grup', sub: e(d.nomor) + ' · kode verifikasi ' + e(d.kode), data: d.data, nama: d.nama });
+      }).catch(function () { });
+    },
+    /* laporan follow up satu periode */
+    laporanFu: function (dari, sampai, oleh, judul) {
+      MR.UI.kerja(null, function () { return API.panggil('dokumen.laporanFu', { dari: dari, sampai: sampai, oleh: oleh || '', basisUrl: Dok.basis() }, { batas: 120000 }); }).then(function (d) {
+        U.tampilPdf({ judul: 'Laporan Follow Up', sub: e(judul || (dari + ' s.d. ' + sampai)) + ' · ' + e(d.nomor), data: d.data, nama: d.nama });
+      }).catch(function () { });
     },
     /* PDF gabungan satu grup (maks. 50 per sekali buat), diproses bertahap */
     grup: function (g, ids) {

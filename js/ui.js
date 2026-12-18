@@ -193,7 +193,7 @@
     m.innerHTML = items.map(function (it, i) {
       if (it === '-') return '<hr>';
       if (it.html) return '<div data-html="' + i + '">' + it.html + '</div>';
-      return '<button type="button" role="menuitem" data-i="' + i + '"' + (it.mati ? ' disabled' : '') + '>' + (it.ikon ? ikon(it.ikon) : '') + '<span>' + e(it.label) + '</span></button>';
+      return '<button type="button" role="menuitem" data-i="' + i + '"' + (it.mati ? ' disabled' : '') + (it.bahaya ? ' class="bahaya"' : '') + '>' + (it.ikon ? ikon(it.ikon) : '') + '<span>' + e(it.label) + '</span></button>';
     }).join('');
     D.body.appendChild(m);
     var r = jangkar.getBoundingClientRect(), lebar = m.offsetWidth, tinggi = m.offsetHeight;

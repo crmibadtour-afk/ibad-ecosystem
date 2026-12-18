@@ -66,7 +66,7 @@ kbd.petunjuk { display: inline-grid; place-items: center; min-width: 18px; heigh
 @keyframes habis { from { transform: scaleX(1); } to { transform: scaleX(0); } }   /* [perbaikan] dulu width */
 @keyframes masukKanan { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
 @keyframes keluarKanan { to { opacity: 0; transform: translateX(24px); } }
-@keyframes ekg { 0% { stroke-dashoffset: 320; opacity: .2; } 15% { opacity: 1; } 70% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: -320; opacity: 0; } }
+@keyframes motif { 0% { stroke-dashoffset: 230; opacity: 0; } 10% { opacity: 1; } 55%, 85% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
 .masuk { animation: fadeInUp .3s var(--kurva) both; }
 .masuk-2 { animation: fadeInUp .3s var(--kurva) 60ms both; }
 .masuk-3 { animation: fadeInUp .3s var(--kurva) 120ms both; }
@@ -145,8 +145,9 @@ body:has(.modal.buka) .toast-wadah { bottom: auto; top: 16px; }
 .orbit svg.cincin { position: absolute; inset: 0; width: 74px; height: 74px; animation: putar 1.4s cubic-bezier(.55, .15, .45, .85) infinite; }
 .orbit svg.cincin circle { fill: none; stroke: var(--merek); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 60 170; filter: drop-shadow(0 0 4px rgba(var(--merek-rgb), .7)); }
 .orbit svg.jejak { position: absolute; inset: 0; width: 74px; height: 74px; } .orbit svg.jejak circle { fill: none; stroke: rgba(var(--merek-rgb), .14); stroke-width: 3; }
-.ekg { width: 180px; height: 36px; }
-.ekg path { fill: none; stroke: var(--merek); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 320; stroke-dashoffset: 320; animation: ekg 1.8s ease-in-out infinite; filter: drop-shadow(0 0 3px rgba(var(--merek-rgb), .6)); }
+/* motif merek: tiga lingkaran bertumpuk yang tergambar pelan (pengganti garis denyut) */
+.motif-muat { width: 108px; height: 34px; }
+.motif-muat path { fill: none; stroke: var(--merek); stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: 230; stroke-dashoffset: 230; animation: motif 2.4s ease-in-out infinite; filter: drop-shadow(0 0 3px rgba(var(--merek-rgb), .45)); }
 .pemuat .teks-muat { font: 600 13px/1.4 var(--f-judul); color: var(--tinta); text-align: center; }
 .pemuat .teks-muat span { display: block; font: 400 12px var(--f-isi); color: var(--redup); margin-top: 2px; }
 .layar-awal { position: fixed; inset: 0; z-index: 300; background: #282828; display: grid; place-items: center; transition: opacity 400ms, visibility 400ms; }

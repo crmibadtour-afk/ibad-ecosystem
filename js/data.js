@@ -9,7 +9,7 @@
   'use strict';
   var AW = 'ibad_';
   var KUNCI = { Profil: 'id', Grup: 'id', Peserta: 'id', Hubungan: 'id', PerluDicek: 'id', Pengguna: 'username', Pengaturan: 'kunci', TugasSelesai: 'kunci', Impor: 'id',
-    Anggota: 'kodeIti', Pengajuan: 'id', Setoran: 'id', FollowUp: 'id', Agenda: 'id', Kehadiran: 'id', Poin: 'id', AkunPortal: 'profilId' };
+    Anggota: 'kodeIti', Pengajuan: 'id', Setoran: 'id', FollowUp: 'id', Agenda: 'id', Kehadiran: 'id', Poin: 'id', AkunPortal: 'profilId', Prospek: 'id' };
   var TABEL = Object.keys(KUNCI);
 
   /* ---------------- sesi ---------------- */
@@ -181,6 +181,7 @@
     if (d.kehadiran) terapkan('Kehadiran', d.kehadiran);
     if (d.poin && d.poin.length) terapkan('Poin', d.poin);
     if (d.akunPortal) terapkan('AkunPortal', d.akunPortal);
+    if (d.prospek) terapkan('Prospek', d.prospek);
     return d;
   }
 
@@ -285,15 +286,17 @@
       if (x.status === 'AKTIF') o.aktif += +x.jumlah || 0; else o.tertahan += +x.jumlah || 0;
       o.list.push(x);
     });
-    DB.t.FollowUp.forEach(function (x) { dorong(fu, x.profilId, x); });
-    fu.forEach(function (a) { a.sort(function (x, y) { return (x.tanggal + x.dibuat) < (y.tanggal + y.dibuat) ? 1 : -1; }); });
+    var fuProspek = new Map();
+    DB.t.FollowUp.forEach(function (x) { if (x.prospekId) dorong(fuProspek, x.prospekId, x); else dorong(fu, x.profilId, x); });
+    var urutBaru = function (a) { a.sort(function (x, y) { return (x.tanggal + x.dibuat) < (y.tanggal + y.dibuat) ? 1 : -1; }); };
+    fu.forEach(urutBaru); fuProspek.forEach(urutBaru);
     DB.t.Setoran.forEach(function (x) { dorong(setoran, x.profilId, x); });
     setoran.forEach(function (a) { a.sort(function (x, y) { return x.tanggal < y.tanggal ? 1 : -1; }); });
     DB.t.Kehadiran.forEach(function (x) { dorong(hadir, x.agendaId, x); if (x.profilId && x.status === 'SAH') dorong(hadirProfil, x.profilId, x); });
     DB.t.Pengajuan.forEach(function (x) { if (x.status === 'MENUNGGU') pjMenunggu.push(x); if (x.profilId) dorong(pjProfil, x.profilId, x); });
     pjProfil.forEach(function (a) { a.sort(function (x, y) { return x.dibuat < y.dibuat ? 1 : -1; }); });
     pjMenunggu.sort(function (a, b) { return a.dibuat < b.dibuat ? -1 : 1; });
-    _layanan = { versi: DB.versi, poin: poin, fu: fu, setoran: setoran, hadir: hadir, hadirProfil: hadirProfil, pjMenunggu: pjMenunggu, pjProfil: pjProfil };
+    _layanan = { versi: DB.versi, poin: poin, fu: fu, fuProspek: fuProspek, setoran: setoran, hadir: hadir, hadirProfil: hadirProfil, pjMenunggu: pjMenunggu, pjProfil: pjProfil };
     return _layanan;
   }
   function pengaturan(k) { var r = DB.t.Pengaturan.get(k); return r ? r.nilai : ''; }

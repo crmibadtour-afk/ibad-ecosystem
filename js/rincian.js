@@ -379,8 +379,30 @@
       { label: 'Catat follow up', ikon: 'phone-call', mati: !(op || Sesi.rm()), fn: function () { location.hash = '#/followup/' + p.id; } },
       { label: 'Catat setoran…', ikon: 'wallet', mati: !op, fn: function () { Layanan.catatSetoran(p); } },
       '-',
-      { label: p.arsip === 'YA' ? 'Pulihkan' : 'Arsipkan', ikon: 'archive', mati: !op, fn: function () { arsipkan(p); } }
+      { label: p.arsip === 'YA' ? 'Pulihkan' : 'Arsipkan', ikon: 'archive', mati: !op, fn: function () { arsipkan(p); } },
+      { label: 'Hapus profil permanen', ikon: 'trash-2', bahaya: true, mati: !op, fn: function () { hapusProfil(p); } }
     ]);
+  }
+  /* hapus permanen: untuk membetulkan salah input. Arsipkan tetap jalan untuk menyembunyikan. */
+  function hapusProfil(p) {
+    var t = Data.T(), L = Data.L(), ag = t.agt.get(p.id);
+    var ikut = [[(t.pesertaProfil.get(p.id) || []).length, 'keikutsertaan grup'], [(L.fu.get(p.id) || []).length, 'catatan follow up'],
+      [(L.setoran.get(p.id) || []).length, 'catatan setoran'], [(t.hub.get(p.id) || []).length, 'hubungan keluarga']]
+      .filter(function (x) { return x[0]; }).map(function (x) { return x[0] + ' ' + x[1]; });
+    var anggotaAktif = ag && ag.status === 'AKTIF';
+    var m = MR.UI.modal({ judul: 'Hapus profil permanen?', sempit: true,
+      isi: '<p><b>' + e(p.nama) + '</b> (' + e(p.id) + ') dan berkasnya akan dihapus dan <b>tidak bisa dikembalikan</b>.</p>' +
+        (ikut.length ? '<p class="redup teks-kecil" style="margin-top:8px">Ikut terhapus: ' + e(ikut.join(', ')) + '.</p>' : '') +
+        (anggotaAktif ? '<label class="baris" style="margin-top:12px;align-items:flex-start;gap:8px"><input type="checkbox" data-ikut style="margin-top:3px"><span>Saya mengerti keanggotaan aktif <b>' + e(ag.kodeIti) + '</b> ikut terhapus.</span></label>' : '') +
+        '<p class="pemberitahuan" style="margin-top:12px">' + ikon('info') + '<span>Bila hanya ingin menyembunyikannya, pakai <b>Arsipkan</b>.</span></p>',
+      kaki: '<button type="button" class="btn" data-tutup>Batal</button><button type="button" class="btn bahaya" data-ok' + (anggotaAktif ? ' disabled' : '') + '>' + ikon('trash-2') + 'Hapus permanen</button>' });
+    var cek = m.el.querySelector('[data-ikut]'), tb = m.el.querySelector('[data-ok]');
+    if (cek) cek.onchange = function () { tb.disabled = !cek.checked; };
+    tb.onclick = function () {
+      MR.UI.kerja(this, function () { return API.panggil('profil.hapus', { id: p.id, ikutAnggota: !!(cek && cek.checked) }); }).then(function () {
+        Data.buang('Profil', [p.id]); m.tutup(true); MR.UI.toast(p.nama + ' dihapus permanen.', 'ok'); location.hash = '#/jamaah';
+      }).catch(function () { });
+    };
   }
   function salin(t) {
     (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { MR.UI.toast('Disalin: ' + t, 'ok'); }, function () { MR.UI.toast(t, 'info', { judul: 'Salin manual' }); });
