@@ -11,7 +11,7 @@
   var CARA = { MANDIRI: 'Mandiri', MANUAL: 'Manual', KARTU: 'Kartu' };
   var SUMBER = { HADIR: 'Hadir majelis', MENABUNG: 'Menabung', REFERAL: 'Referal', REPEAT: 'Repeat order' };
   function aturanMajelis() { var o = Data.pengaturanJson('majelis', {}) || {}; o.radius = +o.radius || 100; o.lokasi = Array.isArray(o.lokasi) ? o.lokasi : []; return o; }
-  function aturanPoin() { return Object.assign({ hadir: 10, menabung: 20, referal: 50, repeat: 100, tabunganInterval: 'BULANAN', tabunganMin: 500000 }, Data.pengaturanJson('poin', {}) || {}); }
+  function aturanPoin() { return Object.assign({ hadir: 10, menabung: 1, referal: 50, repeat: 100, tabunganKelipatan: 100000, tabunganDasar: 'SEMUA' }, Data.pengaturanJson('poin', {}) || {}); }
   function statusAgenda(a) {
     if (a.status === 'BATAL') return ['Dibatalkan', 'kurang'];
     var now = B.hariIni() + ' ' + new Date().toTimeString().slice(0, 5);
@@ -214,7 +214,7 @@
   /* ---------- poin ---------- */
   function daftarPoinAtas(ctx) {
     var a = aturanPoin(), st = ctx.st; st.saringPoin = st.saringPoin || 'aktif';
-    return '<div class="ringkas-mini poin-aturan"><div><small>Hadir</small><b>' + U.angka(a.hadir) + '</b></div><div><small>Menabung</small><b>' + U.angka(a.menabung) + '</b></div><div><small>Referal</small><b>' + U.angka(a.referal) + '</b></div><div><small>Repeat</small><b>' + U.angka(a.repeat) + '</b></div></div>' +
+    return '<div class="ringkas-mini poin-aturan"><div><small>Hadir</small><b>' + U.angka(a.hadir) + '</b></div><div title="Per kelipatan ' + e(U.rupiah(a.tabunganKelipatan)) + '"><small>Menabung</small><b>' + U.angka(a.menabung) + '</b></div><div><small>Referal</small><b>' + U.angka(a.referal) + '</b></div><div><small>Repeat</small><b>' + U.angka(a.repeat) + '</b></div></div>' +
       '<div class="cari"><span>' + ikon('search') + '</span><input type="search" data-f="q" placeholder="Cari nama, kode ITI" value="' + e(st.qPoin || '') + '"></div>' +
       '<div class="seg"><button type="button" data-a="saringPoin" data-v="aktif" class="' + (st.saringPoin === 'aktif' ? 'aktif' : '') + '">Poin aktif</button><button type="button" data-a="saringPoin" data-v="tertahan" class="' + (st.saringPoin === 'tertahan' ? 'aktif' : '') + '">Tertahan</button></div>';
   }
@@ -255,5 +255,5 @@
     baris.sort(function (a, b) { return b[4] - a[4]; });
     U.excel('Poin loyalitas IBAD TOUR', 'Poin', 'POIN LOYALITAS', [['Nama', 30], ['ID profil', 12], ['Kode ITI', 12], ['Keanggotaan', 22], ['Poin aktif', 11, 'angka'], ['Poin tertahan', 13, 'angka'], ['Perolehan', 11, 'angka']], baris);
   }
-  W.Majelis = { statusAgenda: statusAgenda };
+  W.Majelis = { statusAgenda: statusAgenda, aturanPoin: aturanPoin };
 })(window, document);

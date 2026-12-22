@@ -5,7 +5,7 @@
 (function (W, D) {
   'use strict';
   var B = W.Bersama, U = W.UIX, e = U.e;
-  var App = { versi: '2.2.0' };
+  var App = { versi: '2.2.1' };
   var akar = function () { return D.getElementById('akar'); };
 
   /* ---------------- menu per peran ---------------- */

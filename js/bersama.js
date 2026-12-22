@@ -104,6 +104,20 @@ var Bersama = (function () {
     Object.keys(o.perHari).sort().forEach(function (t) { out.perHari.push({ tanggal: t, interaksi: o.perHari[t].interaksi, orang: n(o.perHari[t].orang) }); });
     return out;
   }
+  /* Poin menabung (v2.2.1): total setoran tabungan dibagi kelipatan, sisa digabung ke setoran berikutnya.
+   * Dipakai backend (perhitungan poin) dan layar Setoran (pratinjau) supaya angkanya selalu sama.
+   * rows = setoran SATU orang; sejak = tanggal mulai dihitung ('' = semua). daftar[].kali = kelipatan baru yang tercapai di setoran itu. */
+  function hitungKelipatan(rows, kelipatan, sejak) {
+    var kel = Math.round(+kelipatan) || 0, total = 0, sudah = 0, daftar = [];
+    (rows || []).filter(function (r) { return r.status === 'SAH' && r.jenis === 'TABUNGAN' && (!sejak || s(r.tanggal) >= sejak); })
+      .sort(function (a, b) { var x = s(a.tanggal) + '|' + s(a.dibuat) + '|' + s(a.id), y = s(b.tanggal) + '|' + s(b.dibuat) + '|' + s(b.id); return x < y ? -1 : x > y ? 1 : 0; })
+      .forEach(function (r) {
+        total += +r.nominal || 0;
+        var n = kel > 0 ? Math.floor(total / kel) : 0;
+        daftar.push({ id: r.id, tanggal: s(r.tanggal), total: total, kali: n - sudah }); sudah = n;
+      });
+    return { total: total, kelipatan: sudah, sisa: kel > 0 ? total - sudah * kel : 0, daftar: daftar };
+  }
   function inisial(nama) {
     var k = normNama(nama).split(' ').filter(Boolean);
     if (!k.length) return '?';
@@ -503,7 +517,7 @@ var Bersama = (function () {
     iso: iso, parseTanggal: parseTanggal, hariIni: hariIni, keDate: keDate, tambahBulan: tambahBulan, tambahHari: tambahHari, selisihHari: selisihHari,
     fmtTanggal: fmtTanggal, usia: usia, kabisat: kabisat, tglUltah: tglUltah, wilayah: wilayah,
     hitungSkor: hitungSkor, daftarKurang: daftarKurang, statusData: statusData, berkasAda: berkasAda, berkasTanda: berkasTanda, petugasGrup: petugasGrup, validasiProfil: validasiProfil,
-    adalahAlumni: adalahAlumni, labelProfil: labelProfil, tahapan: tahapan, cekPaspor: cekPaspor, kebalikan: kebalikan, ringkasFollowUp: ringkasFollowUp,
+    adalahAlumni: adalahAlumni, labelProfil: labelProfil, tahapan: tahapan, cekPaspor: cekPaspor, kebalikan: kebalikan, ringkasFollowUp: ringkasFollowUp, hitungKelipatan: hitungKelipatan,
     normJudul: normJudul, tebakKolom: tebakKolom, tebakIsi: tebakIsi, cariBarisJudul: cariBarisJudul, tebakPeriode: tebakPeriode,
     bacaRelasi: bacaRelasi, bacaLabelBerangkat: bacaLabelBerangkat, sapaan: sapaan, isiTemplate: isiTemplate
   };

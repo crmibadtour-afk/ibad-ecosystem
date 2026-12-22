@@ -14,6 +14,12 @@
     (list || []).forEach(function (s) { if (s.status !== 'SAH') return; o.n++; if (s.jenis === 'TABUNGAN') o.tab += +s.nominal || 0; else o.dp += +s.nominal || 0; if (s.tanggal > o.akhir) o.akhir = s.tanggal; });
     return o;
   }
+  /* poin menabung seorang jamaah menurut aturan sekarang (hitungan sama persis dengan backend) */
+  function poinTabungan(pid, rows) {
+    var a = Majelis.aturanPoin(), ag = Data.T().agt.get(pid), aktif = !!(ag && ag.status === 'AKTIF');
+    var h = B.hitungKelipatan(rows, a.tabunganKelipatan, a.tabunganDasar === 'ANGGOTA' && aktif ? ag.tanggalAktif : '');
+    return { aktif: aktif, nyala: +a.menabung > 0 && +a.tabunganKelipatan > 0, poin: h.kelipatan * (+a.menabung || 0), kurang: a.tabunganKelipatan - h.sisa, total: h.total };
+  }
   function catatSetoran(p, lama) {
     var bukti = null;
     var m = MR.UI.modal({ judul: lama ? 'Ubah setoran' : 'Catat setoran', sub: e(p.nama) + ' · ' + e(p.id), sempit: true,
@@ -23,10 +29,19 @@
         { k: 'nominal', label: 'Nominal (Rp)', nilai: lama ? (+lama.nominal).toLocaleString('id-ID') : '', ph: '500.000', wajib: true },
         { k: 'keterangan', label: 'Keterangan (opsional)', maks: 200, nilai: lama ? lama.keterangan : '' },
         { k: 'bukti', label: 'Bukti setor (opsional)', jenis: 'html', html: '<div class="baris bungkus"><button type="button" class="btn kecil" data-bukti>' + ikon('paperclip', 'kecil') + 'Pilih berkas</button><span class="redup teks-kecil" data-nama-bukti>' + (lama && lama.buktiId ? 'Sudah ada bukti' : 'JPG, PNG, atau PDF') + '</span></div>' }
-      ]) + '<p class="redup teks-kecil" style="margin-top:10px">Catatan ini bukan akuntansi. Invoice dan tagihan tetap di ERA HAJJ.</p>',
+      ]) + '<p class="pemberitahuan" style="margin-top:12px" data-poin hidden></p><p class="redup teks-kecil" style="margin-top:10px">Catatan ini bukan akuntansi. Invoice dan tagihan tetap di ERA HAJJ.</p>',
       kaki: '<button type="button" class="btn" data-tutup>Batal</button><button type="button" class="btn primer" data-ok>Simpan</button>' });
     var inpN = m.el.querySelector('[name=nominal]'); inpN.setAttribute('inputmode', 'numeric');
     inpN.addEventListener('input', function () { var d = inpN.value.replace(/\D/g, ''); inpN.value = d ? (+d).toLocaleString('id-ID') : ''; });
+    /* pratinjau: berapa poin yang didapat dari setoran ini */
+    var fm = m.el.querySelector('form'), kotak = m.el.querySelector('[data-poin]'), asal = Data.L().setoran.get(p.id) || [], dulu = poinTabungan(p.id, asal);
+    function pratinjau() {
+      var n = +inpN.value.replace(/\D/g, '') || 0; kotak.hidden = !dulu.nyala || fm.jenis.value !== 'TABUNGAN' || !n; if (kotak.hidden) return;
+      var kini = poinTabungan(p.id, asal.filter(function (x) { return !lama || x.id !== lama.id; }).concat([{ id: lama ? lama.id : '~', dibuat: lama ? lama.dibuat : '~', status: 'SAH', jenis: 'TABUNGAN', tanggal: fm.tanggal.value, nominal: n }])), beda = kini.poin - dulu.poin;
+      kotak.innerHTML = ikon('award') + '<span>' + (!dulu.aktif ? 'Belum menjadi anggota aktif Shahib. Setoran tetap dicatat, tetapi poin menabung belum diberikan.' :
+        '<b>' + (beda < 0 ? '−' : '+') + U.angka(Math.abs(beda)) + ' poin</b> · total tabungan ' + e(U.rupiah(kini.total)) + '. Kurang ' + e(U.rupiah(kini.kurang)) + ' lagi untuk poin berikutnya.') + '</span>';
+    }
+    fm.addEventListener('input', pratinjau); fm.addEventListener('change', pratinjau); pratinjau();
     m.el.querySelector('[data-bukti]').onclick = function () {
       U.pilihBerkas({}).then(function (f) { return U.siapkanBerkas(f); }).then(function (b) { bukti = b; m.el.querySelector('[data-nama-bukti]').textContent = b.nama; }).catch(function (er) { MR.UI.galat(er); });
     };
@@ -93,18 +108,20 @@
     ctx.el.querySelectorAll('[data-pilih-id]').forEach(function (k) { k.classList.toggle('pilih', k.getAttribute('data-pilih-id') === pid); });
     var p = DB.t.Profil.get(pid);
     if (!p) { w.innerHTML = '<div class="panel panel-rincian">' + U.kosong('wallet', 'Pilih jamaah', 'Riwayat dan bukti setoran tampil di sini.') + '</div>'; return; }
-    var list = Data.L().setoran.get(pid) || [], r = ringkasSetoran(list), inf = Data.T().info.get(pid);
+    var list = Data.L().setoran.get(pid) || [], r = ringkasSetoran(list), inf = Data.T().info.get(pid), pt = poinTabungan(pid, list), poinStr = {}, jmlPoin = 0;
+    ((Data.L().poin.get(pid) || {}).list || []).forEach(function (x) { if (x.sumber === 'MENABUNG') { poinStr[String(x.refId).slice(4)] = x.jumlah; jmlPoin += +x.jumlah || 0; } });
     w.innerHTML = '<div class="panel panel-rincian"><a class="btn kecil kembali-hp" href="#/setoran" style="margin-bottom:12px">' + ikon('arrow-left') + 'Kembali</a>' +
       '<div class="baris renggang bungkus" style="align-items:flex-start"><div class="baris" style="gap:12px;flex:1 1 240px">' + U.avatar(p) + '<div class="tumbuh"><h1>' + e(p.nama) + '</h1><p class="redup"><a href="#/jamaah/' + e(p.id) + '">' + e(p.id) + '</a>' + (inf ? ' · ' + inf.label.join(', ') : '') + '</p></div></div>' +
       (Sesi.op() ? '<button type="button" class="btn kecil primer" data-s="baru">' + ikon('plus', 'kecil') + 'Catat setoran</button>' : '') + '</div>' +
-      '<div class="info-grup" style="margin:16px 0"><div><small>Total tabungan</small><b>' + e(U.rupiah(r.tab)) + '</b></div><div><small>Total DP</small><b>' + e(U.rupiah(r.dp)) + '</b></div><div><small>Jumlah setoran</small><b>' + r.n + '</b></div><div><small>Terakhir</small><b>' + e(U.tgl(r.akhir)) + '</b></div></div>' +
-      '<div class="ki" style="padding:4px 18px"><div class="tabel-wadah"><table class="tabel responsif"><thead><tr><th>Tanggal</th><th>Jenis</th><th>Nominal</th><th>Keterangan</th><th>Status</th><th></th></tr></thead><tbody>' +
+      '<div class="info-grup" style="margin:16px 0"><div><small>Total tabungan</small><b>' + e(U.rupiah(r.tab)) + '</b></div><div><small>Total DP</small><b>' + e(U.rupiah(r.dp)) + '</b></div><div><small>Jumlah setoran</small><b>' + r.n + '</b></div><div><small>Terakhir</small><b>' + e(U.tgl(r.akhir)) + '</b></div><div><small>Poin menabung</small><b>' + U.angka(jmlPoin) + '</b></div></div>' +
+      (pt.nyala && r.tab ? '<p class="pemberitahuan" style="margin-bottom:14px">' + ikon('award') + '<span>' + (pt.aktif ? 'Kurang ' + e(U.rupiah(pt.kurang)) + ' lagi untuk poin menabung berikutnya.' : 'Belum menjadi anggota aktif Shahib, jadi tabungannya belum mendapat poin.') + '</span></p>' : '') +
+      '<div class="ki" style="padding:4px 18px"><div class="tabel-wadah"><table class="tabel responsif"><thead><tr><th>Tanggal</th><th>Jenis</th><th>Nominal</th><th>Poin</th><th>Keterangan</th><th>Status</th><th></th></tr></thead><tbody>' +
       (list.length ? list.map(function (s) {
-        return '<tr class="' + (s.status === 'BATAL' ? 'redup coret' : '') + '"><td class="utama-m" data-l="Tanggal"><b>' + e(U.tgl(s.tanggal)) + '</b></td><td data-l="Jenis">' + e(JENIS[s.jenis] || s.jenis) + '</td><td data-l="Nominal" class="angka">' + e(U.rupiah(s.nominal)) + '</td>' +
+        return '<tr class="' + (s.status === 'BATAL' ? 'redup coret' : '') + '"><td class="utama-m" data-l="Tanggal"><b>' + e(U.tgl(s.tanggal)) + '</b></td><td data-l="Jenis">' + e(JENIS[s.jenis] || s.jenis) + '</td><td data-l="Nominal" class="angka">' + e(U.rupiah(s.nominal)) + '</td><td data-l="Poin" class="angka">' + (poinStr[s.id] ? '<b>+' + U.angka(poinStr[s.id]) + '</b>' : '—') + '</td>' +
           '<td data-l="Keterangan">' + U.nilai(s.status === 'BATAL' ? 'Dibatalkan: ' + s.alasanBatal : s.keterangan) + '</td><td data-l="Status">' + (s.status === 'SAH' ? '<span class="status lengkap">Sah</span>' : '<span class="status kurang">Batal</span>') + '</td>' +
           '<td data-l=""><div class="baris" style="justify-content:flex-end">' + (s.buktiId ? '<button type="button" class="btn kecil ikon" data-s="bukti" data-id="' + e(s.id) + '" aria-label="Lihat bukti" title="Lihat bukti">' + ikon('image', 'kecil') + '</button>' : '') +
           (Sesi.op() && s.status === 'SAH' ? '<button type="button" class="btn kecil ikon" data-s="menu" data-id="' + e(s.id) + '" aria-label="Tindakan">' + ikon('ellipsis', 'kecil') + '</button>' : '') + '</div></td></tr>';
-      }).join('') : '<tr><td colspan="6">' + U.kosong('wallet', 'Belum ada setoran', '') + '</td></tr>') + '</tbody></table></div></div></div>';
+      }).join('') : '<tr><td colspan="7">' + U.kosong('wallet', 'Belum ada setoran', '') + '</td></tr>') + '</tbody></table></div></div></div>';
     Foto.isi(w);
     w.onclick = function (ev) {
       var b = ev.target.closest('[data-s]'); if (!b) return;

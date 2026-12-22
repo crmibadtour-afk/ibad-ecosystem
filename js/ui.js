@@ -94,7 +94,7 @@
       else {
         var tipe = { tanggal: 'date', email: 'email', angka: 'number', sandi: 'password', hp: 'tel' }[d.jenis] || 'text';
         var mode = d.jenis === 'nik' ? ' inputmode="numeric" maxlength="16"' : d.jenis === 'hp' ? ' inputmode="tel"' : '';
-        inp = '<input class="inp" type="' + tipe + '"' + atr + mode + ' value="' + e(v) + '"' + (d.jenis === 'sandi' ? ' autocomplete="new-password"' : '') + '>' +
+        inp = '<input class="inp" type="' + tipe + '"' + atr + mode + ' value="' + e(v) + '"' + (d.jenis === 'sandi' ? ' autocomplete="new-password"' : '') + (d.jenis === 'tanggal' ? ' max="2099-12-31"' : '') + '>' +   /* max: tahun berhenti di 4 angka */
           (d.saran && d.saran.length ? '<datalist id="' + id + '-saran">' + d.saran.map(function (x) { return '<option value="' + e(x) + '">'; }).join('') + '</datalist>' : '');
       }
       return '<div class="fld ' + (d.lebar || '') + '" data-k="' + d.k + '"><label for="' + id + '">' + e(d.label) + (d.wajib ? ' <span class="wajib">*</span>' : '') + '</label>' + inp +

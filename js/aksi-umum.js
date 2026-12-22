@@ -150,14 +150,16 @@
     function sel(k, v) {
       var c = kolom.filter(function (x) { return x[0] === k; })[0];
       if (c[2] === 'pilih') return '<select class="inp kecil" data-k="' + k + '">' + c[4].map(function (p) { return '<option value="' + e(p[0]) + '"' + (v === p[0] ? ' selected' : '') + '>' + e(p[1]) + '</option>'; }).join('') + '</select>';
-      if (c[2] === 'waktu') return '<span class="sel-waktu"><input class="inp kecil" type="date" data-k="' + k + '" value="' + e(String(v || '').slice(0, 10)) + '" aria-label="Tanggal ' + e(c[1]) + '">' +
+      if (c[2] === 'waktu') return '<span class="sel-waktu"><input class="inp kecil" type="date" min="2000-01-01" max="2099-12-31" data-k="' + k + '" value="' + e(String(v || '').slice(0, 10)) + '" aria-label="Tanggal ' + e(c[1]) + '">' +
         '<input class="inp kecil" type="time" data-k="' + k + '-jam" value="' + e(String(v || '').slice(11, 16)) + '" aria-label="Jam ' + e(c[1]) + '"></span>';
       return '<input class="inp kecil" data-k="' + k + '" value="' + e(v == null ? '' : v) + '" maxlength="' + (c[4] || 60) + '" placeholder="' + e(c[3] || '') + '" autocomplete="off"' + ((c[5] || []).length ? ' list="' + uid + '-' + k + '"' : '') + '>';
     }
     function gambar() {
       el.innerHTML = daftarSaran + (baris.length ? '<div class="tabel-isi">' + baris.map(function (r, i) {
-        return '<div class="tabel-isi-baris"><span class="tib-no">' + (i + 1) + '</span><div class="tib-sel">' + kolom.map(function (c) {
-          return '<label class="tib-kolom"><small>' + e(c[1]) + '</small>' + sel(c[0], r[c[0]]) + '</label>'; }).join('') + '</div>' +
+        var kol = function (waktu) { return kolom.filter(function (c) { return (c[2] === 'waktu') === waktu; }).map(function (c) {
+          /* dua isian (tanggal + jam) memakai div: <label> hanya boleh membungkus satu isian */
+          return waktu ? '<div class="tib-kolom"><small>' + e(c[1]) + '</small>' + sel(c[0], r[c[0]]) + '</div>' : '<label class="tib-kolom"><small>' + e(c[1]) + '</small>' + sel(c[0], r[c[0]]) + '</label>'; }).join(''); };
+        return '<div class="tabel-isi-baris"><span class="tib-no">' + (i + 1) + '</span><div class="tib-sel">' + kol(false) + '<div class="tib-waktu">' + kol(true) + '</div></div>' +
           '<button type="button" class="btn kecil ikon hantu" data-hapus="' + i + '" aria-label="Hapus baris ' + (i + 1) + '">' + ikon('x', 'kecil') + '</button></div>';
       }).join('') + '</div>' : '<p class="petugas-kosong">' + e(o.kosong || 'Belum ada baris.') + '</p>') +
         '<button type="button" class="btn kecil" data-tambah' + (baris.length >= MAKS ? ' disabled' : '') + '>' + ikon('plus', 'kecil') + (o.tombol || 'Tambah baris') + '</button>';

@@ -171,7 +171,7 @@
         '<div><div class="ki" style="position:sticky;top:calc(var(--tinggi-atas) + 10px)"><div class="ki-kepala">' + ikon('eye') + '<h3>Pratinjau langsung</h3></div>' +
         '<div data-pratinjau style="border-radius:16px;padding:12px;background:' + e(t.latar) + ';border:1px solid #E5E5E5;font-family:' + e(Tema.HURUF[t.huruf] ? Tema.HURUF[t.huruf].css : '') + '">' +
         '<div style="background:#fff;border-radius:' + t.sudut + 'px;padding:12px;margin-bottom:10px;border:1px solid #E5E5E5"><b style="color:' + e(t.teks) + '">Tugas Saya</b><div style="margin-top:8px;padding:10px;border-radius:' + Math.max(6, t.sudut - 4) + 'px;background:' + e(Tema.teksDiAtas(t.aksen) === '#282828' ? mix(t.aksen) : t.aksen) + ';color:' + e(t.teks) + ';font-size:12px">Jamaah Contoh · Follow up</div></div>' +
-        '<div style="border-radius:' + t.sudut + 'px;padding:12px;background:linear-gradient(180deg,' + e(t.gradasi) + ',#fff);border:1px solid #E5E5E5"><b style="color:' + e(t.teks) + ';font-size:16px">Jamaah Contoh</b><div style="margin-top:10px"><span style="display:inline-block;padding:8px 16px;border-radius:999px;background:' + e(t.aksen) + ';color:' + Tema.teksDiAtas(t.aksen) + ';font-weight:700;font-size:12px">Tombol utama</span> <span class="status lengkap">Lengkap</span></div></div></div>' +
+        '<div style="border-radius:' + t.sudut + 'px;padding:12px;background:linear-gradient(180deg,' + e(t.gradasi) + ',#fff);border:1px solid #E5E5E5"><b style="color:' + e(t.teks) + ';font-size:16px">Jamaah Contoh</b><div style="margin-top:10px"><span style="display:inline-block;padding:8px 16px;border-radius:999px;background:' + e(t.aksen) + ';color:' + Tema.teksDiAtas(t.aksen) + ';font-weight:700;font-size:12px">Tombol utama</span> <span class="status lengkap" style="background:#DCFCE7;color:#166534">Lengkap</span></div></div></div>' +
         '<div class="tumpuk-8" style="margin-top:14px"><button type="button" class="btn primer" style="width:100%" data-s="simpan"' + (masalah.length ? ' disabled' : '') + '>' + ikon('save') + 'Simpan dan terapkan</button><button type="button" class="btn" style="width:100%" data-s="coba">Pratinjau di layar ini</button><button type="button" class="btn hantu" style="width:100%" data-s="brand">Kembalikan ke brand</button></div></div></div></div>';
     }
     function mix(h) { var r = parseInt(h.slice(1, 3), 16), g = parseInt(h.slice(3, 5), 16), b = parseInt(h.slice(5, 7), 16); return 'rgb(' + [r, g, b].map(function (x) { return Math.round(x + (255 - x) * 0.4); }).join(',') + ')'; }
@@ -384,7 +384,7 @@
               urutBidang.map(function (k) { return '<label class="chip-pilih' + (b.kolom.indexOf(k) > -1 ? ' aktif' : '') + '"><input type="checkbox" data-kol="' + e(k) + '"' + (b.kolom.indexOf(k) > -1 ? ' checked' : '') + (op ? '' : ' disabled') + '><span>' + e(bidang[k]) + '</span></label>'; }).join('') +
               '</div></details>' : '<p class="redup teks-kecil" style="margin-top:6px">Tabel otomatis, isinya mengikuti data.</p>') + '</div>';
         }).join('') + '</div>' +
-        '<div class="form"><div class="fld l2"><label>Nama institusi</label><input class="inp" data-i="nama" maxlength="240" value="' + e(d.konfig.institusi.nama) + '"' + (op ? '' : ' disabled') + '></div>' +
+        '<div class="form rata"><div class="fld l2"><label>Nama institusi</label><input class="inp" data-i="nama" maxlength="240" value="' + e(d.konfig.institusi.nama) + '"' + (op ? '' : ' disabled') + '></div>' +
         '<div class="fld l2"><label>Alamat</label><input class="inp" data-i="alamat" maxlength="240" value="' + e(d.konfig.institusi.alamat) + '"' + (op ? '' : ' disabled') + '></div>' +
         '<div class="fld l2"><label>Kontak di kaki halaman</label><input class="inp" data-i="kontak" maxlength="240" value="' + e(d.konfig.institusi.kontak) + '"' + (op ? '' : ' disabled') + '></div></div>' +
         (op ? '<div class="baris bungkus" style="margin-top:14px"><button type="button" class="btn primer" data-s="simpanSusun">' + ikon('save') + 'Simpan susunan</button>' +
@@ -551,26 +551,42 @@
       simpanPengaturan(b, { followup: v }, f, 'Target disimpan.').catch(function () { });
     };
   }
+  /* Poin loyalitas. Bagian Menabung selalu mengikuti aturan yang sedang berlaku, jadi perubahannya langsung menghitung ulang. */
   function poin(w) {
-    var a = Object.assign({ hadir: 10, menabung: 20, referal: 50, repeat: 100, tabunganInterval: 'BULANAN', tabunganMin: 500000 }, Data.pengaturanJson('poin', {}) || {});
-    w.innerHTML = '<p class="redup" style="margin-bottom:14px">Poin aktif hanya untuk anggota. Taburah, DP, Alumni, dan Taklim yang belum aktivasi mendapat catatan poin kehadiran (tertahan) yang menjadi aktif saat menjadi anggota. Perubahan nilai berlaku untuk perolehan berikutnya.</p>' +
-      '<div class="ki">' + U.form([
-        { k: 'hadir', label: 'Hadir majelis (absensi sah)', jenis: 'angka', nilai: a.hadir, lebar: 'l3' },
-        { k: 'referal', label: 'Referal (jamaah yang diajak sudah berangkat)', jenis: 'angka', nilai: a.referal, lebar: 'l3' },
-        { k: 'repeat', label: 'Repeat order (berangkat lagi setelah menjadi anggota)', jenis: 'angka', nilai: a.repeat, lebar: 'l3' },
-        { k: 'menabung', label: 'Menabung (per periode yang memenuhi)', jenis: 'angka', nilai: a.menabung, lebar: 'l3' },
-        { k: 'tabunganInterval', label: 'Periode menabung', jenis: 'pilih', kosong: false, opsi: [['BULANAN', 'Bulanan'], ['MINGGUAN', 'Mingguan']], nilai: a.tabunganInterval, lebar: 'l3' },
-        { k: 'tabunganMin', label: 'Setoran minimal per periode (Rp)', nilai: (+a.tabunganMin || 0).toLocaleString('id-ID'), lebar: 'l3' }
-      ]) + '<p class="redup teks-kecil" style="margin-top:10px">Referal dihitung bila jamaah yang diajak berangkat setelah pengajak menjadi anggota. Poin menabung, referal, dan repeat order dihitung ulang otomatis setiap malam.</p>' +
-      '<div class="baris bungkus" style="margin-top:14px"><button type="button" class="btn primer" data-s="simpan">' + ikon('save') + 'Simpan</button><button type="button" class="btn" data-s="hitung">' + ikon('refresh-cw') + 'Hitung ulang poin sekarang</button></div></div>';
-    var m = w.querySelector('[name=tabunganMin]'); m.setAttribute('inputmode', 'numeric');
-    m.addEventListener('input', function () { var d = m.value.replace(/\D/g, ''); m.value = d ? (+d).toLocaleString('id-ID') : ''; });
+    var a = Majelis.aturanPoin(), rp = function (v) { return +String(v).replace(/\D/g, '') || 0; };
+    w.innerHTML = '<p class="redup" style="margin-bottom:14px">Poin aktif hanya untuk anggota. Taburah, DP, Alumni, dan Taklim yang belum aktivasi mendapat catatan poin kehadiran (tertahan) yang menjadi aktif saat menjadi anggota.</p>' +
+      '<div class="ki"><div class="ki-kepala">' + ikon('award') + '<h3>Nilai poin</h3></div>' + U.form([
+        { k: 'hadir', label: 'Hadir majelis', jenis: 'angka', nilai: a.hadir, lebar: 'l2', bantu: 'Tiap absensi yang sah.' },
+        { k: 'referal', label: 'Referal', jenis: 'angka', nilai: a.referal, lebar: 'l2', bantu: 'Tiap jamaah yang diajak, setelah ia berangkat.' },
+        { k: 'repeat', label: 'Repeat order', jenis: 'angka', nilai: a.repeat, lebar: 'l2', bantu: 'Tiap berangkat lagi setelah menjadi anggota.' }
+      ]).replace('<form class="form"', '<form class="form rata" data-nilai') + '<p class="redup teks-kecil" style="margin-top:10px">Perubahan nilai di bagian ini berlaku untuk perolehan berikutnya. Referal dihitung bila jamaah yang diajak berangkat setelah pengajak menjadi anggota.</p></div>' +
+      '<div class="ki" style="margin-top:14px"><div class="ki-kepala">' + ikon('wallet') + '<h3>Poin menabung</h3><a class="btn kecil" style="margin-left:auto" href="#/setoran">' + ikon('arrow-up-right', 'kecil') + 'Buka Setoran</a></div>' +
+      '<p class="redup" style="margin-bottom:12px">Untuk anggota aktif Shahib Membership dan Shahib Travelpreneur. Lihat setoran yang masuk di akun bank, lalu catat nominalnya di menu Setoran. Poin dihitung otomatis.</p>' + U.form([
+        { k: 'tabunganKelipatan', label: 'Kelipatan setoran (Rp)', nilai: (+a.tabunganKelipatan || 0).toLocaleString('id-ID'), lebar: 'l2', bantu: 'Tiap kelipatan ini mendapat poin.' },
+        { k: 'menabung', label: 'Poin per kelipatan', jenis: 'angka', nilai: a.menabung, lebar: 'l2', bantu: 'Isi 0 untuk mematikan poin menabung.' },
+        { k: 'tabunganDasar', label: 'Setoran yang dihitung', jenis: 'pilih', kosong: false, opsi: [['SEMUA', 'Semua setoran tabungan'], ['ANGGOTA', 'Sejak menjadi anggota']], nilai: a.tabunganDasar, lebar: 'l2', bantu: 'DP tidak dihitung.' }
+      ]).replace('<form class="form"', '<form class="form rata" data-menabung') + '<p class="pemberitahuan" style="margin-top:12px" data-contoh></p></div>' +
+      '<div class="baris bungkus" style="margin-top:14px"><button type="button" class="btn primer" data-s="simpan">' + ikon('save') + 'Simpan</button><button type="button" class="btn" data-s="hitung">' + ikon('refresh-cw') + 'Hitung ulang poin sekarang</button></div>';
+    var f1 = w.querySelector('[data-nilai]'), f2 = w.querySelector('[data-menabung]'), m = f2.querySelector('[name=tabunganKelipatan]');
+    m.setAttribute('inputmode', 'numeric');
+    function contoh() {
+      var k = rp(m.value), n = +f2.menabung.value || 0, total = k * 3 + Math.round(k / 2);
+      w.querySelector('[data-contoh]').innerHTML = ikon('info') + '<span>' + (k && n ? 'Contoh: total tabungan ' + e(U.rupiah(total)) + ' = 3 kelipatan = <b>' + U.angka(3 * n) + ' poin</b>. Sisa ' + e(U.rupiah(total - 3 * k)) + ' digabung dengan setoran berikutnya.' : 'Poin menabung mati.') + '</span>';
+    }
+    m.addEventListener('input', function () { var d = rp(m.value); m.value = d ? d.toLocaleString('id-ID') : ''; });
+    f2.addEventListener('input', contoh); contoh();
+    function hitung(b) { return MR.UI.kerja(b, function () { return T('poin.hitung', {}); }).then(function (r) { MR.UI.toast(r.jumlah ? r.jumlah + ' perubahan poin.' : 'Poin sudah sesuai aturan.', 'ok'); }); }
     w.onclick = function (ev) {
       var b = ev.target.closest('[data-s]'); if (!b) return;
-      if (b.dataset.s === 'hitung') { MR.UI.kerja(b, function () { return T('poin.hitung', {}); }).then(function (r) { MR.UI.toast(r.jumlah ? r.jumlah + ' perubahan poin.' : 'Poin sudah sesuai aturan.', 'ok'); }).catch(function () { }); return; }
-      var f = w.querySelector('form'), d = U.bacaForm(f);
-      var v = { hadir: +d.hadir || 0, menabung: +d.menabung || 0, referal: +d.referal || 0, repeat: +d.repeat || 0, tabunganInterval: d.tabunganInterval, tabunganMin: +String(d.tabunganMin).replace(/\D/g, '') || 0 };
-      simpanPengaturan(b, { poin: v }, f, 'Nilai poin disimpan.').catch(function () { });
+      if (b.dataset.s === 'hitung') { hitung(b).catch(function () { }); return; }
+      var d = U.bacaForm(f1), t = U.bacaForm(f2), lama = Majelis.aturanPoin();
+      var v = { hadir: +d.hadir || 0, referal: +d.referal || 0, repeat: +d.repeat || 0, menabung: +t.menabung || 0, tabunganKelipatan: rp(t.tabunganKelipatan), tabunganDasar: t.tabunganDasar };
+      if (v.tabunganKelipatan < 1000) { MR.UI.tandaiGalat(f2, { tabunganKelipatan: 'Kelipatan minimal Rp1.000.' }); return; }
+      var ubah = ['menabung', 'tabunganKelipatan', 'tabunganDasar'].some(function (k) { return String(v[k]) !== String(lama[k]); });
+      (ubah ? MR.UI.konfirmasi({ judul: 'Hitung ulang poin menabung?', pesan: 'Aturan menabung berubah. Poin menabung semua anggota akan dihitung ulang memakai aturan baru, termasuk dari setoran yang sudah tercatat.', ok: 'Simpan & hitung ulang' }) : Promise.resolve(true)).then(function (ya) {
+        if (!ya) return;
+        return simpanPengaturan(b, { poin: v }, f2, 'Aturan poin disimpan.').then(function () { if (ubah) return hitung(b); });
+      }).catch(function () { });
     };
   }
   function majelis(w) {
