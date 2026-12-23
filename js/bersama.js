@@ -246,6 +246,48 @@ var Bersama = (function () {
     return iso(y, m, d);
   }
 
+  /* ---------------- Kalender Hijriah Indonesia (Kemenag) ----------------
+   * Tanggal 1 tiap bulan menurut Kalender Hijriah Indonesia 2026 & 2027 terbitan Ditjen Bimas Islam Kemenag.
+   * Ramadan, Syawal, dan Zulhijah menunggu sidang isbat: admin menggantinya di Pengaturan → Beranda & kalender.
+   * Bulan sesudah tabel ini diisi admin dari kalender Kemenag tahun berikutnya; tidak pernah ditebak. */
+  var BULAN_HIJRI = ['Muharram', 'Safar', 'Rabiulawal', 'Rabiulakhir', 'Jumadilawal', 'Jumadilakhir', 'Rajab', 'Syakban', 'Ramadan', 'Syawal', 'Zulkaidah', 'Zulhijah'];
+  var AWAL_HIJRI = {
+    '1447-08': '2026-01-20', '1447-09': '2026-02-19', '1447-10': '2026-03-21', '1447-11': '2026-04-19', '1447-12': '2026-05-18',
+    '1448-01': '2026-06-16', '1448-02': '2026-07-16', '1448-03': '2026-08-14', '1448-04': '2026-09-13', '1448-05': '2026-10-12', '1448-06': '2026-11-11',
+    '1448-07': '2026-12-10', '1448-08': '2027-01-09', '1448-09': '2027-02-08', '1448-10': '2027-03-10', '1448-11': '2027-04-08', '1448-12': '2027-05-08',
+    '1449-01': '2027-06-06', '1449-02': '2027-07-06', '1449-03': '2027-08-04', '1449-04': '2027-09-02', '1449-05': '2027-10-02', '1449-06': '2027-10-31',
+    '1449-07': '2027-11-30', '1449-08': '2027-12-29'
+  };
+  function namaBulanHijri(kunci) { return BULAN_HIJRI[+kunci.slice(5) - 1] + ' ' + (+kunci.slice(0, 4)) + ' H'; }
+  function bulanHijriSesudah(kunci) { var t = +kunci.slice(0, 4), b = +kunci.slice(5) + 1; if (b > 12) { b = 1; t++; } return t + '-' + pad(b); }
+  /* tabel Kemenag + ubahan admin, urut. ubahan: { '1448-09': '2027-02-08' } */
+  function daftarHijri(ubahan) {
+    var u = ubahan || {}, t = Object.assign({}, AWAL_HIJRI);
+    Object.keys(u).forEach(function (k) { if (/^\d{4}-(0[1-9]|1[0-2])$/.test(k) && parseTanggal(u[k])) t[k] = u[k]; });
+    return Object.keys(t).sort().map(function (k) { return { kunci: k, mulai: t[k], bawaan: AWAL_HIJRI[k] || '' }; });
+  }
+  /* null bila benar; selain itu { kunci, pesan } untuk bulan pertama yang keliru */
+  function cekHijri(ubahan) {
+    var k = Object.keys(ubahan || {}), i, n;
+    if (k.length > 120) return { kunci: '', pesan: 'Kalender Hijriah terlalu panjang.' };
+    for (i = 0; i < k.length; i++) if (!/^1[4-5]\d\d-(0[1-9]|1[0-2])$/.test(k[i]) || !/^\d{4}-\d\d-\d\d$/.test(s(ubahan[k[i]])) || !parseTanggal(ubahan[k[i]], true)) return { kunci: k[i], pesan: 'Tanggal awal bulan belum benar.' };
+    var a = daftarHijri(ubahan);
+    for (i = 1; i < a.length; i++) {
+      if (a[i].kunci !== bulanHijriSesudah(a[i - 1].kunci)) return { kunci: a[i].kunci, pesan: namaBulanHijri(bulanHijriSesudah(a[i - 1].kunci)) + ' belum diisi.' };
+      n = selisihHari(a[i - 1].mulai, a[i].mulai);
+      if (n !== 29 && n !== 30) return { kunci: a[i].kunci, pesan: namaBulanHijri(a[i - 1].kunci) + ' menjadi ' + n + ' hari. Satu bulan Hijriah hanya 29 atau 30 hari.' };
+    }
+    return null;
+  }
+  /* '' bila tanggal di luar tabel (tidak ditebak) */
+  function hijriah(isoStr, ubahan) {
+    var a = daftarHijri(ubahan), i = a.length - 1;
+    while (i >= 0 && a[i].mulai > isoStr) i--;
+    if (i < 0) return '';
+    var h = selisihHari(a[i].mulai, isoStr) + 1;
+    return h > (a[i + 1] ? 30 : 29) ? '' : h + ' ' + namaBulanHijri(a[i].kunci);
+  }
+
   /* ---------------- Wilayah dari NIK (Jawa Timur, kode BPS) ---------------- */
   var KAB_JATIM = { '3501': 'Kab. Pacitan', '3502': 'Kab. Ponorogo', '3503': 'Kab. Trenggalek', '3504': 'Kab. Tulungagung', '3505': 'Kab. Blitar', '3506': 'Kab. Kediri', '3507': 'Kab. Malang', '3508': 'Kab. Lumajang', '3509': 'Kab. Jember', '3510': 'Kab. Banyuwangi', '3511': 'Kab. Bondowoso', '3512': 'Kab. Situbondo', '3513': 'Kab. Probolinggo', '3514': 'Kab. Pasuruan', '3515': 'Kab. Sidoarjo', '3516': 'Kab. Mojokerto', '3517': 'Kab. Jombang', '3518': 'Kab. Nganjuk', '3519': 'Kab. Madiun', '3520': 'Kab. Magetan', '3521': 'Kab. Ngawi', '3522': 'Kab. Bojonegoro', '3523': 'Kab. Tuban', '3524': 'Kab. Lamongan', '3525': 'Kab. Gresik', '3526': 'Kab. Bangkalan', '3527': 'Kab. Sampang', '3528': 'Kab. Pamekasan', '3529': 'Kab. Sumenep', '3571': 'Kota Kediri', '3572': 'Kota Blitar', '3573': 'Kota Malang', '3574': 'Kota Probolinggo', '3575': 'Kota Pasuruan', '3576': 'Kota Mojokerto', '3577': 'Kota Madiun', '3578': 'Kota Surabaya', '3579': 'Kota Batu' };
   var PROVINSI = { '11': 'Aceh', '12': 'Sumatera Utara', '13': 'Sumatera Barat', '14': 'Riau', '15': 'Jambi', '16': 'Sumatera Selatan', '17': 'Bengkulu', '18': 'Lampung', '19': 'Kepulauan Bangka Belitung', '21': 'Kepulauan Riau', '31': 'DKI Jakarta', '32': 'Jawa Barat', '33': 'Jawa Tengah', '34': 'DI Yogyakarta', '35': 'Jawa Timur', '36': 'Banten', '51': 'Bali', '52': 'Nusa Tenggara Barat', '53': 'Nusa Tenggara Timur', '61': 'Kalimantan Barat', '62': 'Kalimantan Tengah', '63': 'Kalimantan Selatan', '64': 'Kalimantan Timur', '65': 'Kalimantan Utara', '71': 'Sulawesi Utara', '72': 'Sulawesi Tengah', '73': 'Sulawesi Selatan', '74': 'Sulawesi Tenggara', '75': 'Gorontalo', '76': 'Sulawesi Barat', '81': 'Maluku', '82': 'Maluku Utara' };
@@ -515,7 +557,7 @@ var Bersama = (function () {
     normNik: normNik, nikValid: nikValid, nikInfo: nikInfo, normPaspor: normPaspor, pasporValid: pasporValid, pasporIndonesia: pasporIndonesia,
     normJk: normJk, normHp: normHp, hpValid: hpValid, hp62: hp62, fmtHp: fmtHp, samarkanNik: samarkanNik, samarkanPaspor: samarkanPaspor,
     iso: iso, parseTanggal: parseTanggal, hariIni: hariIni, keDate: keDate, tambahBulan: tambahBulan, tambahHari: tambahHari, selisihHari: selisihHari,
-    fmtTanggal: fmtTanggal, usia: usia, kabisat: kabisat, tglUltah: tglUltah, wilayah: wilayah,
+    fmtTanggal: fmtTanggal, usia: usia, kabisat: kabisat, tglUltah: tglUltah, hijriah: hijriah, daftarHijri: daftarHijri, cekHijri: cekHijri, namaBulanHijri: namaBulanHijri, bulanHijriSesudah: bulanHijriSesudah, wilayah: wilayah,
     hitungSkor: hitungSkor, daftarKurang: daftarKurang, statusData: statusData, berkasAda: berkasAda, berkasTanda: berkasTanda, petugasGrup: petugasGrup, validasiProfil: validasiProfil,
     adalahAlumni: adalahAlumni, labelProfil: labelProfil, tahapan: tahapan, cekPaspor: cekPaspor, kebalikan: kebalikan, ringkasFollowUp: ringkasFollowUp, hitungKelipatan: hitungKelipatan,
     normJudul: normJudul, tebakKolom: tebakKolom, tebakIsi: tebakIsi, cariBarisJudul: cariBarisJudul, tebakPeriode: tebakPeriode,

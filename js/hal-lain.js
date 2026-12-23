@@ -128,7 +128,7 @@
         '<div class="baris bungkus" style="margin-top:16px"><select class="inp" data-lb style="height:36px;width:auto"><option value="">Semua label</option>' + ['ALUMNI', 'TAKLIM', 'TABURAH', 'DP', 'AGEN'].map(function (l) { return '<option' + (st.lb === l ? ' selected' : '') + '>' + l + '</option>'; }).join('') + '</select>' +
         '<button type="button" class="btn kecil" data-a="hariini">Hari ini</button></div>' + opsiEmail + '</section>' +
         '<section class="panel panel-rincian"><div class="baris renggang bungkus"><div><h1>' + e(judulKanan) + '</h1><p class="redup">' + daftar.length + ' orang berulang tahun. Kirimkan doa terbaik dan ucapan hangat.</p></div>' +
-        '<div class="seg">' + [['tanggal', 'Tanggal'], ['pekan', '7 hari'], ['bulan', 'Bulan ini']].map(function (x) { return '<button type="button" data-a="mode" data-v="' + x[0] + '" class="' + (mode === x[0] ? 'aktif' : '') + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
+        Bar.html('rentang-ultah', 'seg', [['tanggal', 'Tanggal'], ['pekan', '7 hari'], ['bulan', 'Bulan ini']].map(function (x) { return '<button type="button" data-a="mode" data-v="' + x[0] + '" class="' + (mode === x[0] ? 'aktif' : '') + '">' + x[1] + '</button>'; }).join(''), { atr: 'role="group" aria-label="Rentang"' }) + '</div>' +
         '<div style="margin-top:16px">' + (daftar.length ? daftar.map(function (x) {
           var inf = t.info.get(x.p.id) || { label: [] }, sudah = terkirim['ultah|' + x.p.id + '|' + x.tg];
           return '<div class="ki" style="margin-bottom:10px;padding:14px 16px"><div class="baris bungkus">' + U.avatar(x.p, 'sedang') + '<a class="tumbuh" href="#/jamaah/' + e(x.p.id) + '" style="color:inherit;min-width:160px"><b>' + e(x.p.nama) + '</b> <span class="redup">· ' + B.usia(x.p.tglLahir, x.tg) + ' tahun</span><div class="baris bungkus" style="margin-top:4px">' + U.chips(inf.label) + (mode !== 'tanggal' ? '<span class="chip waktu">' + e(B.fmtTanggal(x.tg, 'pendek')) + '</span>' : '') + '</div></a>' +
@@ -202,7 +202,7 @@
         var mini = function (tr) { var m = Math.max.apply(null, tr.map(function (x) { return x.dihubungi; }).concat([1])); return '<span class="tren-mini" title="Dihubungi 6 bulan: ' + tr.map(function (x) { return x.dihubungi; }).join(', ') + '" aria-label="Dihubungi 6 bulan terakhir: ' + tr.map(function (x) { return x.dihubungi; }).join(', ') + '">' + tr.map(function (x) { return '<i style="transform:scaleY(' + Math.max(0.06, x.dihubungi / m).toFixed(3) + ')"></i>'; }).join('') + '</span>'; };
         var masuk = function (w) { return w ? 'Masuk ' + U.waktu(w) : 'Belum pernah masuk'; };
         ctx.el.innerHTML = '<div class="kepala-hal"><div class="judul"><h1>Kinerja Tim</h1><p>Relationship Manager dan Operational · ' + e(B.fmtTanggal(d.dari, 'pendek')) + ' – ' + e(B.fmtTanggal(d.sampai, 'pendek')) + '</p></div>' +
-          '<div class="aksi"><div class="seg" role="tablist" aria-label="Periode">' + [['ini', 'Bulan ini'], ['lalu', 'Bulan lalu'], ['rentang', 'Rentang']].map(function (x) { return '<button type="button" role="tab" data-a="per" data-v="' + x[0] + '" class="' + (st.per === x[0] ? 'aktif' : '') + '" aria-selected="' + (st.per === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+          '<div class="aksi">' + Bar.html('periode-kinerja', 'seg', [['ini', 'Bulan ini'], ['lalu', 'Bulan lalu'], ['rentang', 'Rentang']].map(function (x) { return '<button type="button" role="tab" data-a="per" data-v="' + x[0] + '" class="' + (st.per === x[0] ? 'aktif' : '') + '" aria-selected="' + (st.per === x[0]) + '">' + x[1] + '</button>'; }).join(''), { atr: 'role="tablist" aria-label="Periode"' }) +
           '<button type="button" class="btn" data-a="excel">' + ikon('download') + 'Unduh Excel</button></div></div>' +
           (st.per === 'rentang' ? '<form class="ki saring-periode" data-rentang><div class="fld"><label for="kp-dari">Dari</label><input class="inp" type="date" id="kp-dari" name="dari" value="' + e(d.dari) + '" required></div><div class="fld"><label for="kp-sampai">Sampai</label><input class="inp" type="date" id="kp-sampai" name="sampai" value="' + e(d.sampai) + '" required></div><button type="submit" class="btn primer">Terapkan</button><span class="redup teks-kecil">Maksimal satu tahun. Target tampil bila periode berupa bulan penuh.</span></form>' : '') +
           '<div class="grid g4 kpi-baris">' + kpi.map(function (k, i) { return '<div class="kpi' + (i ? ' masuk-' + Math.min(4, i + 1) : ' masuk') + '"><small>' + e(k[0]) + '</small><b class="angka">' + e(k[1]) + '</b><span>' + e(k[2]) + '</span></div>'; }).join('') + '</div>' +
@@ -284,7 +284,7 @@
     judul: 'Lainnya',
     render: function (ctx) {
       var sembunyi = (Data.pengaturanJson('tampilan', {}) || {}).sembunyiMenu || [];
-      var bawah = Sesi.rm() ? ['beranda', 'jamaah', 'ultah'] : Sesi.dir() ? ['ringkasan', 'jamaah', 'grup'] : ['beranda', 'jamaah', 'grup'];
+      var bawah = Sesi.rm() ? ['beranda', 'jamaah', 'ultah'] : Sesi.dir() ? ['beranda', 'ringkasan', 'jamaah', 'grup'] : ['beranda', 'jamaah', 'grup'];
       var hm = App.hitungMenu();
       var p = Sesi.pengguna;
       ctx.el.innerHTML = '<h1 style="margin:14px 0 6px">Lainnya</h1><p class="redup" style="margin-bottom:16px">' + e(p.nama) + ' · ' + e(U.namaPeran(p.peran)) + '</p>' +

@@ -50,11 +50,11 @@
         '<div class="tumpuk-8" style="padding:0 16px 10px">' +
         '<p class="redup teks-kecil" style="margin:0">Calon di luar database jamaah. Setelah bersedia, dibuatkan profil jamaah lalu dilanjutkan ke Shahib Membership atau Travelpreneur.</p>' +
         '<div class="cari"><span>' + ikon('search') + '</span><input type="search" data-f="q" placeholder="Cari nama, HP, kota, sumber" value="' + e(st.q || '') + '"></div>' +
-        '<div class="jalur-fu" role="tablist" aria-label="Tahapan prospek">' + TAHAP.map(function (t) {
+        Bar.html('jalur-prospek', 'jalur-fu', TAHAP.map(function (t) {
           return '<button type="button" role="tab" data-a="status" data-v="' + t[0] + '" class="' + (st.status === t[0] ? 'aktif' : '') + '" aria-selected="' + (st.status === t[0]) + '" title="' + t[1] + '"><b class="angka">' + (n[t[0]] || 0) + '</b><span>' + (t[2] || t[1]) + '</span></button>';
-        }).join('') + '</div>' +
-        '<div class="baris bungkus"><button type="button" class="chip-tombol' + (st.status === 'MENOLAK' ? ' aktif' : '') + '" data-a="status" data-v="MENOLAK">' + ikon('clock', 'kecil') + 'Menolak / menunda <b class="angka">' + (n.MENOLAK || 0) + '</b></button>' +
-        (st.status ? '<button type="button" class="btn kecil hantu" data-a="status" data-v="">Semua</button>' : '') + '</div></div>' +
+        }).join(''), { atr: 'role="tablist" aria-label="Tahapan prospek"' }) +
+        Bar.html('menunda-prospek', 'pil-saring', '<button type="button" class="' + (st.status === 'MENOLAK' ? 'aktif' : '') + '" data-a="status" data-v="MENOLAK">' + ikon('clock', 'kecil') + 'Menolak / menunda <b class="angka">' + (n.MENOLAK || 0) + '</b></button>' +
+        (st.status ? '<button type="button" data-a="status" data-v="">Semua</button>' : '')) + '</div>' +
         '<div class="gulir" data-gulir>' + (list.length ? list.slice(0, st.batas || 100).map(function (x) { return kartu(x, pilih); }).join('') +
           (list.length > (st.batas || 100) ? '<button type="button" class="btn lebar-penuh" data-a="lagi">Tampilkan 100 lagi</button>' : '')
           : U.kosong('user-round-plus', st.q || st.status ? 'Tidak ditemukan' : 'Belum ada prospek', bisa ? 'Tambahkan satu per satu, impor dari Excel, atau ambil dari Google Kontak.' : '')) +
@@ -89,10 +89,10 @@
       (bisa ? '<button type="button" class="btn kecil" data-p="ubah">' + ikon('pencil', 'kecil') + 'Ubah</button>' : '') +
       (bisa && x.status === 'BERSEDIA' ? '<button type="button" class="btn kecil primer" data-p="konversi">' + ikon('user-plus', 'kecil') + 'Jadikan jamaah</button>' : '') +
       (Sesi.op() ? '<button type="button" class="btn kecil ikon" data-p="lain" aria-label="Lainnya">' + ikon('ellipsis', 'kecil') + '</button>' : '') + '</div></div>' +
-      '<div class="tahapan fu-tahapan" aria-label="Tahapan prospek">' + TAHAP.map(function (t, i) {
+      Bar.html('tahapan-prospek', 'tahapan fu-tahapan', TAHAP.map(function (t, i) {
         var k = i < idx ? 'lewat' : i === idx ? 'kini' : '';
         return '<div class="thp ' + k + '" title="' + e(t[1]) + '">' + (i <= idx ? ikon('circle-check', 'kecil') : '') + (t[2] ? '<span class="thp-pjg">' + e(t[1]) + '</span><span class="thp-pdk">' + e(t[2]) + '</span>' : e(t[1])) + '</div>';
-      }).join('') + '</div>' +
+      }).join(''), { atr: 'role="group" aria-label="Tahapan prospek"' }) +
       (prof ? '<p class="pemberitahuan ok">' + ikon('badge-check') + 'Sudah menjadi jamaah <a class="tautan" href="#/jamaah/' + e(prof.id) + '">' + e(prof.nama) + ' · ' + e(prof.id) + '</a>. Lanjutkan pengajuan keanggotaan dari halaman Follow Up.</p>' : '') +
       (x.catatan ? '<div class="ki" style="margin-top:14px"><div class="ki-kepala">' + ikon('sticky-note') + '<h3>Catatan</h3></div><p>' + e(x.catatan) + '</p></div>' : '') +
       '<div class="grid-kartu dua" style="margin-top:16px">' +

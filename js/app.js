@@ -5,7 +5,7 @@
 (function (W, D) {
   'use strict';
   var B = W.Bersama, U = W.UIX, e = U.e;
-  var App = { versi: '2.2.1' };
+  var App = { versi: '2.2.3' };
   var akar = function () { return D.getElementById('akar'); };
 
   /* ---------------- menu per peran ---------------- */
@@ -170,9 +170,9 @@
   }
   function htmlPilihTema() {
     var m = Tema.mode();
-    return '<div class="pilih-tema" role="group" aria-label="Mode tampilan">' + [['terang', 'Terang', 'sun'], ['gelap', 'Gelap', 'moon'], ['sistem', 'Perangkat', 'monitor']].map(function (x) {
+    return Bar.html('mode-tampilan', 'pilih-tema', [['terang', 'Terang', 'sun'], ['gelap', 'Gelap', 'moon'], ['sistem', 'Perangkat', 'monitor']].map(function (x) {
       return '<button type="button" data-tema-pilih="' + x[0] + '" class="' + (m === x[0] ? 'aktif' : '') + '" aria-pressed="' + (m === x[0]) + '">' + ikon(x[2]) + x[1] + '</button>';
-    }).join('') + '</div>';
+    }).join(''), { atr: 'role="group" aria-label="Mode tampilan"' });
   }
   var kelBuka = null, menuTerakhir = ''; /* kelompok menu yang terbuka (indeks MENU) & menu aktif terakhir */
   function kelDari(id) { for (var i = 0; i < MENU.length; i++) for (var j = 0; j < MENU[i].item.length; j++) if (MENU[i].item[j][0] === id) return i; return -1; }
@@ -213,7 +213,7 @@
     hitungKel();
     var bw = D.querySelector('[data-bawah]');
     var bawah = Sesi.rm() ? [['beranda', 'Beranda', 'house'], ['jamaah', 'Jamaah', 'users'], ['ultah', 'Ulang Tahun', 'cake'], ['lainnya', 'Lainnya', 'ellipsis']]
-      : Sesi.dir() ? [['ringkasan', 'Ringkasan', 'layout-grid'], ['jamaah', 'Jamaah', 'users'], ['grup', 'Grup', 'plane-takeoff'], ['lainnya', 'Lainnya', 'ellipsis']]
+      : Sesi.dir() ? [['beranda', 'Beranda', 'house'], ['ringkasan', 'Ringkasan', 'layout-grid'], ['jamaah', 'Jamaah', 'users'], ['grup', 'Grup', 'plane-takeoff'], ['lainnya', 'Lainnya', 'ellipsis']]
         : [['beranda', 'Beranda', 'house'], ['jamaah', 'Jamaah', 'users'], ['grup', 'Grup', 'plane-takeoff'], ['lainnya', 'Lainnya', 'ellipsis']];
     bw.innerHTML = bawah.map(function (x) { return '<a href="#/' + x[0] + '" data-menu="' + x[0] + '">' + ikon(x[2]) + '<span>' + x[1] + '</span></a>'; }).join('');
     bukaKel(kelBuka == null ? 0 : kelBuka); menuTerakhir = '';
@@ -332,7 +332,6 @@
     MR.Router.awal = 'beranda';
     MR.Router.penjaga = function (r) {
       if (!Sesi.token || !D.getElementById('kerangka')) return true;
-      if (Sesi.dir() && r.id === 'beranda' && !r.arg.length && !App._sudahArah) { App._sudahArah = true; MR.Router.ke('ringkasan', true); return true; }
       var def = App.izinHalaman[r.id];
       if (def && def.indexOf(Sesi.peran()) < 0) { MR.Router.ke(Sesi.dir() ? 'ringkasan' : 'beranda', true); MR.UI.toast('Halaman itu tidak tersedia untuk peran Anda.', 'warn'); return true; }
       if (!MR.Router.sekarang || MR.Router.sekarang.id !== r.id) { U.lengket(null); U.fab(null); }

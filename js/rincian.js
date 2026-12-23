@@ -72,14 +72,14 @@
       (Pustaka.disematkan(p.id) ? '<span class="chip waktu">' + ikon('pin', 'kecil') + 'Disematkan</span>' : '') + '</div></div></div>';
     h += '<div class="meta-profil"><div><small>ID profil</small><b class="angka">' + e(p.id) + (inf.anggota && inf.anggota.status === 'AKTIF' ? ' · ' + e(inf.anggota.kodeIti) : '') + '</b></div><div><small>Grup terakhir</small><b>' + (grup ? '<a class="tautan" href="#/grup/' + e(grup.id) + '">' + e(grup.nama) + '</a>' : '—') + '</b></div>' +
       '<div><small>Status data</small>' + U.status(p.statusData) + '</div><div><small>Penanggung jawab</small><b>' + (p.pj ? e(pengguna(p.pj)) : '—') + '</b></div></div>';
-    h += '<div class="tahapan" aria-label="Tahapan">' + thp.langkah.map(function (l, i) {
+    h += Bar.html('tahapan-profil', 'tahapan', thp.langkah.map(function (l, i) {
       var k = i < thp.aktif ? 'lewat' : i === thp.aktif ? 'kini' : '';
       return '<div class="thp ' + k + '">' + (i <= thp.aktif ? ikon('circle-check', 'kecil') : '') + e(l) + '</div>';
-    }).join('') + '</div>';
+    }).join(''), { atr: 'role="group" aria-label="Tahapan"' });
     var tabs = [['ringkasan', 'Ringkasan'], ['keluarga', 'Keluarga'], ['riwayat', 'Riwayat'], ['berkas', 'Berkas'], ['anggota', 'Keanggotaan & poin']];
     if (Sesi.op() || Sesi.dir()) tabs.push(['perubahan', 'Perubahan']);
     if (!tabs.some(function (x) { return x[0] === R.tab; })) R.tab = 'ringkasan';
-    h += '<div class="tab-pil" role="tablist">' + tabs.map(function (x) { return '<button type="button" role="tab" data-ra="tab:' + x[0] + '" class="' + (R.tab === x[0] ? 'aktif' : '') + '" aria-selected="' + (R.tab === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    h += Bar.html('tab-profil', 'tab-pil', tabs.map(function (x) { return '<button type="button" role="tab" data-ra="tab:' + x[0] + '" class="' + (R.tab === x[0] ? 'aktif' : '') + '" aria-selected="' + (R.tab === x[0]) + '">' + x[1] + '</button>'; }).join(''), { atr: 'role="tablist" aria-label="Rincian profil"' });
     h += '<div data-tab-isi>' + isiTab(p, inf) + '</div></div>';
     return h;
   };

@@ -98,13 +98,13 @@
       /* frame berikutnya + paksa hitung tata letak → transisi buka pasti berjalan di semua browser */
       requestAnimationFrame(function () { void el.offsetWidth; lap.classList.add('buka'); el.classList.add('buka'); });
       var api = {
-        el: el, isi: el.querySelector('.ov-isi'), kaki: el.querySelector('.ov-kaki'), tertutup: false,
+        el: el, isi: el.querySelector('.ov-isi'), kaki: el.querySelector('.ov-kaki'), tertutup: false, segarkan: o.segarkan,
         tutup: function (v) {
           if (api.tertutup) return; api.tertutup = true;
           lap.classList.remove('buka'); el.classList.remove('buka');
           setTimeout(function () { lap.remove(); el.remove(); }, 300);
           tumpukan = tumpukan.filter(function (x) { return x !== api; });
-          if (!tumpukan.length) { D.body.style.overflow = ''; if (Router._tertunda) { Router._tertunda = false; Router.segarkanDiam(); } }   /* [IBAD] segarkan yang tertunda saat lapisan terbuka */
+          if (!tumpukan.length) { D.body.style.overflow = ''; if (Router._tertunda) { Router._tertunda = false; Router.segarkanDiam(); } } else if (Router._tertunda) UI.segarkanLapis();   /* [IBAD] segarkan yang tertunda saat lapisan terbuka */
           if (o.saatTutup) o.saatTutup(v);
           if (api._fokus && api._fokus.focus) try { api._fokus.focus({ preventScroll: true }); } catch (e) { }
         },
@@ -121,6 +121,8 @@
     modal: function (o) { return UI._lapis('modal', o || {}); },
     laci: function (o) { return UI._lapis('laci', o || {}); },
     adaLapis: function () { return tumpukan.length > 0; },
+    /* [IBAD] lapisan teratas yang menampilkan data (o.segarkan) digambar ulang saat data berubah */
+    segarkanLapis: function () { var a = tumpukan[tumpukan.length - 1]; if (a && a.segarkan) a.segarkan(); },
     tutupAtas: function () { var a = tumpukan[tumpukan.length - 1]; if (a) { a.tutup(); return true; } return false; },
     tutupSemua: function () { tumpukan.slice().forEach(function (a) { a.tutup(); }); },
     konfirmasi: function (o) {
@@ -190,9 +192,11 @@
       return { id: seg[0] || '', arg: seg.slice(1), q: q };
     },
     /* data latar berubah → render ulang diam (tanpa animasi, gulir tetap); ditunda bila ada modal/laci */
-    segarkanDiam: U.debounce(function () { if (!Router._ctx) return; if (UI.adaLapis()) { Router._tertunda = true; return; } Router.tampilkan({ diam: true }); }, 120),
+    segarkanDiam: U.debounce(function () { if (!Router._ctx) return; if (UI.adaLapis()) { Router._tertunda = true; UI.segarkanLapis(); return; } Router.tampilkan({ diam: true }); }, 120),
     /* setelah tulis → isi lama meredup sampai data baru siap */
     muatUlang: function () { Router.tampilkan({ diam: true, bingkai: true }); },
+    /* [IBAD] keadaan halaman lain (tab, saringan) disiapkan sebelum pindah ke sana */
+    keadaan: function (id) { return (HST[id] = HST[id] || {}); },
     lupakan: function () { Object.keys(HST).forEach(function (k) { delete HST[k]; }); },   // panggil saat ganti akun
     tampilkan: function (o) {
       o = o || {}; var r = this.parse(), self = this, isi = qs('#isi');

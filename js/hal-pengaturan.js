@@ -7,7 +7,7 @@
   var B = W.Bersama, U = W.UIX, e = U.e;
   var OP = ['OPERATIONAL'], SEMUA = ['OPERATIONAL', 'RM', 'DIREKTUR'];
   var BAGIAN = [
-    ['akun', 'Akun saya', 'user', SEMUA], ['pengguna', 'Pengguna & peran', 'users', OP], ['umum', 'Umum', 'settings', OP], ['pilihan', 'Daftar pilihan', 'list', OP],
+    ['akun', 'Akun saya', 'user', SEMUA], ['pengguna', 'Pengguna & peran', 'users', OP], ['umum', 'Umum', 'settings', OP], ['beranda', 'Beranda & kalender', 'house', OP], ['pilihan', 'Daftar pilihan', 'list', OP],
     ['tampilan', 'Tampilan', 'palette', OP], ['peran', 'Aturan peran', 'shield', SEMUA], ['berkasgrup', 'Berkas grup', 'file-spreadsheet', OP], ['dokumen', 'Dokumen & template', 'file-text', ['OPERATIONAL', 'DIREKTUR']], ['pesan', 'Pesan & ulang tahun', 'message-circle', OP],
     ['whatsapp', 'WhatsApp otomatis', 'phone', OP], ['keanggotaan', 'Keanggotaan & ID Card', 'id-card', OP], ['targetrm', 'Follow up & target RM', 'target', OP],
     ['poin', 'Poin loyalitas', 'award', OP], ['majelis', 'Majelis & absensi', 'map-pin', OP], ['portal', 'Portal & formulir', 'globe', OP], ['perangkat', 'Data di perangkat', 'download', SEMUA]
@@ -40,7 +40,7 @@
     var b = BAGIAN.filter(function (x) { return x[0] === id; })[0]; if (!b) return;
     w.innerHTML = '<a class="btn kecil kembali-hp" href="#/pengaturan" style="margin-bottom:12px">' + ikon('arrow-left') + 'Pengaturan</a><h1 style="margin-bottom:6px">' + e(b[1]) + '</h1><div data-bagian></div>';
     var isi = w.querySelector('[data-bagian]');
-    ({ akun: akun, pengguna: pengguna, umum: umum, pilihan: pilihan, tampilan: tampilan, peran: peran, berkasgrup: berkasGrup, dokumen: dokumen, pesan: pesan, whatsapp: whatsapp, keanggotaan: keanggotaan, targetrm: targetRm, poin: poin, majelis: majelis, portal: portal, perangkat: perangkat })[id](isi, ctx);
+    ({ akun: akun, pengguna: pengguna, umum: umum, beranda: beranda, pilihan: pilihan, tampilan: tampilan, peran: peran, berkasgrup: berkasGrup, dokumen: dokumen, pesan: pesan, whatsapp: whatsapp, keanggotaan: keanggotaan, targetrm: targetRm, poin: poin, majelis: majelis, portal: portal, perangkat: perangkat })[id](isi, ctx);
   }
 
   /* ---------------- akun ---------------- */
@@ -121,6 +121,57 @@
     };
   }
 
+  /* ---------------- beranda & kalender Hijriah ---------------- */
+  function beranda(w) {
+    var batas = Data.batasTugas(), ubahan = Object.assign({}, Data.pengaturanJson('hijriah', {})), hari = B.hariIni(), tambahan = [];
+    function gambar() {
+      var semua = B.daftarHijri(ubahan), kini = 0, akhir = semua[semua.length - 1]; semua.forEach(function (x, i) { if (x.mulai <= hari) kini = i; });
+      var list = semua.slice(kini).concat(tambahan.map(function (k) { return { kunci: k, mulai: '', bawaan: '' }; })), h = B.hijriah(hari, ubahan);
+      w.innerHTML = '<p class="redup" style="margin-bottom:14px">Mengatur kapan tugas muncul di Beranda Operational dan tanggal Hijriah di salam pembuka.</p>' +
+        '<div class="ki"><div class="ki-kepala">' + ikon('list-checks') + '<h3>Tugas hari ini</h3></div>' + U.form([
+          { k: 'paspor', label: 'Paspor bermasalah (hari sebelum berangkat)', jenis: 'angka', nilai: batas.paspor, lebar: 'l3', bantu: 'Muncul bila keberangkatan tinggal sekian hari atau kurang.' },
+          { k: 'kurang', label: 'Data belum lengkap (hari sebelum berangkat)', jenis: 'angka', nilai: batas.kurang, lebar: 'l3', bantu: 'Muncul bila keberangkatan tinggal sekian hari atau kurang.' }
+        ]).replace('<form class="form"', '<form class="form rata" data-batas') + '<button type="button" class="btn primer" style="margin-top:14px" data-s="batas">' + ikon('save') + 'Simpan</button></div>' +
+        '<div class="ki" style="margin-top:14px"><div class="ki-kepala">' + ikon('calendar') + '<h3>Kalender Hijriah</h3></div>' +
+        '<p class="pemberitahuan" style="margin-bottom:14px">' + ikon('info') + '<span>Hari ini <b>' + (h || 'belum ada di tabel') + '</b>. Sumber: Kalender Hijriah Indonesia terbitan Kemenag, terisi sampai awal ' + e(B.namaBulanHijri(akhir.kunci)) + '.</span></p>' +
+        '<p class="redup" style="margin-bottom:12px">Ganti tanggalnya hanya bila hasil sidang isbat berbeda. Bila Kemenag menerbitkan kalender tahun berikutnya, tambahkan bulannya di sini.</p>' +
+        U.form(list.map(function (x) {
+          var ubah = x.bawaan && x.mulai !== x.bawaan, isbat = [9, 10, 12].indexOf(+x.kunci.slice(5)) > -1 && x.mulai > hari;
+          return { k: x.kunci, label: '1 ' + B.namaBulanHijri(x.kunci), jenis: 'tanggal', nilai: x.mulai, lebar: 'l2', bantu: ubah ? 'Diganti admin. Tabel Kemenag: ' + B.fmtTanggal(x.bawaan) : !x.bawaan ? 'Diisi admin' : isbat ? 'Menunggu sidang isbat' : 'Tabel Kemenag' };
+        })).replace('<form class="form"', '<form class="form rata" data-hijri') +
+        '<div class="baris bungkus" style="margin-top:14px"><button type="button" class="btn primer" data-s="hijri">' + ikon('save') + 'Simpan kalender</button><button type="button" class="btn" data-s="tambah">' + ikon('plus') + 'Tambah bulan</button>' +
+        (Object.keys(ubahan).length ? '<button type="button" class="btn" data-s="pulih">' + ikon('history') + 'Kembali ke tabel Kemenag</button>' : '') + '</div></div>';
+    }
+    /* hanya yang berbeda dari tabel Kemenag yang disimpan; bulan lampau yang pernah diganti tetap dipertahankan */
+    function baca() {
+      var d = U.bacaForm(w.querySelector('[data-hijri]')), u = Object.assign({}, ubahan), bawaan = {};
+      B.daftarHijri({}).forEach(function (x) { bawaan[x.kunci] = x.mulai; });
+      Object.keys(d).forEach(function (k) { if ((!d[k] && !bawaan[k]) || d[k] === bawaan[k]) delete u[k]; else u[k] = d[k]; });
+      return u;
+    }
+    gambar();
+    w.onclick = function (ev) {
+      var b = ev.target.closest('[data-s]'); if (!b) return; var a = b.dataset.s, f, d, g;
+      if (a === 'batas') {
+        f = w.querySelector('[data-batas]'); d = U.bacaForm(f); g = {};
+        ['paspor', 'kurang'].forEach(function (k) { if (!/^\d+$/.test(d[k]) || +d[k] < 1 || +d[k] > 365) g[k] = 'Isi angka 1 sampai 365.'; });
+        if (Object.keys(g).length) { MR.UI.tandaiGalat(f, g); return; }
+        simpanPengaturan(b, { beranda: { paspor: +d.paspor, kurang: +d.kurang } }, f, 'Batas tugas disimpan.').then(function () { batas = Data.batasTugas(); }).catch(function () { });
+      } else if (a === 'hijri') {
+        f = w.querySelector('[data-hijri]'); d = baca(); g = B.cekHijri(d);
+        if (g) { var t = {}; t[g.kunci] = g.pesan; if (f.querySelector('[data-k="' + g.kunci + '"]')) MR.UI.tandaiGalat(f, t); else MR.UI.toast(g.pesan, 'warn'); return; }
+        simpanPengaturan(b, { hijriah: d }, null, 'Kalender Hijriah disimpan.').then(function () { ubahan = d; tambahan = []; gambar(); }).catch(function () { });
+      } else if (a === 'tambah') {
+        d = U.bacaForm(w.querySelector('[data-hijri]')); g = Object.keys(d).sort().pop(); tambahan.push(B.bulanHijriSesudah(g)); gambar();
+        f = w.querySelector('[data-hijri]'); Object.keys(d).forEach(function (k) { if (f.elements[k]) f.elements[k].value = d[k]; }); f.elements[f.elements.length - 1].focus();
+      } else if (a === 'pulih') {
+        MR.UI.konfirmasi({ judul: 'Kembali ke tabel Kemenag?', pesan: 'Semua tanggal yang diganti atau ditambahkan admin dihapus.', ok: 'Kembalikan' }).then(function (ya) {
+          if (ya) simpanPengaturan(b, { hijriah: {} }, null, 'Kalender kembali ke tabel Kemenag.').then(function () { ubahan = {}; tambahan = []; gambar(); }).catch(function () { });
+        });
+      }
+    };
+  }
+
   /* ---------------- daftar pilihan ---------------- */
   function pilihan(w) {
     var p = Data.pengaturanJson('pilihan', {}) || {};
@@ -152,13 +203,13 @@
         '<div class="ki"><div class="ki-kepala">' + ikon('palette') + '<h3>Warna</h3></div><div class="form">' + warna('aksen', 'Aksen') + warna('teks', 'Teks gelap') + warna('latar', 'Latar') + warna('gradasi', 'Gradasi panel rincian') + '</div>' +
         (masalah.length ? '<div class="pemberitahuan bahaya" style="margin-top:12px">' + ikon('triangle-alert') + '<div>' + masalah.map(e).join('<br>') + '</div></div>' : '<p class="teks-kecil redup" style="margin-top:10px">Teks di atas aksen otomatis: ' + (Tema.teksDiAtas(t.aksen) === '#282828' ? 'gelap' : 'terang') + ' (kontras ' + Tema.kontras(t.aksen, Tema.teksDiAtas(t.aksen)).toFixed(1) + ':1).</p>') + '</div>' +
         '<div class="ki"><div class="ki-kepala">' + ikon('type') + '<h3>Huruf</h3></div><div class="form"><div class="fld"><label>Jenis huruf</label><select class="inp" data-huruf>' + Object.keys(Tema.HURUF).map(function (k) { return '<option value="' + k + '"' + (t.huruf === k ? ' selected' : '') + (k === 'unggahan' && !aset.font ? ' disabled' : '') + '>' + e(Tema.HURUF[k].label) + '</option>'; }).join('') + '</select></div>' +
-        '<div class="fld"><label>Ukuran teks</label><div><div class="seg">' + [['kecil', 'Kecil'], ['sedang', 'Sedang'], ['besar', 'Besar']].map(function (x) { return '<button type="button" data-ukuran="' + x[0] + '" class="' + (t.ukuran === x[0] ? 'aktif' : '') + '">' + x[1] + '</button>'; }).join('') + '</div></div></div></div>' +
+        '<div class="fld"><label>Ukuran teks</label>' + Bar.html('ukuran-teks', 'seg', [['kecil', 'Kecil'], ['sedang', 'Sedang'], ['besar', 'Besar']].map(function (x) { return '<button type="button" data-ukuran="' + x[0] + '" class="' + (t.ukuran === x[0] ? 'aktif' : '') + '">' + x[1] + '</button>'; }).join(''), { atr: 'role="group" aria-label="Ukuran teks"' }) + '</div></div>' +
         '<div class="baris bungkus" style="margin-top:12px"><button type="button" class="btn kecil" data-s="font">' + ikon('upload', 'kecil') + (aset.font ? 'Ganti berkas font' : 'Unggah berkas font berlisensi') + '</button>' + (aset.font ? '<span class="teks-kecil redup">' + e(aset.font.nama) + '</span><button type="button" class="btn kecil hantu" data-s="hapusFont">Hapus</button>' : '') + '</div>' +
         '<p class="teks-kecil redup" style="margin-top:8px">Avenir Next Arabic adalah font berbayar. iPhone/Mac menampilkan Avenir Next bawaan; Android/Windows menampilkan Nunito Sans kecuali berkas webfont berlisensi diunggah (.woff2, maks. 1 MB).</p></div>' +
         '<div class="ki"><div class="ki-kepala">' + ikon('image') + '<h3>Identitas</h3></div><div class="grid g3">' + [['logo', 'Logo aplikasi'], ['favicon', 'Favicon (PNG)'], ['latar', 'Latar halaman masuk']].map(function (x) {
           return '<div class="slot-berkas ' + (aset[x[0]] ? '' : 'kosong') + '"><b>' + x[1] + '</b><small>' + (aset[x[0]] ? e(aset[x[0]].nama) : 'Bawaan brand') + '</small><div class="baris"><button type="button" class="btn kecil" data-s="aset" data-j="' + x[0] + '">' + ikon('upload', 'kecil') + 'Unggah</button>' + (aset[x[0]] ? '<button type="button" class="btn kecil hantu" data-s="hapusAset" data-j="' + x[0] + '">Bawaan</button>' : '') + '</div></div>';
         }).join('') + '</div><p class="teks-kecil redup" style="margin-top:10px">Nama aplikasi diatur di Pengaturan → Umum.</p></div>' +
-        '<div class="ki"><div class="ki-kepala">' + ikon('layout-dashboard') + '<h3>Tata letak</h3></div><div class="form"><div class="fld l3"><label>Kepadatan</label><div class="seg">' + [['lega', 'Lega'], ['rapat', 'Rapat']].map(function (x) { return '<button type="button" data-kepadatan="' + x[0] + '" class="' + (t.kepadatan === x[0] ? 'aktif' : '') + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
+        '<div class="ki"><div class="ki-kepala">' + ikon('layout-dashboard') + '<h3>Tata letak</h3></div><div class="form"><div class="fld l3"><label>Kepadatan</label>' + Bar.html('kepadatan', 'seg', [['lega', 'Lega'], ['rapat', 'Rapat']].map(function (x) { return '<button type="button" data-kepadatan="' + x[0] + '" class="' + (t.kepadatan === x[0] ? 'aktif' : '') + '">' + x[1] + '</button>'; }).join(''), { atr: 'role="group" aria-label="Kepadatan"' }) + '</div>' +
         '<div class="fld l3"><label>Sudut kartu: <b data-sudut-n>' + t.sudut + ' px</b></label><input type="range" min="8" max="28" step="2" value="' + t.sudut + '" data-sudut></div></div>' +
         '<div class="fld" style="margin-top:12px"><label>Urutan & tampil kartu rincian jamaah</label>' + t.urutanKartu.map(function (k, i) {
           var nm = (KARTU.filter(function (x) { return x[0] === k; })[0] || [k, k])[1], sem = t.sembunyiKartu.indexOf(k) > -1;
@@ -330,8 +381,8 @@
     var op = Sesi.op(), aset = Data.pengaturanJson('aset', {}) || {}, peta = Data.pengaturanJson('petaSiskopatuh', {}) || {};
     var st = ctx && ctx.st ? ctx.st : {};
     st.dok = st.dok || 'LEMBAR_PROFIL';
-    w.innerHTML = '<div class="seg seg-penuh" style="margin-bottom:14px">' + DOK_JENIS.map(function (x) {
-        return '<button type="button" data-s="jenis" data-v="' + x[0] + '" class="' + (st.dok === x[0] ? 'aktif' : '') + '">' + e(x[2]) + '</button>'; }).join('') + '</div>' +
+    w.innerHTML = Bar.html('jenis-dokumen', 'seg seg-penuh', DOK_JENIS.map(function (x) {
+        return '<button type="button" data-s="jenis" data-v="' + x[0] + '" class="' + (st.dok === x[0] ? 'aktif' : '') + '">' + e(x[2]) + '</button>'; }).join(''), { atr: 'role="group" aria-label="Jenis dokumen"', gaya: 'margin-bottom:14px' }) +
       '<div data-susun>' + MR.htmlPemuat('Memuat susunan dokumen…') + '</div>' +
       '<div class="ki" style="margin-top:16px"><div class="ki-kepala">' + ikon('image') + '<h3>Logo di kop PDF</h3></div><p class="redup">' + (aset.logoDokumen ? 'Memakai ' + e(aset.logoDokumen.nama) + '.' : 'Belum ada; logo brand dikirim otomatis saat Operational masuk.') + '</p>' +
       (op ? '<button type="button" class="btn kecil" style="margin-top:10px" data-s="logoDok">' + ikon('upload', 'kecil') + 'Ganti logo dokumen</button>' : '') + '</div>' +

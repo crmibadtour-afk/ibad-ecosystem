@@ -84,7 +84,7 @@
         (Sesi.op() ? '<button type="button" class="btn kecil ikon" data-a="impor" aria-label="Impor Excel" title="Impor dari Excel">' + ikon('file-up', 'kecil') + '</button><button type="button" class="btn primer kecil" data-a="baru">' + ikon('plus', 'kecil') + 'Catat</button>' : '') + '</div></div>' +
         '<div class="tumpuk-8" style="padding:0 16px 10px"><div class="ringkas-mini"><div><small>Bulan ini</small><b>' + e(U.rupiah(totalBulan)) + '</b></div><div><small>Penyetor bulan ini</small><b>' + Object.keys(nBulan).length + '</b></div></div>' +
         '<div class="cari"><span>' + ikon('search') + '</span><input type="search" data-f="q" placeholder="Cari nama, ID, NIK" value="' + e(st.q || '') + '"></div>' +
-        '<div class="seg">' + [['semua', 'Semua'], ['TABUNGAN', 'Tabungan'], ['DP', 'DP']].map(function (x) { return '<button type="button" data-a="jenis" data-v="' + x[0] + '" class="' + (st.jenis === x[0] ? 'aktif' : '') + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
+        Bar.html('jenis-setoran', 'seg', [['semua', 'Semua'], ['TABUNGAN', 'Tabungan'], ['DP', 'DP']].map(function (x) { return '<button type="button" data-a="jenis" data-v="' + x[0] + '" class="' + (st.jenis === x[0] ? 'aktif' : '') + '">' + x[1] + '</button>'; }).join(''), { atr: 'role="group" aria-label="Jenis setoran"' }) + '</div>' +
         '<div class="gulir" data-gulir>' + (orang.length ? orang.slice(0, st.batas || 100).map(function (o) {
           return '<a class="kd' + (o.p.id === pilih ? ' pilih' : '') + '" href="#/setoran/' + e(o.p.id) + '" data-pilih-id="' + e(o.p.id) + '"><div class="kd-atas">' + U.avatar(o.p) + '<div class="tumbuh"><div class="kd-nama">' + e(o.p.nama) + '</div><div class="kd-sub">' + ikon('wallet', 'kecil') + ' ' + o.r.n + ' setoran · terakhir ' + e(U.tgl(o.r.akhir)) + '</div></div></div>' +
             '<div class="kd-bawah">' + (o.r.tab ? '<span class="chip isi">Tabungan ' + e(U.rupiah(o.r.tab)) + '</span>' : '') + (o.r.dp ? '<span class="chip isi">DP ' + e(U.rupiah(o.r.dp)) + '</span>' : '') + '</div></a>';
@@ -324,9 +324,9 @@
     }).join('');
   }
   function htmlTahap(list, n, st, pilih, cari) {
-    var jalur = '<div class="jalur-fu" role="tablist" aria-label="Tahapan follow up">' + TAHAP.map(function (t) {
+    var jalur = Bar.html('jalur-followup', 'jalur-fu', TAHAP.map(function (t) {
       return '<button type="button" role="tab" data-a="status" data-v="' + t[0] + '" class="' + (st.status === t[0] ? 'aktif' : '') + '" aria-selected="' + (st.status === t[0]) + '" title="' + t[1] + '"><b class="angka">' + n[t[0]] + '</b><span>' + (t[2] || t[1]) + '</span></button>';
-    }).join('') + '</div><button type="button" class="chip-tombol' + (st.status === 'MENOLAK' ? ' aktif' : '') + '" data-a="status" data-v="MENOLAK">' + ikon('clock', 'kecil') + 'Menolak / menunda <b class="angka">' + n.MENOLAK + '</b></button>';
+    }).join(''), { atr: 'role="tablist" aria-label="Tahapan follow up"' }) + Bar.html('menunda-followup', 'pil-saring', '<button type="button" class="' + (st.status === 'MENOLAK' ? 'aktif' : '') + '" data-a="status" data-v="MENOLAK">' + ikon('clock', 'kecil') + 'Menolak / menunda <b class="angka">' + n.MENOLAK + '</b></button>');
     var arr = list.filter(function (x) { return x.s === st.status; }).sort(function (a, b) {
       var ja = a.f && a.f.jadwalBerikutnya || '9999', jb = b.f && b.f.jadwalBerikutnya || '9999'; return ja < jb ? -1 : ja > jb ? 1 : urutNama(a, b);
     });
@@ -368,8 +368,8 @@
     var petugas = Array.from(DB.t.Pengguna.values()).filter(function (u) { return u.peran === 'RM' || u.peran === 'OPERATIONAL'; });
     var maksHari = r.perHari.reduce(function (m, d) { return Math.max(m, d.orang); }, 0);
     var ubin = function (judul, n, sub) { return '<div class="ukur-sel"><small>' + e(judul) + '</small><b class="angka">' + n + '</b>' + (sub ? '<span class="redup teks-kecil">' + e(sub) + '</span>' : '') + '</div>'; };
-    return '<div class="lap-atas"><div class="seg">' + [['bulan', 'Bulan ini'], ['lalu', 'Bulan lalu'], ['minggu', '7 hari'], ['rentang', 'Rentang']].map(function (x) {
-        return '<button type="button" data-a="lapPer" data-v="' + x[0] + '" class="' + ((st.per || 'bulan') === x[0] ? 'aktif' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+    return '<div class="lap-atas">' + Bar.html('periode-laporan', 'seg', [['bulan', 'Bulan ini'], ['lalu', 'Bulan lalu'], ['minggu', '7 hari'], ['rentang', 'Rentang']].map(function (x) {
+        return '<button type="button" data-a="lapPer" data-v="' + x[0] + '" class="' + ((st.per || 'bulan') === x[0] ? 'aktif' : '') + '">' + x[1] + '</button>'; }).join(''), { atr: 'role="group" aria-label="Periode laporan"' }) +
       ((st.per === 'rentang') ? '<div class="baris bungkus" style="margin-top:8px"><input class="inp kecil" type="date" data-f="dari" value="' + e(st.dari || p.dari) + '" aria-label="Tanggal awal">' +
         '<input class="inp kecil" type="date" data-f="sampai" value="' + e(st.sampai || p.sampai) + '" aria-label="Tanggal akhir"></div>' : '') +
       (Sesi.rm() ? '' : '<select class="inp kecil" data-f="lapRm" aria-label="Pilih petugas" style="margin-top:8px"><option value="">Semua petugas</option>' +
@@ -435,9 +435,9 @@
       var ag = agendaFu(semua, st.saya), jmlAgenda = ag.telat.length + ag.kini.length;
       if (!st.v) st.v = jmlAgenda ? 'agenda' : 'grup';
       var pilih = ctx.arg[0] || '', atas = '', isi = '';
-      var tabs = '<div class="seg seg-penuh" role="tablist" aria-label="Tampilan">' + [['agenda', 'Agenda', jmlAgenda], ['grup', 'Per grup', 0], ['tahap', 'Tahapan', 0], ['laporan', 'Laporan', 0]].map(function (x) {
+      var tabs = Bar.html('tampilan-followup', 'seg seg-penuh', [['agenda', 'Agenda', jmlAgenda], ['grup', 'Per grup', 0], ['tahap', 'Tahapan', 0], ['laporan', 'Laporan', 0]].map(function (x) {
         return '<button type="button" role="tab" data-a="tampil" data-v="' + x[0] + '" class="' + (st.v === x[0] ? 'aktif' : '') + '" aria-selected="' + (st.v === x[0]) + '">' + x[1] + (x[2] ? ' <span class="angka-kecil">' + x[2] + '</span>' : '') + '</button>';
-      }).join('') + '</div>';
+      }).join(''), { atr: 'role="tablist" aria-label="Tampilan"' });
       if (st.v === 'laporan') {
         /* kartu kinerja disembunyikan di sini: laporan sudah memuat angkanya, agar tidak ada dua pilihan petugas */
         ctx.el.innerHTML = '<div class="hal-detail"><div class="fu-atas">' + tabs + '</div>' + htmlLaporan(st) + '</div>';
@@ -490,10 +490,10 @@
       '<div class="fu-aksi">' + (B.hpValid(p.hp) ? '<button type="button" class="btn kecil" data-f="wa" aria-haspopup="menu">' + ikon('message-circle', 'kecil') + 'WhatsApp</button>' : '') +
       (s !== 'AKTIF' && !menunggu && Sesi.rm() ? '<button type="button" class="btn kecil primer" data-f="ajukan">' + ikon('send', 'kecil') + 'Ajukan aktivasi</button>' : '') +
       (s !== 'AKTIF' && Sesi.op() ? '<button type="button" class="btn kecil primer" data-f="aktifkan">' + ikon('badge-check', 'kecil') + 'Aktifkan</button>' : '') + '</div></div>' +
-      '<div class="tahapan fu-tahapan" aria-label="Tahapan follow up">' + TAHAP.map(function (t, i) {
+      Bar.html('tahapan-followup', 'tahapan fu-tahapan', TAHAP.map(function (t, i) {
         var k = i < idx ? 'lewat' : i === idx ? 'kini' : '';
         return '<div class="thp ' + k + '" title="' + e(t[1]) + '">' + (i <= idx ? ikon('circle-check', 'kecil') : '') + (t[2] ? '<span class="thp-pjg">' + e(t[1]) + '</span><span class="thp-pdk">' + e(t[2]) + '</span>' : e(t[1])) + '</div>';
-      }).join('') + '</div>' +
+      }).join(''), { atr: 'role="group" aria-label="Tahapan follow up"' }) +
       (menunggu ? '<p class="pemberitahuan">' + ikon('hourglass') + 'Pengajuan ' + e(pj.id) + ' menunggu verifikasi Operational (' + e(U.waktu(pj.dibuat)) + ').</p>' : '') +
       (pj && pj.status === 'DITOLAK' ? '<p class="pemberitahuan">' + ikon('circle-x') + 'Pengajuan terakhir ditolak: ' + e(pj.catatan) + '</p>' : '') +
       (ag && ag.status === 'AKTIF' ? '<p class="pemberitahuan ok">' + ikon('badge-check') + 'Aktif sebagai ' + e(U.jenisAnggota(ag.jenis)) + ' · ' + e(ag.kodeIti) + ' sejak ' + e(U.tgl(ag.tanggalAktif)) + '.</p>' : '') +
@@ -534,5 +534,5 @@
       }
     };
   }
-  W.Layanan = { catatSetoran: catatSetoran, statusFu: statusFu, STATUS_FU: STATUS, kinerja: kinerja, targetUser: targetUser, templateWa: templateWa, TEMPLATE_BAWAAN: TEMPLATE_BAWAAN };
+  W.Layanan = { agenda: function (hanyaSaya) { return agendaFu(calonFu(), hanyaSaya); }, catatSetoran: catatSetoran, statusFu: statusFu, STATUS_FU: STATUS, kinerja: kinerja, targetUser: targetUser, templateWa: templateWa, TEMPLATE_BAWAAN: TEMPLATE_BAWAAN };
 })(window, document);

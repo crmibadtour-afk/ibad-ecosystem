@@ -111,7 +111,7 @@
       ctx.el.innerHTML = '<div class="ruang' + ((poin ? ctx.arg[1] : ctx.arg[0]) ? ' ada-rincian' : '') + '"><section class="panel panel-daftar"><div class="panel-kepala"><h2>Majelis dan Poin</h2><div class="baris">' +
         (poin ? '<button type="button" class="btn kecil ikon" data-a="excel-poin" aria-label="Unduh Excel" title="Unduh Excel">' + ikon('download', 'kecil') + '</button>' + (Sesi.op() ? '<button type="button" class="btn kecil" data-a="hitung">' + ikon('refresh-cw', 'kecil') + 'Hitung ulang</button>' : '') :
           (Sesi.op() ? '<button type="button" class="btn primer kecil" data-a="baru">' + ikon('plus', 'kecil') + 'Agenda</button>' : '')) + '</div></div>' +
-        '<div class="tumpuk-8" style="padding:0 16px 10px"><div class="seg"><a href="#/majelis" class="' + (poin ? '' : 'aktif') + '">Agenda</a><a href="#/majelis/poin" class="' + (poin ? 'aktif' : '') + '">Poin loyalitas</a></div>' + (poin ? daftarPoinAtas(ctx) : '') + '</div>' +
+        '<div class="tumpuk-8" style="padding:0 16px 10px">' + Bar.html('majelis-poin', 'seg', '<a href="#/majelis" class="' + (poin ? '' : 'aktif') + '">Agenda</a><a href="#/majelis/poin" class="' + (poin ? 'aktif' : '') + '">Poin loyalitas</a>', { atr: 'role="group" aria-label="Majelis dan poin"' }) + (poin ? daftarPoinAtas(ctx) : '') + '</div>' +
         '<div class="gulir" data-gulir>' + (poin ? daftarPoin(ctx) : daftarAgenda(ctx)) + '</div></section><section data-rincian-wadah></section></div>';
       var inp = ctx.el.querySelector('[data-f=q]');
       if (inp) inp.addEventListener('input', MR.U.debounce(function () { ctx.st.qPoin = inp.value; MR.Router.segarkanDiam(); }, 160));
@@ -177,7 +177,7 @@
       '<div class="info-grup" style="margin:16px 0"><div><small>Hadir sah</small><b>' + sah.length + '</b></div><div><small>Menunggu dicocokkan</small><b>' + tunggu.length + '</b></div><div><small>Jam absen</small><b>' + e(a.jamBuka) + '–' + e(a.jamTutup) + '</b></div>' +
       '<div><small>Tempat</small><b>' + U.nilai(a.lokasi) + '</b></div><div><small>Titik lokasi</small><b>' + (a.lat && a.lng ? '<a target="_blank" rel="noopener" href="https://www.google.com/maps?q=' + e(a.lat) + ',' + e(a.lng) + '">' + e((+a.lat).toFixed(5) + ', ' + (+a.lng).toFixed(5)) + '</a>' : '<span class="redup">Tanpa pemeriksaan lokasi</span>') + '</b></div><div><small>Radius</small><b>' + U.angka(a.radius) + ' m</b></div>' +
       (a.catatan ? '<div style="grid-column:1/-1"><small>Catatan</small><b>' + e(a.catatan) + '</b></div>' : '') + '</div>' +
-      '<div class="tab-pil">' + [['hadir', 'Hadir (' + sah.length + ')'], ['tunggu', 'Menunggu (' + tunggu.length + ')'], ['batal', 'Dibatalkan (' + batal.length + ')']].filter(function (x) { return x[0] !== 'tunggu' || tunggu.length; }).map(function (x) { return '<button type="button" data-m="tab:' + x[0] + '" class="' + (tab === x[0] ? 'aktif' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+      Bar.html('tab-agenda', 'tab-pil', [['hadir', 'Hadir (' + sah.length + ')'], ['tunggu', 'Menunggu (' + tunggu.length + ')'], ['batal', 'Dibatalkan (' + batal.length + ')']].filter(function (x) { return x[0] !== 'tunggu' || tunggu.length; }).map(function (x) { return '<button type="button" data-m="tab:' + x[0] + '" class="' + (tab === x[0] ? 'aktif' : '') + '">' + x[1] + '</button>'; }).join(''), { atr: 'aria-label="Daftar hadir"' }) +
       '<div class="ki" style="padding:6px 14px">' + (isiTab.length ? isiTab.map(baris).join('') : U.kosong(tab === 'hadir' ? 'users' : 'circle-check', tab === 'hadir' ? 'Belum ada yang hadir' : 'Kosong', tab === 'hadir' ? 'Kehadiran dari absen mandiri, pindai kartu, dan absen manual tampil di sini.' : '')) + '</div></div>';
     Foto.isi(w);
     w.onclick = function (ev) {
@@ -216,7 +216,7 @@
     var a = aturanPoin(), st = ctx.st; st.saringPoin = st.saringPoin || 'aktif';
     return '<div class="ringkas-mini poin-aturan"><div><small>Hadir</small><b>' + U.angka(a.hadir) + '</b></div><div title="Per kelipatan ' + e(U.rupiah(a.tabunganKelipatan)) + '"><small>Menabung</small><b>' + U.angka(a.menabung) + '</b></div><div><small>Referal</small><b>' + U.angka(a.referal) + '</b></div><div><small>Repeat</small><b>' + U.angka(a.repeat) + '</b></div></div>' +
       '<div class="cari"><span>' + ikon('search') + '</span><input type="search" data-f="q" placeholder="Cari nama, kode ITI" value="' + e(st.qPoin || '') + '"></div>' +
-      '<div class="seg"><button type="button" data-a="saringPoin" data-v="aktif" class="' + (st.saringPoin === 'aktif' ? 'aktif' : '') + '">Poin aktif</button><button type="button" data-a="saringPoin" data-v="tertahan" class="' + (st.saringPoin === 'tertahan' ? 'aktif' : '') + '">Tertahan</button></div>';
+      Bar.html('status-poin', 'seg', '<button type="button" data-a="saringPoin" data-v="aktif" class="' + (st.saringPoin === 'aktif' ? 'aktif' : '') + '">Poin aktif</button><button type="button" data-a="saringPoin" data-v="tertahan" class="' + (st.saringPoin === 'tertahan' ? 'aktif' : '') + '">Tertahan</button>', { atr: 'role="group" aria-label="Status poin"' });
   }
   function daftarPoin(ctx) {
     var L = Data.L(), T0 = Data.T(), q = B.normTeks(ctx.st.qPoin || '').toUpperCase(), k = ctx.st.saringPoin === 'tertahan' ? 'tertahan' : 'aktif', list = [];
@@ -255,5 +255,5 @@
     baris.sort(function (a, b) { return b[4] - a[4]; });
     U.excel('Poin loyalitas IBAD TOUR', 'Poin', 'POIN LOYALITAS', [['Nama', 30], ['ID profil', 12], ['Kode ITI', 12], ['Keanggotaan', 22], ['Poin aktif', 11, 'angka'], ['Poin tertahan', 13, 'angka'], ['Perolehan', 11, 'angka']], baris);
   }
-  W.Majelis = { statusAgenda: statusAgenda, aturanPoin: aturanPoin };
+  W.Majelis = { tampilQr: tampilQr, statusAgenda: statusAgenda, aturanPoin: aturanPoin };
 })(window, document);

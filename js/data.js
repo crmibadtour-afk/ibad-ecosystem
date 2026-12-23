@@ -300,6 +300,7 @@
     return _layanan;
   }
   function pengaturan(k) { var r = DB.t.Pengaturan.get(k); return r ? r.nilai : ''; }
+  function batasTugas() { return Object.assign({ paspor: 90, kurang: 60 }, pengaturanJson('beranda', {})); }
   function pengaturanJson(k, d) { try { return JSON.parse(pengaturan(k) || 'null') || d; } catch (e) { return d; } }
 
   /* ---------------- foto kecil (avatar) dengan cache perangkat ---------------- */
@@ -342,7 +343,7 @@
 
   W.Sesi = Sesi; W.API = { panggil: panggil, get: ambilGet, Q: Q, lupakan: lupakanSimpanan };
   W.DB = DB; W.Data = { muatLokal: muatLokal, simpanLokal: simpanLokal, kosongkan: kosongkanLokal, terapkan: terapkan, buang: buang, terapkanRespons: terapkanRespons,
-    sinkron: sinkron, Pengulang: Pengulang, T: T, L: L, pengaturan: pengaturan, pengaturanJson: pengaturanJson, KUNCI: KUNCI };
+    sinkron: sinkron, Pengulang: Pengulang, T: T, L: L, pengaturan: pengaturan, pengaturanJson: pengaturanJson, batasTugas: batasTugas, KUNCI: KUNCI };
   W.Foto = Foto;
   /* tulis ke server lalu terapkan baris yang dikembalikan ke replika */
   W.T = function (action, payload, o) { return panggil(action, payload, o).then(terapkanRespons); };

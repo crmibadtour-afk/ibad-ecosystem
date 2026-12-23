@@ -23,7 +23,7 @@
     return '<div class="fld ' + (o.lebar || '') + '" data-k="' + k + '"><label for="' + id + '">' + e(label) + (o.wajib ? ' <span class="wajib">*</span>' : '') + '</label>' + inp + (o.bantu ? '<span class="bantu">' + e(o.bantu) + '</span>' : '') + '<span class="galat"></span></div>';
   }
   function gambar() {
-    var i = st.info, h = kepala() + '<main class="pub-isi"><div class="pub-tab" role="tablist"><button type="button" data-tab="daftar" class="' + (st.tab === 'daftar' ? 'aktif' : '') + '">Daftar</button><button type="button" data-tab="status" class="' + (st.tab === 'status' ? 'aktif' : '') + '">Cek status</button></div>';
+    var i = st.info, h = kepala() + '<main class="pub-isi">' + Bar.html('formulir', 'pub-tab', '<button type="button" data-tab="daftar" class="' + (st.tab === 'daftar' ? 'aktif' : '') + '">Daftar</button><button type="button" data-tab="status" class="' + (st.tab === 'status' ? 'aktif' : '') + '">Cek status</button>', { atr: 'role="tablist" aria-label="Formulir"' });
     if (st.tab === 'status') {
       h += '<section class="pub-kartu"><h2>Cek status pengajuan</h2><p class="redup">Masukkan nomor pengajuan dan nomor HP yang dipakai saat mendaftar.</p><form class="form" data-status novalidate>' +
         fld('nomor', 'Nomor pengajuan', { ph: 'PJN-00001', wajib: true, maks: 9 }) + fld('hp', 'Nomor HP', { tipe: 'tel', mode: 'tel', ph: '0812 3456 7890', wajib: true }) + '</form>' +

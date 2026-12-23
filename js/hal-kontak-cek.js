@@ -107,9 +107,9 @@
         ctx.el.innerHTML = h;
       } else {
         var tab = K.tab || 'cocok', H = K.hasil;
-        h += '<div class="panel" style="padding:20px"><div class="baris renggang bungkus" style="margin-bottom:14px"><div class="seg">' + [['cocok', 'Cocok', H.cocok.length], ['mirip', 'Mirip', H.mirip.length], ['tidak', 'Tidak ditemukan', H.tidak.length]].map(function (x) {
+        h += '<div class="panel" style="padding:20px"><div class="baris renggang bungkus" style="margin-bottom:14px">' + Bar.html('cocok-kontak', 'seg', [['cocok', 'Cocok', H.cocok.length], ['mirip', 'Mirip', H.mirip.length], ['tidak', 'Tidak ditemukan', H.tidak.length]].map(function (x) {
           return '<button type="button" data-a="tab" data-v="' + x[0] + '" class="' + (tab === x[0] ? 'aktif' : '') + '">' + x[1] + ' (' + x[2] + ')</button>';
-        }).join('') + '</div><span class="redup teks-kecil">' + K.kontak.length.toLocaleString('id-ID') + ' kontak berlabel terbaca · ' + e(U.waktu(new Date(K.waktu + 7 * 3600e3).toISOString().replace('T', ' ').slice(0, 16))) + '</span></div>' +
+        }).join(''), { atr: 'role="group" aria-label="Hasil pencocokan"' }) + '<span class="redup teks-kecil">' + K.kontak.length.toLocaleString('id-ID') + ' kontak berlabel terbaca · ' + e(U.waktu(new Date(K.waktu + 7 * 3600e3).toISOString().replace('T', ' ').slice(0, 16))) + '</span></div>' +
           (op ? '<label class="baris" style="margin-bottom:12px"><span class="saklar"><input type="checkbox" data-foto' + (K.ambilFoto !== false ? ' checked' : '') + '><i></i></span><span>Ambil juga foto dari kontak bila profil belum punya foto</span></label>' : '');
         if (tab === 'cocok') {
           h += '<p class="redup teks-kecil" style="margin-bottom:10px">Nama sama persis dan kontaknya hanya punya satu nomor. Semua sudah dicentang; hapus centang yang tidak sesuai, lalu setujui sekaligus.</p>';
@@ -256,7 +256,7 @@
       var tampil = list.slice(0, st.n || 60), pilih = ctx.arg[0] || (lebar() && tampil[0] ? tampil[0].id : '');
       var kat = {}; semua.forEach(function (c) { kat[c.kategori] = 1; });
       ctx.el.innerHTML = '<div class="ruang' + (ctx.arg[0] ? ' ada-rincian' : '') + '"><section class="panel panel-daftar"><div class="panel-kepala"><h2>Perlu Dicek</h2></div><div style="padding:0 16px 10px" class="tumpuk-8">' +
-        '<div class="baris bungkus">' + [['1', 'Penting'], ['2', 'Perlu dicek'], ['3', 'Info']].map(function (x) { return '<button type="button" class="chip ' + (pri === x[0] ? 'gelap' : '') + '" data-a="pri" data-v="' + x[0] + '">' + x[1] + ' · ' + hit[x[0]] + '</button>'; }).join('') + '</div>' +
+        Bar.html('prioritas-cek', 'pil-saring', [['1', 'Penting'], ['2', 'Perlu dicek'], ['3', 'Info']].map(function (x) { return '<button type="button" class="' + (pri === x[0] ? 'aktif' : '') + '" data-a="pri" data-v="' + x[0] + '">' + x[1] + ' · ' + hit[x[0]] + '</button>'; }).join(''), { atr: 'role="group" aria-label="Prioritas"' }) +
         '<div class="baris"><select class="inp" data-kat style="height:34px"><option value="">Semua kategori</option>' + Object.keys(kat).sort().map(function (k) { return '<option' + (st.kat === k ? ' selected' : '') + '>' + e(k) + '</option>'; }).join('') + '</select>' +
         '<select class="inp" data-status style="height:34px"><option value="TERBUKA"' + (status === 'TERBUKA' ? ' selected' : '') + '>Terbuka</option><option value="SELESAI"' + (status === 'SELESAI' ? ' selected' : '') + '>Selesai</option></select></div>' +
         '<div><div class="baris renggang teks-kecil"><span class="redup">Progres pemeriksaan</span><b>Selesai ' + selesai + ' dari ' + total + '</b></div>' + U.bilah(total ? selesai / total * 100 : 0) + '</div></div>' +

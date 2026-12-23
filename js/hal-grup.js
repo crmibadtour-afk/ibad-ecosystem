@@ -105,8 +105,8 @@
       '<div class="aksi"><a class="btn" href="#/grup?periksa=' + e(st.tahun === 'semua' ? hari.slice(0, 4) : st.tahun) + '">' + ikon('list-checks') + 'Tampilan pemeriksaan</a>' +
       '<button type="button" class="btn" data-a="arsip">' + ikon('archive') + (st.arsip ? 'Grup aktif' : 'Arsip') + '</button>' +
       (Sesi.op() ? '<button type="button" class="btn primer" data-a="baru">' + ikon('plus') + 'Grup baru</button>' : '') + '</div></div>' +
-      '<div class="baris renggang bungkus" style="margin-bottom:16px"><div class="seg">' + daftarTahun.concat(['semua']).map(function (t) {
-        return '<button type="button" data-a="tahun" data-v="' + t + '" class="' + (st.tahun === t ? 'aktif' : '') + '">' + (t === 'semua' ? 'Semua' : t) + '</button>'; }).join('') + '</div>' +
+      '<div class="baris renggang bungkus" style="margin-bottom:16px">' + Bar.html('tahun-grup', 'seg', daftarTahun.concat(['semua']).map(function (t) {
+        return '<button type="button" data-a="tahun" data-v="' + t + '" class="' + (st.tahun === t ? 'aktif' : '') + '">' + (t === 'semua' ? 'Semua' : t) + '</button>'; }).join(''), { atr: 'role="group" aria-label="Tahun"' }) +
       '<div class="cari" style="max-width:320px"><span>' + ikon('search') + '</span><input type="search" data-f="q" placeholder="Cari nama grup atau maskapai" value="' + e(st.q || '') + '"></div></div>' +
       (list.length ? '<div class="grid-grup">' + list.map(function (g) { return kartuGrup(g, terdekat, hari); }).join('') + '</div>'
         : U.kosong('plane-takeoff', q ? 'Tidak ditemukan' : 'Belum ada grup', Sesi.op() ? 'Buat grup keberangkatan, lalu tambahkan peserta atau impor manifest.' : ''));
@@ -138,7 +138,7 @@
       (ht.length ? '' : '<div><small>Hotel Makkah</small><b>' + U.nilai(g.hotelMakkah || (!g.hotelMadinah ? g.hotel : '')) + '</b></div><div><small>Hotel Madinah</small><b>' + U.nilai(g.hotelMadinah) + '</b></div>') +
       '<div><small>Tour Leader</small>' + htmlPetugas(petugas(g, 'tourLeader')) + '</div><div><small>Muthawwif</small>' + htmlPetugas(petugas(g, 'muthawwif')) + '</div>' +
       (g.catatan ? '<div style="grid-column:1/-1"><small>Catatan</small><b>' + e(g.catatan) + '</b></div>' : '') + '</div>' + tabelJadwal(g) +
-      '<div class="tab-pil">' + [['peserta', 'Peserta'], ['manifest', 'Manifest'], ['arsip', 'Arsip dokumen']].map(function (x) { return '<button type="button" data-g="tab:' + x[0] + '" class="' + (tab === x[0] ? 'aktif' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+      Bar.html('tab-grup', 'tab-pil', [['peserta', 'Peserta'], ['manifest', 'Manifest'], ['arsip', 'Arsip dokumen']].map(function (x) { return '<button type="button" data-g="tab:' + x[0] + '" class="' + (tab === x[0] ? 'aktif' : '') + '">' + x[1] + '</button>'; }).join(''), { atr: 'aria-label="Rincian grup"' }) +
       '<div data-isi-tab></div></div>';
     isiTab(ctx.el, g, tab);
     ctx.on('click', '[data-g]', function (b) {
@@ -229,7 +229,7 @@
     var grup = Array.from(DB.t.Grup.values()).filter(function (g) { return g.tahun === tahun && g.arsip !== 'YA'; }).sort(function (a, b) { return a.tanggal < b.tanggal ? -1 : 1; });
     var kat = Object.keys(B.BERKAS_GRUP).filter(function (k) { return k !== 'LAINNYA'; });
     return '<div class="hal-detail"><a class="btn kecil" href="#/grup" style="margin-bottom:12px">' + ikon('arrow-left') + 'Kembali ke semua grup</a><div class="baris renggang bungkus"><div><h1>Pemeriksaan ' + e(tahun) + '</h1><p class="redup">Kelengkapan arsip dokumen tiap grup untuk pemeriksaan Kementerian atau akreditasi.</p></div>' +
-      '<div class="seg">' + [String(+tahun - 1), tahun, String(+tahun + 1)].map(function (t) { return '<a class="btn kecil' + (t === tahun ? ' gelap' : ' hantu') + '" href="#/grup?periksa=' + t + '">' + t + '</a>'; }).join('') + '</div></div>' +
+      Bar.html('tahun-periksa', 'seg', [String(+tahun - 1), tahun, String(+tahun + 1)].map(function (t) { return '<a class="' + (t === tahun ? 'aktif' : '') + '" href="#/grup?periksa=' + t + '">' + t + '</a>'; }).join(''), { atr: 'role="group" aria-label="Tahun"' }) + '</div>' +
       (grup.length ? '<div class="ki" style="margin-top:16px;padding:0"><div class="tabel-wadah"><table class="tabel matriks"><thead><tr><th>Grup</th>' + kat.map(function (k) { return '<th class="c">' + e(B.BERKAS_GRUP[k].split(' ')[0]) + '</th>'; }).join('') + '<th class="c">Dokumentasi</th></tr></thead><tbody>' +
         grup.map(function (g) {
           var ada = B.berkasAda(g);

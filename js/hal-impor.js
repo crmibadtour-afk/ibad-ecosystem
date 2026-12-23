@@ -125,7 +125,7 @@
 
   /* ---------- tampilan ---------- */
   function langkahHtml(n) {
-    return '<div class="langkah-wizard">' + ['Unggah', 'Cocokkan kolom', 'Hasil'].map(function (l, i) { return '<span class="' + (i + 1 === n ? 'aktif' : i + 1 < n ? 'lewat' : '') + '">' + (i + 1) + '. ' + l + '</span>'; }).join('') + '</div>';
+    return Bar.html('langkah-impor', 'langkah-wizard', ['Unggah', 'Cocokkan kolom', 'Hasil'].map(function (l, i) { return '<span class="' + (i + 1 === n ? 'aktif' : i + 1 < n ? 'lewat' : '') + '">' + (i + 1) + '. ' + l + '</span>'; }).join(''), { atr: 'role="group" aria-label="Langkah impor"' });
   }
   function riwayatHtml() {
     var list = Array.from(DB.t.Impor.values()).sort(function (a, b) { return String(a.dibuat) < String(b.dibuat) ? 1 : -1; });
@@ -172,7 +172,7 @@
     var kel = S.kel || (n.BEDA ? 'BEDA' : 'BARU');
     var list = S.hasil.filter(function (x) { return x.aksi === kel; });
     var h = langkahHtml(3) + '<div class="baris renggang bungkus"><div><h2>Hasil pemilahan</h2><p class="redup">' + S.hasil.length + ' baris dari ' + e(S.file) + (S.grupId ? ' → ' + e((DB.t.Grup.get(S.grupId) || {}).nama || '') : S.grupBaruAktif ? ' → grup baru ' + e(S.grupBaruAktif.nama) : '') + '</p></div></div>' +
-      '<div class="seg" style="margin:14px 0">' + ['BARU', 'ADA', 'BEDA', 'CEK'].map(function (k) { return '<button type="button" data-a="kel" data-v="' + k + '" class="' + (kel === k ? 'aktif' : '') + '">' + NAMA_KEL[k] + ' · ' + n[k] + '</button>'; }).join('') + '</div>' +
+      Bar.html('hasil-impor', 'seg', ['BARU', 'ADA', 'BEDA', 'CEK'].map(function (k) { return '<button type="button" data-a="kel" data-v="' + k + '" class="' + (kel === k ? 'aktif' : '') + '">' + NAMA_KEL[k] + ' · ' + n[k] + '</button>'; }).join(''), { atr: 'role="group" aria-label="Kelompok hasil"', gaya: 'margin:14px 0' }) +
       '<p class="redup teks-kecil" style="margin-bottom:10px">' + KET_KEL[kel] + '</p><div class="ki" style="padding:6px 18px">' +
       (list.length ? list.slice(0, 300).map(function (x, i) { return barisHasil(x, i); }).join('') + (list.length > 300 ? '<p class="redup teks-kecil">+' + (list.length - 300) + ' baris lain</p>' : '') : U.kosong('check', 'Tidak ada baris di kelompok ini')) + '</div>' +
       '<div class="baris" style="justify-content:flex-end;margin-top:16px"><button type="button" class="btn" data-a="kembali2">' + ikon('chevron-left', 'kecil') + 'Kembali</button><button type="button" class="btn primer" data-a="masukkan">' + ikon('check') + 'Masukkan data (' + S.hasil.length + ' baris)</button></div>';
