@@ -69,6 +69,11 @@
     salin: function (teks, pesan) {
       (navigator.clipboard ? navigator.clipboard.writeText(teks) : Promise.reject()).then(function () { MR.UI.toast(pesan || 'Disalin.', 'ok'); }, function () { MR.UI.toast('Salin manual: ' + teks, 'info'); });
     },
+    /* ringkasan perangkat untuk catatan aktivitas, mis. "Android · Chrome" */
+    perangkat: function () {
+      var u = navigator.userAgent || '', os = /Android/.test(u) ? 'Android' : /iPhone|iPad|iPod/.test(u) ? 'iPhone' : /Windows/.test(u) ? 'Windows' : /Mac OS/.test(u) ? 'Mac' : /Linux/.test(u) ? 'Linux' : 'Perangkat lain';
+      return os + ' · ' + (/SamsungBrowser/.test(u) ? 'Samsung Internet' : /Edg/.test(u) ? 'Edge' : /OPR|Opera/.test(u) ? 'Opera' : /Firefox|FxiOS/.test(u) ? 'Firefox' : /Chrome|CriOS/.test(u) ? 'Chrome' : /Safari/.test(u) ? 'Safari' : 'Peramban');
+    },
     /* tombol mode terang/gelap */
     pasangTombolTema: function (el) {
       if (!el) return;

@@ -34,9 +34,10 @@
       out.push({ judul: inf.paspor.tingkat === 'habis' ? 'Paspor sudah habis masa berlakunya' : 'Paspor hampir habis', sub: inf.paspor.pesan + (tgl ? ' (' + tgl + ')' : '') + '. Berlaku hingga ' + U.tgl(p.pasporHabis) + '.', aksi: [['Kirim WhatsApp', 'wa', 'gelap'], ['Ubah data paspor', 'ubah']] });
     }
     if (!B.hpValid(p.hp)) out.push({ judul: 'Lengkapi nomor HP', sub: 'Nomor dibutuhkan untuk WhatsApp dan pengingat.', aksi: [['Isi nomor HP', 'hp', 'gelap'], ['Cari di Google Kontak', 'kontak']] });
-    var kurangIsi = B.ISIAN_LENGKAP.filter(function (x) { return !(x[0] === 'nik' ? B.nikValid(p.nik) : String(p[x[0]] || '').trim()); }).map(function (x) { return x[1]; });
+    var butuh = B.KEBUTUHAN[inf.perlu] || B.KEBUTUHAN.PENUH;
+    var kurangIsi = B.ISIAN_LENGKAP.filter(function (x) { return butuh.isian.indexOf(x[0]) > -1 && !(x[0] === 'nik' ? B.nikValid(p.nik) : String(p[x[0]] || '').trim()); }).map(function (x) { return x[1]; });
     if (kurangIsi.length) out.push({ judul: 'Lengkapi ' + U.daftarTeks(kurangIsi.slice(0, 3)) + (kurangIsi.length > 3 ? ', dan lainnya' : ''), sub: kurangIsi.length + ' isian wajib masih kosong.', aksi: [['Ubah data', 'ubah', 'gelap']] });
-    var ada = B.berkasAda(p), kurangB = B.BERKAS_UTAMA.filter(function (j) { return ada.indexOf(j) < 0 && !(j === 'FOTO' && p.fotoId); });
+    var ada = B.berkasAda(p), kurangB = butuh.berkas.filter(function (j) { return ada.indexOf(j) < 0 && !(j === 'FOTO' && p.fotoId); });
     if (kurangB.length) out.push({ judul: 'Unggah ' + U.daftarTeks(kurangB.map(function (j) { return B.BERKAS_PROFIL[j]; })), sub: 'Berkas utama untuk kelengkapan data.', aksi: [['Buka berkas', 'tab:berkas', 'gelap']] });
     if (p.tglLahir) {
       var th = +t.hari.slice(0, 4), u = B.tglUltah(p.tglLahir, th); if (u < t.hari) u = B.tglUltah(p.tglLahir, th + 1);
@@ -53,8 +54,9 @@
     if (!p) return '<div class="panel panel-rincian">' + U.kosong('user', 'Profil tidak ditemukan', 'Profil ini mungkin sudah digabung, dihapus, atau di luar akses Anda.') + '</div>';
     var t = Data.T(), inf = t.info.get(p.id) || { label: [], riwayat: [] }, op = Sesi.op(), bisaPdf = Sesi.op() || Sesi.dir();
     var thp = B.tahapan(p, inf.riwayat), pjAkhir = (Data.L().pjProfil.get(p.id) || [])[0];
-    if (inf.anggota && inf.anggota.status === 'AKTIF') thp.aktif = thp.langkah.length - 1;
-    else if (thp.jenis === 'agen' && pjAkhir && pjAkhir.status === 'MENUNGGU') thp.aktif = 1;
+    var agtAktif = inf.anggota && inf.anggota.status === 'AKTIF';
+    if (thp.jenis === 'agen') { if (agtAktif && inf.anggota.jenis === 'TRAVELPRENEUR') thp.selesai = [true, true, true, true]; else if (pjAkhir && pjAkhir.status === 'MENUNGGU') thp.selesai[1] = true; }
+    var kini = thp.selesai.lastIndexOf(true);
     var grup = inf.terakhir ? inf.terakhir.g : null;
     var h = '<div class="panel panel-rincian" data-rincian="' + e(p.id) + '">';
     h += '<button type="button" class="btn kecil kembali-hp" data-ra="kembali" style="margin-bottom:12px">' + ikon('arrow-left') + 'Kembali</button>';
@@ -70,12 +72,12 @@
     h += '<div class="kepala-profil">' + U.avatar(p, 'besar') + '<div class="tumbuh"><h1>' + e(p.nama) + '</h1><div class="chips">' + U.chips(inf.label) +
       (p.arsip === 'YA' ? '<span class="chip gelap">DIARSIPKAN' + (p.gabungKe ? ' · digabung ke ' + e(p.gabungKe) : '') + '</span>' : '') +
       (Pustaka.disematkan(p.id) ? '<span class="chip waktu">' + ikon('pin', 'kecil') + 'Disematkan</span>' : '') + '</div></div></div>';
-    h += '<div class="meta-profil"><div><small>ID profil</small><b class="angka">' + e(p.id) + (inf.anggota && inf.anggota.status === 'AKTIF' ? ' · ' + e(inf.anggota.kodeIti) : '') + '</b></div><div><small>Grup terakhir</small><b>' + (grup ? '<a class="tautan" href="#/grup/' + e(grup.id) + '">' + e(grup.nama) + '</a>' : '—') + '</b></div>' +
+    h += '<div class="meta-profil"><div><small>ID profil</small><b class="angka">' + e(p.id) + (agtAktif ? ' · ' + e(B.kodeAnggota(inf.anggota)) : '') + '</b></div><div><small>Grup terakhir</small><b>' + (grup ? '<a class="tautan" href="#/grup/' + e(grup.id) + '">' + e(grup.nama) + '</a>' : '—') + '</b></div>' +
       '<div><small>Status data</small>' + U.status(p.statusData) + '</div><div><small>Penanggung jawab</small><b>' + (p.pj ? e(pengguna(p.pj)) : '—') + '</b></div></div>';
     h += Bar.html('tahapan-profil', 'tahapan', thp.langkah.map(function (l, i) {
-      var k = i < thp.aktif ? 'lewat' : i === thp.aktif ? 'kini' : '';
-      return '<div class="thp ' + k + '">' + (i <= thp.aktif ? ikon('circle-check', 'kecil') : '') + e(l) + '</div>';
-    }).join(''), { atr: 'role="group" aria-label="Tahapan"' });
+      var k = i === kini ? 'kini' : thp.selesai[i] ? 'lewat' : '';
+      return '<div class="thp ' + k + '">' + (thp.selesai[i] ? ikon('circle-check', 'kecil') : '') + e(l) + '</div>';
+    }).join('') + (thp.jenis === 'jamaah' || agtAktif ? '<div class="thp thp-anggota' + (agtAktif ? ' lewat' : '') + '">' + ikon('id-card', 'kecil') + (agtAktif ? e(U.jenisAnggota(inf.anggota.jenis)) : inf.anggota ? 'Keanggotaan nonaktif' : 'Belum anggota Shahib') + '</div>' : ''), { atr: 'role="group" aria-label="Tahapan"' });
     var tabs = [['ringkasan', 'Ringkasan'], ['keluarga', 'Keluarga'], ['riwayat', 'Riwayat'], ['berkas', 'Berkas'], ['anggota', 'Keanggotaan & poin']];
     if (Sesi.op() || Sesi.dir()) tabs.push(['perubahan', 'Perubahan']);
     if (!tabs.some(function (x) { return x[0] === R.tab; })) R.tab = 'ringkasan';
@@ -121,10 +123,11 @@
         return h + '</div>';
       },
       kelengkapan: function () {
-        var k = B.daftarKurang(p), n = +p.skor || B.hitungSkor(p), kel = 2 * Math.PI * 56;
+        var k = B.daftarKurang(p, inf.perlu), n = +p.skor || 0, kel = 2 * Math.PI * 56;
         return '<div class="ki"><div class="ki-kepala">' + ikon('badge-check') + '<h3>Kelengkapan</h3></div>' +
           '<div class="gauge-besar"><svg viewBox="0 0 132 132"><circle class="jalur" cx="66" cy="66" r="56"/><circle class="busur" data-gauge="' + n + '" cx="66" cy="66" r="56" stroke-dasharray="' + kel.toFixed(1) + '" stroke-dashoffset="' + kel.toFixed(1) + '"/></svg><div><span><b>' + n + '</b><small>dari 100</small></span></div></div>' +
-          (k.length ? '<small class="redup">Yang masih kurang:</small><ul class="daftar-kurang">' + k.slice(0, 6).map(function (x) { return '<li>' + ikon('circle-alert') + '<span>' + e(x) + '</span></li>'; }).join('') + (k.length > 6 ? '<li class="redup">+' + (k.length - 6) + ' lainnya</li>' : '') + '</ul>' : '<ul class="daftar-kurang"><li class="ok">' + ikon('circle-check') + '<span>Isian wajib dan berkas utama lengkap.</span></li></ul>') + '</div>';
+          (k.length ? '<small class="redup">Yang masih kurang:</small><ul class="daftar-kurang">' + k.slice(0, 6).map(function (x) { return '<li>' + ikon('circle-alert') + '<span>' + e(x) + '</span></li>'; }).join('') + (k.length > 6 ? '<li class="redup">+' + (k.length - 6) + ' lainnya</li>' : '') + '</ul>' : '<ul class="daftar-kurang"><li class="ok">' + ikon('circle-check') + '<span>' + (inf.perlu === 'TAKLIM' ? 'Data peserta taklim lengkap.' : 'Isian wajib dan berkas yang diminta lengkap.') + '</span></li></ul>') +
+          (inf.perlu !== 'PENUH' ? '<p class="redup teks-kecil" style="margin-top:10px">' + (inf.perlu === 'TAKLIM' ? 'Peserta taklim cukup nama, HP, jenis kelamin, dan tanggal lahir.' : 'Paspor dan vaksin baru diminta setelah masuk grup keberangkatan.') + '</p>' : '') + '</div>';
       },
       paspor: function () {
         var g = inf.mendatang ? inf.mendatang.g : inf.terakhir ? inf.terakhir.g : null;
@@ -197,8 +200,8 @@
     /* keanggotaan */
     h += '<div class="ki"><div class="ki-kepala">' + ikon('id-card') + '<h3>Keanggotaan Shahib</h3>' + (ag && !rm ? '<a class="btn kecil" style="margin-left:auto" href="#/anggota/' + e(ag.kodeIti) + '">Buka</a>' : '') + '</div>';
     if (ag) {
-      h += '<dl class="bi-dua"><dt>Kode ITI</dt><dd class="angka">' + e(ag.kodeIti) + '</dd><dt>Jenis</dt><dd>' + e(U.jenisAnggota(ag.jenis)) + '</dd><dt>Status</dt><dd>' + (aktif ? '<span class="status lengkap">Aktif</span>' : '<span class="status kurang">Nonaktif</span>') + '</dd>' +
-        '<dt>Aktif sejak</dt><dd>' + e(U.tgl(ag.tanggalAktif)) + '</dd>' + (op || dir ? '<dt>Rekening BSI</dt><dd>' + U.nilai(ag.rekeningBsi, 'Belum diisi') + '</dd>' : '') + '</dl>';
+      h += '<dl class="bi-dua"><dt>Kode anggota</dt><dd class="angka">' + e(B.kodeAnggota(ag)) + '</dd>' + (ag.kodeLama || ag.nomorLama ? '<dt>Kode/nomor lama</dt><dd class="angka">' + e([ag.kodeLama.split(',').join(', '), ag.nomorLama].filter(Boolean).join(' · ')) + '</dd>' : '') + '<dt>Jenis</dt><dd>' + e(U.jenisAnggota(ag.jenis)) + '</dd><dt>Status</dt><dd>' + (aktif ? '<span class="status lengkap">Aktif</span>' : '<span class="status kurang">Nonaktif</span>') + '</dd>' +
+        '<dt>Bergabung</dt><dd>' + e(U.tgl(ag.tanggalAktif)) + '</dd>' + (op || dir ? '<dt>Rekening BSI</dt><dd>' + U.nilai(ag.rekeningBsi, 'Belum diisi') + '</dd>' : '') + '</dl>';
       if (op) h += '<div class="baris bungkus" style="margin-top:12px">' + (aktif && ag.jenis === 'MEMBERSHIP' ? '<button type="button" class="btn kecil" data-ra="agt-jenis">' + ikon('repeat', 'kecil') + 'Ubah ke Travelpreneur</button>' : '') +
         '<button type="button" class="btn kecil" data-ra="agt-rekening">' + ikon('landmark', 'kecil') + 'Rekening BSI</button>' + (!aktif ? '<button type="button" class="btn kecil primer" data-ra="agt-aktifkan">Aktifkan kembali</button>' : '') + '</div>';
     } else {
@@ -212,10 +215,11 @@
     /* ID Card */
     if (aktif) h += '<div class="ki"><div class="ki-kepala">' + ikon('badge') + '<h3>ID Card</h3><button type="button" class="btn kecil" style="margin-left:auto" data-ra="idcard">' + ikon('download', 'kecil') + 'Unduh</button></div><div class="kartu-id mini" data-kartu-mini></div></div>';
     /* poin */
-    h += '<div class="ki"><div class="ki-kepala">' + ikon('award') + '<h3>Poin loyalitas</h3>' + (pn.list.length && !rm ? '<a class="btn kecil" style="margin-left:auto" href="#/majelis/poin/' + e(p.id) + '">Rincian</a>' : '') + '</div>' +
-      '<div class="ringkas-mini"><div><small>Aktif</small><b>' + U.angka(pn.aktif) + '</b></div><div><small>Tertahan</small><b>' + U.angka(pn.tertahan) + '</b></div></div>' +
+    h += '<div class="ki"><div class="ki-kepala">' + ikon('award') + '<h3>Poin loyalitas</h3>' + (pn.list.length && !rm ? '<a class="btn kecil" style="margin-left:auto" href="#/poin/riwayat/' + e(p.id) + '">Rincian</a>' : '') + '</div>' +
+      '<div class="ringkas-mini"><div><small>' + (pn.beku ? 'Dibekukan' : 'Aktif') + '</small><b>' + U.angka(pn.beku || pn.aktif) + '</b></div><div><small>Tertahan</small><b>' + U.angka(pn.tertahan) + '</b></div></div>' +
+      (pn.beku ? '<p class="redup teks-kecil" style="margin-top:8px">Keanggotaan nonaktif: poin dibekukan, tidak hilang.</p>' : '') +
       (pn.tertahan && !aktif ? '<p class="redup teks-kecil" style="margin-top:8px">Poin tertahan menjadi aktif saat menjadi anggota.</p>' : '') +
-      (pn.list.length ? '<ul class="daftar-poin">' + pn.list.slice().sort(function (a, b) { return a.tanggal < b.tanggal ? 1 : -1; }).slice(0, 4).map(function (x) { return '<li><span class="tumbuh">' + e({ HADIR: 'Hadir majelis', MENABUNG: 'Menabung', REFERAL: 'Referal', REPEAT: 'Repeat order' }[x.sumber] || x.sumber) + '<small>' + e(U.tgl(x.tanggal)) + (x.keterangan ? ' · ' + e(x.keterangan) : '') + '</small></span><b>+' + U.angka(x.jumlah) + '</b></li>'; }).join('') + '</ul>' : '<p class="redup teks-kecil" style="margin-top:8px">Belum ada poin.</p>') + '</div>';
+      (pn.list.length ? '<ul class="daftar-poin">' + pn.list.slice().sort(function (a, b) { return a.tanggal < b.tanggal ? 1 : -1; }).slice(0, 4).map(function (x) { return '<li><span class="tumbuh">' + e(B.SUMBER_POIN[x.sumber] || x.sumber) + '<small>' + e(U.tgl(x.tanggal)) + (x.keterangan ? ' · ' + e(x.keterangan) : '') + '</small></span><b>' + (+x.jumlah > 0 ? '+' : '') + U.angka(x.jumlah) + '</b></li>'; }).join('') + '</ul>' : '<p class="redup teks-kecil" style="margin-top:8px">Belum ada poin.</p>') + '</div>';
     /* follow up */
     h += '<div class="ki"><div class="ki-kepala">' + ikon('phone-call') + '<h3>Follow up</h3><a class="btn kecil" style="margin-left:auto" href="#/followup/' + e(p.id) + '">' + (op || rm ? 'Catat' : 'Buka') + '</a></div>' +
       (fu ? '<p><b>' + e((W.Layanan && Layanan.STATUS_FU[fu.status]) || fu.status) + '</b> · ' + e(fu.cara) + '</p><p class="redup teks-kecil">' + e(U.tgl(fu.tanggal)) + ' · ' + e(pengguna(fu.oleh)) + (fu.jadwalBerikutnya ? ' · berikutnya ' + e(U.tgl(fu.jadwalBerikutnya)) : '') + '</p>' : '<p class="redup">Belum pernah di-follow up.</p>') + '</div>';
@@ -226,8 +230,10 @@
         '<div class="ringkas-mini"><div><small>Tabungan</small><b>' + e(U.rupiah(tot.TABUNGAN)) + '</b></div><div><small>DP</small><b>' + e(U.rupiah(tot.DP)) + '</b></div></div>' +
         (st.length ? '<a class="tautan teks-kecil" style="display:inline-block;margin-top:8px" href="#/setoran/' + e(p.id) + '">' + st.length + ' setoran · lihat riwayat</a>' : '<p class="redup teks-kecil" style="margin-top:8px">Belum ada setoran.</p>') + '</div>';
       /* kehadiran majelis */
-      h += '<div class="ki"><div class="ki-kepala">' + ikon('calendar-check') + '<h3>Kehadiran majelis</h3><span class="chip isi" style="margin-left:auto">' + hadir.length + ' kali</span></div>' +
-        (hadir.length ? '<ul class="daftar-poin">' + hadir.slice(0, 4).map(function (k) { var a = DB.t.Agenda.get(k.agendaId) || {}; return '<li><span class="tumbuh"><a href="#/majelis/' + e(k.agendaId) + '">' + e(a.nama || k.agendaId) + '</a><small>' + e(U.tgl(a.tanggal || String(k.waktu).slice(0, 10))) + '</small></span></li>'; }).join('') + '</ul>' : '<p class="redup teks-kecil">Belum pernah tercatat hadir.</p>') + '</div>';
+      var kh = {}, mulai = Data.L().mulaiMajelis[p.id], hr = B.hariIni(); hadir.forEach(function (k) { kh[k.agendaId] = k; });
+      var agk = Array.from(DB.t.Agenda.values()).filter(function (a) { return a.status !== 'BATAL' && a.tanggal <= hr && (kh[a.id] || (mulai && mulai <= a.tanggal && Majelis.agendaSelesai(a))); }).sort(function (x, y) { return x.waktu < y.waktu ? 1 : -1; });
+      h += '<div class="ki"><div class="ki-kepala">' + ikon('calendar-check') + '<h3>Kehadiran majelis</h3><span class="chip isi" style="margin-left:auto">Hadir ' + agk.filter(function (a) { return kh[a.id]; }).length + ' dari ' + agk.length + '</span></div>' +
+        (agk.length ? '<ul class="daftar-poin">' + agk.slice(0, 5).map(function (a) { var s = Majelis.kehadiran(p.id, a, kh[a.id]); return '<li><span class="tumbuh"><a href="#/majelis/' + e(a.id) + '">' + e(a.nama) + '</a><small>' + e(U.tgl(a.tanggal)) + '</small></span><span class="status ' + s[1] + '">' + e(s[0]) + '</span></li>'; }).join('') + '</ul>' : '<p class="redup teks-kecil">Belum pernah tercatat hadir.</p>') + '</div>';
     }
     /* akun portal */
     if (op && (aktif || agen)) {
@@ -375,7 +381,7 @@
       { label: 'Gabungkan profil ganda…', ikon: 'git-merge', mati: !op, fn: function () { gabung(p); } },
       { label: 'Pratinjau PDF', ikon: 'file-text', mati: !(op || Sesi.dir()), fn: function () { W.Dok.lembarProfil(p); } },
       '-',
-      (function () { var ag = Data.T().agt.get(p.id); return ag && ag.status === 'AKTIF' ? { label: 'Lihat di Anggota (' + ag.kodeIti + ')', ikon: 'id-card', fn: function () { location.hash = '#/anggota/' + ag.kodeIti; } } : { label: 'Aktifkan keanggotaan…', ikon: 'badge-check', mati: !op, fn: function () { Keanggotaan.aktifkan(p); } }; })(),
+      (function () { var ag = Data.T().agt.get(p.id); return ag && ag.status === 'AKTIF' ? { label: 'Lihat di Anggota (' + B.kodeAnggota(ag) + ')', ikon: 'id-card', fn: function () { location.hash = '#/anggota/' + ag.kodeIti; } } : { label: 'Aktifkan keanggotaan…', ikon: 'badge-check', mati: !op, fn: function () { Keanggotaan.aktifkan(p); } }; })(),
       { label: 'Catat follow up', ikon: 'phone-call', mati: !(op || Sesi.rm()), fn: function () { location.hash = '#/followup/' + p.id; } },
       { label: 'Catat setoran…', ikon: 'wallet', mati: !op, fn: function () { Layanan.catatSetoran(p); } },
       '-',
@@ -393,7 +399,7 @@
     var m = MR.UI.modal({ judul: 'Hapus profil permanen?', sempit: true,
       isi: '<p><b>' + e(p.nama) + '</b> (' + e(p.id) + ') dan berkasnya akan dihapus dan <b>tidak bisa dikembalikan</b>.</p>' +
         (ikut.length ? '<p class="redup teks-kecil" style="margin-top:8px">Ikut terhapus: ' + e(ikut.join(', ')) + '.</p>' : '') +
-        (anggotaAktif ? '<label class="baris" style="margin-top:12px;align-items:flex-start;gap:8px"><input type="checkbox" data-ikut style="margin-top:3px"><span>Saya mengerti keanggotaan aktif <b>' + e(ag.kodeIti) + '</b> ikut terhapus.</span></label>' : '') +
+        (anggotaAktif ? '<label class="baris" style="margin-top:12px;align-items:flex-start;gap:8px"><input type="checkbox" data-ikut style="margin-top:3px"><span>Saya mengerti keanggotaan aktif <b>' + e(B.kodeAnggota(ag)) + '</b> ikut terhapus.</span></label>' : '') +
         '<p class="pemberitahuan" style="margin-top:12px">' + ikon('info') + '<span>Bila hanya ingin menyembunyikannya, pakai <b>Arsipkan</b>.</span></p>',
       kaki: '<button type="button" class="btn" data-tutup>Batal</button><button type="button" class="btn bahaya" data-ok' + (anggotaAktif ? ' disabled' : '') + '>' + ikon('trash-2') + 'Hapus permanen</button>' });
     var cek = m.el.querySelector('[data-ikut]'), tb = m.el.querySelector('[data-ok]');

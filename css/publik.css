@@ -84,3 +84,6 @@ body.publik { background: var(--latar); min-height: 100vh; min-height: 100dvh; }
 .portal-daftar .nilai { font-weight: 800; color: var(--emas-tua); font-variant-numeric: tabular-nums; flex: none; }
 @media (max-width: 380px) { .pub-atas h1 { font-size: 22px; } .pub-info-agenda { grid-template-columns: minmax(0, 1fr); } .portal-angka b { font-size: 22px; } }
 @media (min-width: 720px) { .pub-atas { padding-bottom: 76px; } .pub-isi { margin-top: -52px; } }
+
+/* v2.3.0: kode pengajak di absen mandiri */
+.absen-ajak { margin-top: 10px; } .absen-ajak summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--emas-tua); width: fit-content; }

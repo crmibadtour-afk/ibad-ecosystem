@@ -1,28 +1,29 @@
 /* =====================================================================
  * portal.js — Portal Anggota Shahib (Membership & Travelpreneur) dan agen.
- * Masuk dengan nomor HP + password dari kantor (wajib diganti saat pertama).
- * Menampilkan data milik sendiri saja: ID Card, poin, riwayat umrah,
- * keluarga (nama & hubungan), agenda majelis; agen bisa mengajukan aktivasi.
+ * Masuk dengan nomor HP + password dari kantor (wajib diganti saat pertama),
+ * atau lewat magic link / kartu NFC (portal/k/<token>). Sesi dari tautan bisa
+ * melihat dan melakukan aksi ringan; data pribadi terbuka setelah memasukkan password.
+ * Tab Tugas, Materi, Tukar Poin, dan Leaderboard ada di portal-fitur.js.
  * ===================================================================== */
 (function (W, D) {
   'use strict';
   var P = W.Publik, e = P.e, B = W.Bersama, KUNCI = 'ibad_portal_sesi', KUNCI_DATA = 'ibad_portal_data';
-  var st = { sesi: null, data: null, tab: 'beranda', bukti: null, balik: false };
+  var st = { sesi: null, data: null, tab: 'beranda', saya: 'profil', bukti: null, balik: false };
   var akar = function () { return D.getElementById('akar'); };
-  var SUMBER = { HADIR: 'Hadir majelis', MENABUNG: 'Menabung', REFERAL: 'Referal', REPEAT: 'Repeat order' };
+  var SUMBER = B.SUMBER_POIN, tabLain = {};
   function tgl(t, pendek) { if (!t) return '—'; var b = B.BULAN[+String(t).slice(5, 7) - 1] || ''; return (+String(t).slice(8, 10)) + ' ' + (pendek ? b.slice(0, 3) : b) + ' ' + String(t).slice(0, 4); }
   function angka(n) { return (+n || 0).toLocaleString('id-ID'); }
   function jenis(j) { return j === 'TRAVELPRENEUR' ? 'Shahib Travelpreneur' : 'Shahib Membership'; }
 
   /* ---------------- sesi ---------------- */
   function muatSesi() { try { var s = JSON.parse(localStorage.getItem(KUNCI) || 'null'); if (s && s.token && s.exp > Date.now()) return s; } catch (x) { } return null; }
-  function simpanSesi(r) { st.sesi = { token: r.token, pengguna: r.pengguna, exp: Date.now() + 6.9 * 24 * 3600e3 }; P.token = r.token; try { localStorage.setItem(KUNCI, JSON.stringify(st.sesi)); } catch (x) { } }
+  function simpanSesi(r) { st.simpanan = {}; st.sesi = { token: r.token, pengguna: r.pengguna, exp: Date.now() + 6.9 * 24 * 3600e3 }; P.token = r.token; try { localStorage.setItem(KUNCI, JSON.stringify(st.sesi)); } catch (x) { } }
   function keluar(pesan) {
-    st.sesi = null; st.data = null; P.token = '';
+    st.sesi = null; st.data = null; st.simpanan = {}; P.token = '';
     try { localStorage.removeItem(KUNCI); localStorage.removeItem(KUNCI_DATA); } catch (x) { }
     tampilMasuk(pesan);
   }
-  P.saatBerakhir = function (kode) { if (kode === 'GANTI_SANDI') tampilGanti(true); else keluar('Sesi berakhir. Silakan masuk kembali.'); };
+  P.saatBerakhir = function (kode) { if (kode === 'GANTI_SANDI') tampilGanti(true); else if (st.sesi) keluar(st.sesi && st.sesi.pengguna && st.sesi.pengguna.terbatas ? 'Tautan ini sudah tidak berlaku. Masuk dengan password, atau minta tautan baru ke admin.' : 'Sesi berakhir. Silakan masuk kembali.'); };
 
   /* ---------------- masuk & ganti password ---------------- */
   function tampilMasuk(pesan) {
@@ -32,7 +33,7 @@
       (pesan ? '<div class="pesan-masuk" role="alert">' + e(pesan) + '</div>' : '') +
       '<div class="form"><div class="fld" data-k="hp"><label for="p-hp">Nomor HP</label><input class="inp" id="p-hp" name="hp" type="tel" inputmode="tel" autocomplete="username" placeholder="0812 3456 7890"><span class="galat"></span></div>' +
       '<div class="fld" data-k="password"><label for="p-pw">Password</label><div class="inp-sandi"><input class="inp" id="p-pw" name="password" type="password" autocomplete="current-password" placeholder="Password dari admin IBAD TOUR"><button type="button" data-lihat aria-label="Tampilkan password">' + ikon('eye') + '</button></div><span class="galat"></span></div></div>' +
-      '<button type="submit" class="btn primer">Masuk</button><p class="catatan">Untuk Shahib Membership, Travelpreneur, dan agen IBAD TOUR.<br>Lupa password? Hubungi 0811 355 567 (Admin 1).</p></form>' +
+      '<button type="submit" class="btn primer">Masuk</button><p class="catatan">Untuk Shahib Membership, Travelpreneur, dan agen IBAD TOUR.<br>Lupa password? Hubungi 0811 355 567 (Admin 1).</p><p class="catatan">Demi keamanan, waktu masuk dan aktivitas penting di portal dicatat.</p></form>' +
       '<button type="button" class="tb-ikon tb-tema tema-masuk" data-tombol-tema aria-label="Mode terang atau gelap"></button></div>';
     Tema.pasangLogo(); P.pasangTombolTema(D.querySelector('[data-tombol-tema]'));
     var f = akar().querySelector('form');
@@ -42,7 +43,7 @@
       var hp = f.hp.value.trim(), pw = f.password.value, gal = {};
       if (!B.hpValid(hp)) gal.hp = 'Isi nomor HP yang sah.'; if (!pw) gal.password = 'Isi password.';
       if (Object.keys(gal).length) { MR.UI.tandaiGalat(f, gal); return; }
-      MR.UI.kerja(f.querySelector('.btn.primer'), function () { return P.panggil('portal.masuk', { hp: hp, password: pw }, { token: '' }); }).then(function (r) {
+      MR.UI.kerja(f.querySelector('.btn.primer'), function () { return P.panggil('portal.masuk', { hp: hp, password: pw, perangkat: P.perangkat() }, { token: '' }); }).then(function (r) {
         simpanSesi(r);
         if (r.pengguna.wajibGanti) tampilGanti(true); else muatData(true);
       }).catch(function () { f.password.value = ''; });
@@ -65,7 +66,7 @@
       if (d.baru.length < 8 || !/[A-Za-z]/.test(d.baru) || !/\d/.test(d.baru)) gal.baru = 'Minimal 8 karakter berisi huruf dan angka.';
       if (d.baru !== d.ulang) gal.ulang = 'Ulangi password baru dengan sama persis.';
       if (Object.keys(gal).length) { MR.UI.tandaiGalat(f, gal); return; }
-      MR.UI.kerja(f.querySelector('.btn.primer'), function () { return P.panggil('portal.gantiSandi', { lama: d.lama, baru: d.baru }); }, { form: f }).then(function (r) {
+      MR.UI.kerja(f.querySelector('.btn.primer'), function () { return P.panggil('portal.gantiSandi', { lama: d.lama, baru: d.baru, perangkat: P.perangkat() }); }, { form: f }).then(function (r) {
         simpanSesi(r); MR.UI.toast('Password diganti.', 'ok'); muatData(true);
       }).catch(function () { });
     };
@@ -74,6 +75,7 @@
   /* ---------------- data ---------------- */
   function muatData(tampilMuat) {
     if (!st.data) { try { st.data = JSON.parse(localStorage.getItem(KUNCI_DATA) || 'null'); } catch (x) { } }
+    if (st.data && st.sesi.pengguna.terbatas && !st.data.terbatas) st.data = null;       /* data pribadi dari sesi password sebelumnya tidak ditampilkan */
     if (st.data && st.data.profil && st.data.profil.id === st.sesi.pengguna.profilId) gambarApp();
     else if (tampilMuat) akar().innerHTML = '<div class="portal-app"><div class="portal-isi" style="padding-top:40px"><div class="kerangka blok" style="height:420px;max-width:300px;margin:0 auto;border-radius:18px"></div><div class="kerangka blok" style="height:90px;margin-top:16px"></div></div></div>';
     return P.panggil('portal.saya', {}, { diam: !!st.data }).then(function (d) {
@@ -81,10 +83,13 @@
       var beda = JSON.stringify(d) !== JSON.stringify(st.data);
       st.data = d; try { localStorage.setItem(KUNCI_DATA, JSON.stringify(d)); } catch (x) { }
       if (beda || !D.querySelector('.portal-app [data-tab-isi]')) gambarApp();
-    }).catch(function (er) { if (!st.data) akar().innerHTML = '<div class="portal-app"><div class="portal-isi" style="padding-top:40px">' + '<div class="pub-kartu"><div class="kosong"><span class="bulat-ikon">' + ikon('triangle-alert') + '</span><b>Data gagal dimuat</b><p>' + e(er.message) + '</p><button type="button" class="btn primer" data-ulang>Coba lagi</button></div></div></div></div>'; var u = D.querySelector('[data-ulang]'); if (u) u.onclick = function () { muatData(true); }; });
+    }).catch(function (er) { if (!st.sesi) return; if (!st.data) akar().innerHTML = '<div class="portal-app"><div class="portal-isi" style="padding-top:40px">' + '<div class="pub-kartu"><div class="kosong"><span class="bulat-ikon">' + ikon('triangle-alert') + '</span><b>Data gagal dimuat</b><p>' + e(er.message) + '</p><button type="button" class="btn primer" data-ulang>Coba lagi</button></div></div></div></div>'; var u = D.querySelector('[data-ulang]'); if (u) u.onclick = function () { muatData(true); }; });
   }
 
   /* ---------------- aplikasi ---------------- */
+  function anggotaAktif() { var a = (st.data || {}).anggota; return !!(a && a.status === 'AKTIF'); }
+  function nav() { return anggotaAktif() ? [['beranda', 'Beranda', 'house'], ['tugas', 'Tugas', 'clipboard-list'], ['tukar', 'Tukar Poin', 'gift'], ['materi', 'Materi', 'images'], ['saya', 'Saya', 'user']] : [['beranda', 'Beranda', 'house'], ['saya', 'Saya', 'user']]; }
+  function aktifNav() { return st.tab === 'papan' ? 'beranda' : st.tab; }
   function gambarApp() {
     var d = st.data; if (!d) return;
     D.title = 'Portal Anggota · IBAD TOUR';
@@ -92,8 +97,8 @@
     akar().innerHTML = '<div class="portal-app"><header class="portal-atas"><img data-logo src="assets/logo-hitam.png" alt="IBAD TOUR"><span class="tumbuh"></span><button type="button" class="tb-ikon tb-tema" data-tombol-tema aria-label="Mode terang atau gelap"></button>' +
       '<button type="button" class="tb-ikon" data-p="segar" aria-label="Muat ulang" title="Muat ulang">' + ikon('refresh-cw') + '</button></header>' +
       '<div class="portal-sapa"><small>Assalamu\'alaikum,</small><h1>' + e(B.judul(d.profil.nama)) + '</h1></div><main class="portal-isi" data-tab-isi></main></div>' +
-      '<div class="portal-bawah"><nav>' + [['beranda', 'Beranda', 'house'], ['riwayat', 'Riwayat', 'history'], ['keluarga', 'Keluarga', 'users'], ['profil', 'Profil', 'user']].map(function (x) {
-        return '<button type="button" data-nav="' + x[0] + '" class="' + (st.tab === x[0] ? 'aktif' : '') + '">' + ikon(x[2]) + '<span>' + x[1] + '</span></button>';
+      '<div class="portal-bawah"><nav style="grid-template-columns:repeat(' + nav().length + ',minmax(0,1fr))">' + nav().map(function (x) {
+        return '<button type="button" data-nav="' + x[0] + '" class="' + (aktifNav() === x[0] ? 'aktif' : '') + '">' + ikon(x[2]) + '<span>' + x[1] + '</span></button>';
       }).join('') + '</nav></div>';
     void namaDepan;
     Tema.pasangLogo(); P.pasangTombolTema(D.querySelector('[data-tombol-tema]'));
@@ -101,19 +106,25 @@
   }
   function gambarTab() {
     var w = D.querySelector('[data-tab-isi]'); if (!w) return;
-    D.querySelectorAll('[data-nav]').forEach(function (b) { b.classList.toggle('aktif', b.getAttribute('data-nav') === st.tab); });
-    w.innerHTML = ({ beranda: tabBeranda, riwayat: tabRiwayat, keluarga: tabKeluarga, profil: tabProfil })[st.tab]();
+    if (!anggotaAktif() && st.tab !== 'saya') st.tab = 'beranda';
+    D.querySelectorAll('[data-nav]').forEach(function (b) { b.classList.toggle('aktif', b.getAttribute('data-nav') === aktifNav()); });
+    if (tabLain[st.tab]) { tabLain[st.tab](w); W.scrollTo(0, 0); return; }
+    w.innerHTML = st.tab === 'saya' ? tabSaya() : tabBeranda();
+    if (st.tab === 'beranda' && tabLain._beranda) tabLain._beranda(w);
     var k = w.querySelector('[data-kartu-portal]');
     if (k) Kartu.gambar(dataKartu()).then(function (c) {
       if (!k.isConnected) return;
+      k.classList.toggle('mendatar', c.depan.width > c.depan.height);
       k.innerHTML = '<div class="putar"><div class="muka depan"><img alt="ID Card sisi depan" src="' + c.depan.toDataURL('image/png') + '"></div><div class="muka belakang"><img alt="ID Card sisi belakang" src="' + c.belakang.toDataURL('image/png') + '"></div></div>';
     }).catch(function () { });
     W.scrollTo(0, 0);
   }
-  function dataKartu() { var d = st.data, a = d.anggota; return { nama: d.profil.nama, jenis: a.jenis, kodeIti: a.kodeIti, tanggalAktif: a.tanggalAktif, kode: (d.kartu || {}).kode === 'BARCODE' ? 'BARCODE' : 'QR', catatan: (d.kartu || {}).catatan || '' }; }
+  function dataKartu() { var d = st.data, a = d.anggota; return { nama: d.profil.nama, jenis: a.jenis, kodeIti: a.kodeIti, isiQr: a.isiQr, tanggalAktif: a.tanggalAktif, kode: (d.kartu || {}).kode === 'BARCODE' ? 'BARCODE' : 'QR', catatan: (d.kartu || {}).catatan || '' }; }
   function kartuPoin() {
     var d = st.data, p = d.poin;
-    return '<div class="portal-angka"><div><small>Poin aktif</small><b>' + angka(p.aktif) + '</b></div><div><small>Hadir majelis</small><b>' + angka(d.jumlahHadir) + '</b></div></div>' +
+    return '<div class="portal-angka"><div><small>' + (p.beku ? 'Poin dibekukan' : 'Poin aktif') + '</small><b>' + angka(p.beku || p.aktif) + '</b></div><div><small>Hadir majelis</small><b>' + angka(d.jumlahHadir) + '</b></div></div>' +
+      (p.beku ? '<p class="pemberitahuan" style="margin-top:10px">' + ikon('info') + 'Poin bisa dipakai lagi saat keanggotaan aktif kembali.</p>' : '') +
+      (p.akanHangus ? '<p class="pemberitahuan" style="margin-top:10px">' + ikon('clock') + '<span><b>' + angka(p.akanHangus) + ' poin</b> akan hangus mulai ' + e(tgl(p.tglHangus)) + '. Tukarkan sebelum tanggal itu.</span></p>' : '') +
       (p.tertahan ? '<p class="pemberitahuan" style="margin-top:10px">' + ikon('info') + angka(p.tertahan) + ' poin tertahan, aktif saat Anda menjadi anggota.</p>' : '');
   }
   function daftarAgenda() {
@@ -128,7 +139,7 @@
       h += '<section><div class="kartu-portal' + (st.balik ? ' balik' : '') + '" data-kartu-portal data-p="balik" role="button" tabindex="0" aria-label="Balik ID Card"><div class="kartu-id-muat kerangka" style="border-radius:18px;aspect-ratio:54/85.6"></div></div>' +
         '<p class="petunjuk-balik">Ketuk kartu untuk melihat sisi belakang · tunjukkan saat absensi majelis</p>' +
         '<div class="baris bungkus" style="justify-content:center;margin-top:10px"><button type="button" class="btn kecil" data-p="pdf">' + ikon('file-down', 'kecil') + 'Unduh PDF</button><button type="button" class="btn kecil" data-p="png">' + ikon('image', 'kecil') + 'Simpan gambar</button></div></section>';
-      h += '<section class="pub-kartu"><div class="ki-kepala">' + ikon('award') + '<h3>' + e(jenis(a.jenis)) + '</h3><span class="chip shahib">' + e(a.kodeIti) + '</span></div>' + kartuPoin() + '</section>';
+      h += '<section class="pub-kartu"><div class="ki-kepala">' + ikon('award') + '<h3>' + e(jenis(a.jenis)) + '</h3><span class="chip shahib">' + e(a.kodeIti) + '</span></div>' + kartuPoin() + '</section><div data-pintas></div>';
     } else if (a && a.status !== 'AKTIF') {
       h += '<section class="pub-kartu"><div class="kosong"><span class="bulat-ikon">' + ikon('id-card') + '</span><b>Keanggotaan sedang nonaktif</b><p>Hubungi admin IBAD TOUR untuk mengaktifkan kembali keanggotaan ' + e(a.kodeIti) + '.</p></div></section>';
     }
@@ -138,6 +149,7 @@
     return h;
   }
   function kartuPengajuan() {
+    if (st.data.terbatas) return '<section class="pub-kartu"><div class="ki-kepala">' + ikon('badge-check') + '<h3>Aktivasi Shahib Travelpreneur</h3></div>' + kunciSandi('Masukkan password untuk mengajukan aktivasi.') + '</section>';
     var d = st.data, pj = d.pengajuan, at = d.aturan || {}, bayar = at.agenBayar && +at.biaya > 0, r = at.rekeningTujuan || {};
     var h = '<section class="pub-kartu"><div class="ki-kepala">' + ikon('badge-check') + '<h3>Aktivasi Shahib Travelpreneur</h3></div>';
     if (pj && pj.status === 'MENUNGGU') return h + '<p class="pemberitahuan">' + ikon('hourglass') + 'Pengajuan ' + e(pj.id) + ' sedang diverifikasi admin (dikirim ' + e(tgl(String(pj.dibuat).slice(0, 10), true)) + ').</p></section>';
@@ -148,19 +160,28 @@
     return h + '<div class="fld" style="margin-top:12px"><label for="pj-cat">Catatan untuk admin (opsional)</label><textarea class="inp" id="pj-cat" rows="2" maxlength="300" data-catatan></textarea></div>' +
       '<button type="button" class="btn primer lebar-penuh" style="margin-top:14px;height:46px" data-p="ajukan">' + ikon('send') + 'Ajukan aktivasi</button></section>';
   }
+  function tabSaya() {
+    return Bar.html('tab-saya', 'seg', [['profil', 'Profil'], ['riwayat', 'Riwayat'], ['keluarga', 'Keluarga']].map(function (x) { return '<button type="button" data-p="saya" data-v="' + x[0] + '" class="' + (st.saya === x[0] ? 'aktif' : '') + '">' + x[1] + '</button>'; }).join(''), { atr: 'role="group" aria-label="Data saya"' }) + '<div class="portal-isi-dalam">' + ({ profil: tabProfil, riwayat: tabRiwayat, keluarga: tabKeluarga })[st.saya]() + '</div>';
+  }
+  /* sesi dari magic link: bagian data pribadi terkunci sampai password dimasukkan */
+  function kunciSandi(teks) {
+    return st.data.punyaSandi ? '<form class="kunci-sandi" data-kunci novalidate><span class="bulat-ikon">' + ikon('lock') + '</span><p>' + e(teks) + '</p><div class="fld" data-k="password"><div class="inp-sandi"><input class="inp" name="password" type="password" autocomplete="current-password" placeholder="Password portal" aria-label="Password portal"><button type="button" data-lihat aria-label="Tampilkan password">' + ikon('eye') + '</button></div><span class="galat"></span></div><button type="submit" class="btn primer lebar-penuh">' + ikon('lock-open') + 'Buka</button></form>' :
+      '<div class="kunci-sandi"><span class="bulat-ikon">' + ikon('lock') + '</span><p>Bagian ini memakai password. Minta password portal ke admin IBAD TOUR.</p><a class="btn" target="_blank" rel="noopener" href="https://wa.me/62811355567">' + ikon('message-circle') + 'Hubungi admin</a></div>';
+  }
   function tabRiwayat() {
     var d = st.data, r = d.riwayat || [], p = d.poin.daftar || [], hd = d.hadir || [];
     return '<section class="pub-kartu"><div class="ki-kepala">' + ikon('plane') + '<h3>Riwayat umrah</h3></div>' + (r.length ? '<ul class="linimasa">' + r.map(function (x, i) {
       return '<li class="' + (i === 0 ? 'utama' : '') + '"><b>' + (x.akan ? 'Akan berangkat: ' : '') + e(x.nama) + '</b><small>' + e(tgl(x.tanggal)) + (x.tanggalPulang ? ' – ' + e(tgl(x.tanggalPulang)) : '') + (x.paket ? ' · ' + e(x.paket) : '') + (x.peran && x.peran !== 'JAMAAH' ? ' · ' + e(B.judul(x.peran)) : '') + '</small></li>';
     }).join('') + '</ul>' : '<p class="redup">Belum ada riwayat keberangkatan bersama IBAD TOUR.</p>') + '</section>' +
       '<section class="pub-kartu"><div class="ki-kepala">' + ikon('award') + '<h3>Riwayat poin</h3></div>' + (p.length ? '<ul class="portal-daftar">' + p.map(function (x) {
-        return '<li><span class="tumbuh"><b>' + e(SUMBER[x.sumber] || x.sumber) + '</b><small>' + e(tgl(x.tanggal, true)) + (x.keterangan ? ' · ' + e(x.keterangan) : '') + (x.status === 'TERTAHAN' ? ' · tertahan' : '') + '</small></span><span class="nilai">+' + angka(x.jumlah) + '</span></li>';
+        return '<li><span class="tumbuh"><b>' + e(SUMBER[x.sumber] || x.sumber) + '</b><small>' + e(tgl(x.tanggal, true)) + (x.keterangan ? ' · ' + e(x.keterangan) : '') + (x.status === 'TERTAHAN' ? ' · tertahan' : '') + '</small></span><span class="nilai' + (+x.jumlah < 0 ? ' minus' : '') + '">' + (+x.jumlah > 0 ? '+' : '') + angka(x.jumlah) + '</span></li>';
       }).join('') + '</ul>' : '<p class="redup">Belum ada poin.</p>') + '</section>' +
       '<section class="pub-kartu"><div class="ki-kepala">' + ikon('calendar-check') + '<h3>Kehadiran majelis</h3><span class="chip isi">' + angka(d.jumlahHadir) + ' kali</span></div>' + (hd.length ? '<ul class="portal-daftar">' + hd.map(function (x) {
         return '<li><span class="tumbuh"><b>' + e(x.nama) + '</b><small>' + e(tgl(x.tanggal)) + '</small></span></li>';
       }).join('') + '</ul>' : '<p class="redup">Belum ada kehadiran tercatat.</p>') + '</section>';
   }
   function tabKeluarga() {
+    if (st.data.terbatas) return '<section class="pub-kartu">' + kunciSandi('Masukkan password untuk melihat keluarga yang tertaut.') + '</section>';
     var k = st.data.keluarga || [];
     return '<section class="pub-kartu"><div class="ki-kepala">' + ikon('users') + '<h3>Keluarga</h3></div>' + (k.length ? '<ul class="portal-daftar">' + k.map(function (x) {
       return '<li><span class="av kecil">' + e(B.inisial(x.nama)) + '</span><span class="tumbuh"><b>' + e(B.judul(x.nama)) + '</b><small>' + e(x.hubungan) + '</small></span></li>';
@@ -168,24 +189,31 @@
   }
   function tabProfil() {
     var p = st.data.profil, a = st.data.anggota, baris = function (k, v) { return '<dt>' + e(k) + '</dt><dd>' + (v ? e(v) : '<span class="redup">—</span>') + '</dd>'; };
+    var terbatas = st.data.terbatas;
+    if (terbatas) return '<section class="pub-kartu"><div class="ki-kepala">' + ikon('user') + '<h3>Data saya</h3></div><dl class="bi-dua">' + baris('Nama', B.judul(p.nama)) + (a ? baris('Kode anggota', a.kodeIti + ' · ' + jenis(a.jenis)) + baris('Aktif sejak', tgl(a.tanggalAktif)) : '') + '</dl>' + kunciSandi('Masukkan password untuk melihat data pribadi atau mengganti password.') + '</section>' + kakiProfil(true);
     return '<section class="pub-kartu"><div class="ki-kepala">' + ikon('user') + '<h3>Data saya</h3></div><dl class="bi-dua">' + baris('Nama', B.judul(p.nama)) + baris('ID profil', p.id) +
       (a ? baris('Kode anggota', a.kodeIti + ' · ' + jenis(a.jenis)) + baris('Aktif sejak', tgl(a.tanggalAktif)) : '') + baris('NIK', p.nik) + baris('Jenis kelamin', p.jk === 'L' ? 'Laki-laki' : p.jk === 'P' ? 'Perempuan' : '') +
       baris('Tempat, tanggal lahir', (p.tempatLahir ? B.judul(p.tempatLahir) + ', ' : '') + (p.tglLahir ? tgl(p.tglLahir) : '')) + baris('Nomor HP', B.fmtHp(p.hp)) + baris('Email', p.email) +
       baris('Alamat', p.alamat) + baris('Paspor', p.paspor ? p.paspor + (p.pasporHabis ? ' · berlaku s.d. ' + tgl(p.pasporHabis) : '') : '') + '</dl>' +
       '<p class="redup teks-kecil" style="margin-top:12px">Ada data yang keliru? Sampaikan ke admin IBAD TOUR; perubahan data dilakukan di kantor.</p></section>' +
-      '<section class="pub-kartu"><div class="baris bungkus"><button type="button" class="btn" data-p="sandi">' + ikon('key-round') + 'Ganti password</button><a class="btn" target="_blank" rel="noopener" href="https://wa.me/62811355567">' + ikon('message-circle') + 'Hubungi admin</a>' +
-      '<button type="button" class="btn bahaya" data-p="keluar">' + ikon('log-out') + 'Keluar</button></div></section>' +
+      kakiProfil(false);
+  }
+  function kakiProfil(terbatas) {
+    return '<section class="pub-kartu"><div class="baris bungkus">' + (terbatas ? '' : '<button type="button" class="btn" data-p="sandi">' + ikon('key-round') + 'Ganti password</button>') + '<a class="btn" target="_blank" rel="noopener" href="https://wa.me/62811355567">' + ikon('message-circle') + 'Hubungi admin</a>' +
+      '<button type="button" class="btn bahaya" data-p="keluar">' + ikon('log-out') + 'Keluar</button></div><p class="redup teks-kecil" style="margin-top:12px">Demi keamanan akun Anda, IBAD TOUR mencatat waktu masuk, unduhan, kiriman tugas, klaim, dan jenis perangkat yang dipakai.</p></section>' +
       '<p class="pub-kaki">PT. Ibadurrahman Tur Indonesia · www.ibadtour.com<br>0811 355 567 (Admin 1) · 0811 315 446 (Admin 2)</p>';
   }
 
   D.addEventListener('click', function (ev) {
-    var n = ev.target.closest('[data-nav]'); if (n) { st.tab = n.getAttribute('data-nav'); gambarTab(); return; }
+    var n = ev.target.closest('[data-nav]'); if (n) { ke(n.getAttribute('data-nav')); return; }
     var b = ev.target.closest('[data-p]'); if (!b) return;
     var act = b.getAttribute('data-p');
     if (act === 'balik') { st.balik = !st.balik; b.classList.toggle('balik', st.balik); }
     else if (act === 'segar') MR.UI.kerja(b, function () { return muatData(false); }).catch(function () { });
-    else if (act === 'pdf') MR.UI.kerja(b, function () { return Kartu.unduhPdf(dataKartu()); }).catch(function () { });
-    else if (act === 'png') MR.UI.kerja(b, function () { return Kartu.unduhPng(dataKartu(), st.balik ? 'belakang' : 'depan'); }).catch(function () { });
+    else if (act === 'saya') { st.saya = b.getAttribute('data-v'); gambarTab(); }
+    else if (act === 'ke') ke(b.getAttribute('data-v'));
+    else if (act === 'pdf') MR.UI.kerja(b, function () { return Kartu.unduhPdf(dataKartu()); }).then(function () { lapor('KARTU', 'pdf', 'PDF'); }).catch(function () { });
+    else if (act === 'png') MR.UI.kerja(b, function () { return Kartu.unduhPng(dataKartu(), st.balik ? 'belakang' : 'depan'); }).then(function () { lapor('KARTU', 'png', 'Gambar'); }).catch(function () { });
     else if (act === 'salin-rek') P.salin(String(((st.data.aturan || {}).rekeningTujuan || {}).nomor || ''), 'Nomor rekening disalin.');
     else if (act === 'bukti') P.pilihBerkas('image/jpeg,image/png,application/pdf').then(function (f) { if (!f) return; return P.siapkanGambar(f, 1600, 0.85).then(function (x) { st.bukti = x; gambarTab(); }); }).catch(function (er) { MR.UI.galat(er); });
     else if (act === 'ajukan') {
@@ -199,6 +227,43 @@
     else if (act === 'sandi') tampilGanti(false);
     else if (act === 'keluar') keluar();
   });
+  /* buka data pribadi dari sesi magic link */
+  D.addEventListener('submit', function (ev) {
+    var f = ev.target.closest('[data-kunci]'); if (!f) return; ev.preventDefault();
+    if (!f.password.value) { MR.UI.tandaiGalat(f, { password: 'Isi password.' }); return; }
+    MR.UI.kerja(f.querySelector('[type=submit]'), function () { return P.panggil('portal.buka', { password: f.password.value, perangkat: P.perangkat() }); }, { form: f }).then(function (r) { simpanSesi(r); if (r.pengguna.wajibGanti) tampilGanti(true); else muatData(false); }).catch(function () { f.password.value = ''; });
+  });
+  D.addEventListener('click', function (ev) { var l = ev.target.closest('[data-kunci] [data-lihat]'); if (!l) return; var i = l.parentNode.querySelector('input'); i.type = i.type === 'password' ? 'text' : 'password'; l.innerHTML = ikon(i.type === 'password' ? 'eye' : 'eye-off'); });
+  function ke(tab) { st.tab = tab; gambarTab(); }
+  function lapor(jenisUnduh, id, ket) { P.panggil('portal.catat', { jenis: jenisUnduh, id: id, ket: ket || '', perangkat: P.perangkat() }, { diam: true }).catch(function () { }); }
+
+  /* ---------------- template kartu dari kantor (berkas disimpan di HP supaya cepat) ---------------- */
+  Kartu.sumber = {
+    aturan: function () { return ((st.data || {}).template || {}).aturan || {}; }, aset: function () { return ((st.data || {}).template || {}).aset || {}; },
+    ambil: function (j) {
+      var id = (this.aset()[j] || {}).id, kunci = location.origin + '/_kartu/' + j + '/' + id, C = W.caches ? caches.open('ibad-kartu') : Promise.reject();
+      return C.then(function (c) { return c.match(kunci).then(function (r) { return r ? r.text() : Promise.reject(); }); }).catch(function () {
+        return P.panggil('portal.aset', { jenis: j }, { diam: true }).then(function (d) { var u = 'data:' + d.mime + ';base64,' + d.data; C.then(function (c) { c.keys().then(function (ks) { ks.forEach(function (k) { if (k.url.indexOf('/_kartu/' + j + '/') > -1 && k.url !== kunci) c.delete(k); }); }); c.put(kunci, new Response(u)); }).catch(function () { }); return u; });
+      });
+    }
+  };
+
+  /* ---------------- magic link & kartu NFC: portal/#k/<token>[/c] ---------------- */
+  function tokenAlamat() { var m = location.hash.match(/^#k\/([\w-]{20,})(\/c)?/); if (!m) return null; history.replaceState(null, '', location.pathname); return { k: m[1], c: m[2] ? 1 : 0 }; }
+  function masukTautan(x) {
+    akar().innerHTML = '<div class="portal-masuk"><div class="kartu-masuk" style="text-align:center"><img class="logo-masuk" src="assets/logo-hitam.png" data-logo alt="IBAD TOUR"><p class="tagline">Perjalanan Penuh Cinta</p><div class="cincin-muat" style="margin:18px auto"></div><p class="redup">Membuka portal Anda…</p></div></div>'; Tema.pasangLogo();
+    P.token = ''; var lama = muatSesi();
+    return P.panggil('portal.tautan', { k: x.k, c: x.c, perangkat: P.perangkat() }, { token: '' }).then(function (r) {
+      /* sudah masuk dengan password sebagai orang yang sama: sesi penuhnya tetap dipakai */
+      if (lama && !lama.pengguna.terbatas && lama.pengguna.profilId === r.pengguna.profilId && !lama.pengguna.wajibGanti) { st.sesi = lama; P.token = lama.token; } else simpanSesi(r);
+      return muatData(true);
+    }, function (er) {
+      if (lama && er.code === 'JARINGAN') { st.sesi = lama; P.token = lama.token; return muatData(true); }
+      if (lama) { st.sesi = lama; P.token = lama.token; MR.UI.toast(er.message, 'warn', { durasi: 7000 }); return muatData(true); }
+      tampilMasuk(er.message);
+    });
+  }
+  W.Portal = { st: st, tab: tabLain, tgl: tgl, angka: angka, jenis: jenis, ke: ke, lapor: lapor, muatData: muatData, gambarTab: gambarTab };
   D.addEventListener('keydown', function (ev) { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('[data-kartu-portal]')) { ev.preventDefault(); ev.target.click(); } });
   D.addEventListener('visibilitychange', function () { if (D.visibilityState === 'visible' && st.sesi && st.data) muatData(false).catch(function () { }); });
 
@@ -206,11 +271,14 @@
     Kartu.basis = '';
     P.mulai();
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('portal/sw.js', { scope: 'portal/' }).catch(function () { });
+    var tk = tokenAlamat(); if (tk) { masukTautan(tk); return; }
     st.sesi = muatSesi();
     if (!st.sesi) { tampilMasuk(); return; }
     P.token = st.sesi.token;
     if (st.sesi.pengguna && st.sesi.pengguna.wajibGanti) { tampilGanti(true); return; }
     muatData(true);
   }
-  if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', mulai); else mulai();
+  W.addEventListener('hashchange', function () { var tk = tokenAlamat(); if (tk) masukTautan(tk); });
+  /* menunggu portal-fitur.js (sama-sama defer) selesai dimuat */
+  if (D.readyState === 'complete') mulai(); else D.addEventListener('DOMContentLoaded', mulai);
 })(window, document);

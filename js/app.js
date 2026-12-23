@@ -5,7 +5,7 @@
 (function (W, D) {
   'use strict';
   var B = W.Bersama, U = W.UIX, e = U.e;
-  var App = { versi: '2.2.3' };
+  var App = { versi: '2.3.1' };
   var akar = function () { return D.getElementById('akar'); };
 
   /* ---------------- menu per peran ---------------- */
@@ -13,23 +13,49 @@
   /* kelompok menu bergaya ERA HAJJ: judul kelompok bisa dibuka-tutup, satu kelompok terbuka */
   var MENU = [
     { grup: 'Menu Utama', item: [['beranda', 'Beranda', 'house', SEMUA], ['terakhir', 'Terakhir dibuka', 'history', SEMUA], ['sematan', 'Disematkan', 'pin', SEMUA]] },
-    { grup: 'Manajemen Jamaah', item: [['jamaah', 'Data Jamaah', 'users', SEMUA], ['grup', 'Grup Keberangkatan', 'plane-takeoff', OPDIR], ['kontak', 'Cocokkan Kontak', 'contact-round', OPRM], ['cek', 'Perlu Dicek', 'list-checks', OPDIR], ['impor', 'Impor Data', 'file-up', OP]] },
+    { grup: 'Manajemen Jamaah', item: [['jamaah', 'Data Jamaah', 'users', SEMUA], ['grup', 'Grup Keberangkatan', 'plane-takeoff', OPDIR], ['cek', 'Perlu Dicek', 'list-checks', OPDIR], ['kontak', 'Cocokkan Kontak', 'contact-round', OPRM], ['impor', 'Impor Data', 'file-up', OP]] },
     { grup: 'Relationship (CRM)', item: [['followup', 'Follow Up', 'phone-call', SEMUA], ['prospek', 'Cold Prospek', 'user-search', OPRM], ['ultah', 'Ulang Tahun', 'cake', SEMUA]] },
-    { grup: 'Keanggotaan Shahib', item: [['anggota', 'Anggota', 'id-card', OPDIR], ['verifikasi', 'Verifikasi', 'shield-check', OP], ['setoran', 'Setoran', 'wallet', OPDIR]] },
-    { grup: 'Majelis Taklim', item: [['majelis', 'Agenda & Absensi', 'calendar-check', OPDIR], ['majelis/poin', 'Poin Loyalitas', 'award', OPDIR]] },
-    { grup: 'Laporan & Kinerja', item: [['ringkasan', 'Ringkasan', 'layout-grid', OPDIR], ['kinerja', 'Kinerja Tim', 'target', OPDIR], ['log', 'Log Aktivitas', 'scroll-text', OPDIR]] },
+    { grup: 'Keanggotaan Shahib', item: [['anggota/membership', 'Shahib Membership', 'id-card', OPDIR], ['anggota/travelpreneur', 'Shahib Travelpreneur', 'briefcase', OPDIR], ['anggota/nonaktif', 'Nonaktif', 'user-x', OPDIR],
+      ['verifikasi', 'Verifikasi', 'shield-check', OP], ['setoran', 'Setoran', 'wallet', OPDIR], ['materi', 'Pustaka Materi', 'images', OPDIR], ['aktivitas', 'Aktivitas Anggota', 'activity', OPDIR]] },
+    { grup: 'Majelis Taklim', item: [['majelis', 'Agenda', 'calendar-days', OPDIR], ['resepsi', 'Meja Resepsionis', 'scan-line', OP], ['majelis/riwayat', 'Riwayat Agenda', 'calendar-check', OPDIR], ['majelis/laporan', 'Laporan Kehadiran', 'file-text', OPDIR], ['majelis/analitik', 'Analitik', 'chart-line', OPDIR]] },
+    { grup: 'Poin Loyalitas', item: [['poin', 'Ringkasan Poin', 'award', OPDIR], ['poin/papan', 'Leaderboard', 'trophy', OPDIR], ['poin/tugas', 'Tugas Poin', 'clipboard-list', OPDIR], ['poin/verifikasi', 'Verifikasi Poin', 'badge-check', OPDIR],
+      ['poin/katalog', 'Katalog Klaim', 'gift', OPDIR], ['poin/klaim', 'Klaim Masuk', 'inbox', OPDIR], ['poin/riwayat', 'Riwayat & Penyesuaian', 'arrow-up-down', OPDIR], ['poin/aturan', 'Aturan & Periode Poin', 'sliders-horizontal', OP]] },
+    { grup: 'Laporan & Kinerja', item: [['ringkasan', 'Ringkasan', 'layout-grid', OPDIR], ['kinerja', 'Kinerja Tim', 'target', OPDIR]] },
     { grup: 'Keuangan', item: [['segera/keuangan', 'Keuangan', 'banknote', OPDIR, 1]] },
-    { grup: 'Pengaturan', item: [['pengaturan', 'Pengaturan', 'settings', SEMUA]] }
+    { grup: 'Sistem', item: [['monitoring', 'Monitoring', 'gauge', OPDIR], ['log', 'Log Aktivitas', 'scroll-text', OPDIR], ['pengaturan', 'Pengaturan', 'settings', SEMUA]] }
   ];
   App.MENU = MENU;
-  function bolehMenu(it) { var sembunyi = (Data.pengaturanJson('tampilan', {}) || {}).sembunyiMenu || []; return it[3].indexOf(Sesi.peran()) > -1 && sembunyi.indexOf(it[0]) < 0; }
+  /* submenu Data Jamaah: halaman sama, saringan otomatis; satu orang bisa tampil di beberapa kelompok */
+  App.KELOMPOK = [['', 'Semua', ''], ['taburah', 'Taburah', 'TABURAH'], ['dp', 'DP', 'DP'], ['alumni', 'Alumni', 'ALUMNI'], ['taklim', 'Taklim', 'TAKLIM'], ['agen', 'Agen', 'AGEN']];
+  App.labelKelompok = function (k) { var x = App.KELOMPOK.filter(function (y) { return y[0] && y[0] === k; })[0]; return x ? x[2] : ''; };
+  /* menu yang disembunyikan admin; nama lama (Anggota, Poin Loyalitas di Majelis) tetap berlaku untuk submenu penggantinya */
+  function disembunyikan(id) {
+    return ((Data.pengaturanJson('tampilan', {}) || {}).sembunyiMenu || []).some(function (s) { return s === id || (s === 'anggota' && id.indexOf('anggota/') === 0) || (s === 'majelis/poin' && (id === 'poin' || id.indexOf('poin/') === 0)); });
+  }
+  function bolehMenu(it) { return it[3].indexOf(Sesi.peran()) > -1 && !disembunyikan(it[0]); }
+  App.bolehMenu = bolehMenu;
   function hitungCek() { var n = 0; DB.t.PerluDicek.forEach(function (c) { if (c.status === 'TERBUKA') n++; }); return n; }
-  /* angka pada menu: Perlu Dicek, antrean Verifikasi, kehadiran menunggu dicocokkan */
+  /* angka pada menu: pekerjaan yang menunggu tindakan */
   function hitungMenu() {
-    var o = { cek: hitungCek(), verifikasi: 0, majelis: 0 };
-    if (Sesi.op()) { DB.t.Pengajuan.forEach(function (x) { if (x.status === 'MENUNGGU') o.verifikasi++; }); DB.t.Kehadiran.forEach(function (k) { if (k.status === 'MENUNGGU') o.majelis++; }); }
+    var o = { cek: hitungCek(), verifikasi: 0, 'majelis/riwayat': 0, 'poin/verifikasi': 0, 'poin/klaim': 0 };
+    if (Sesi.op()) {
+      DB.t.Pengajuan.forEach(function (x) { if (x.status === 'MENUNGGU') o.verifikasi++; }); DB.t.Kehadiran.forEach(function (k) { if (k.status === 'MENUNGGU') o['majelis/riwayat']++; });
+      DB.t.TugasKirim.forEach(function (x) { if (x.status === 'MENUNGGU') o['poin/verifikasi']++; }); DB.t.Klaim.forEach(function (x) { if (x.status === 'DIAJUKAN') o['poin/klaim']++; });
+    }
     return o;
   }
+  /* jumlah orang di tiap submenu (bukan pekerjaan yang menunggu) */
+  var _isi = null;
+  function isiMenu() {
+    if (_isi && _isi.versi === DB.versi) return _isi.o;
+    var o = { 'jamaah/': 0, 'anggota/membership': 0, 'anggota/travelpreneur': 0, 'anggota/nonaktif': 0 }, t = Data.T(), per = {};
+    App.KELOMPOK.forEach(function (k) { if (k[0]) { o['jamaah/' + k[0]] = 0; per[k[2]] = 'jamaah/' + k[0]; } });
+    DB.t.Profil.forEach(function (p) { if (p.arsip === 'YA') return; o['jamaah/']++; var i = t.info.get(p.id); if (i) i.label.forEach(function (l) { if (per[l]) o[per[l]]++; }); });
+    t.agt.forEach(function (a) { if (!DB.t.Profil.has(a.profilId)) return; o[a.status !== 'AKTIF' ? 'anggota/nonaktif' : a.jenis === 'TRAVELPRENEUR' ? 'anggota/travelpreneur' : 'anggota/membership']++; });
+    _isi = { versi: DB.versi, o: o };
+    return o;
+  }
+  App.isiMenu = isiMenu;
   App.hitungMenu = hitungMenu;
 
   /* ---------------- halaman masuk ---------------- */
@@ -86,6 +112,7 @@
   /* ---------------- sesudah masuk ---------------- */
   function masukBerhasil() {
     if (Sesi.pengguna.wajibGanti) return tampilGantiSandi(true);
+    if (Sesi.pengguna.peran === 'PANITIA') return bukaPanitia();
     var u = Sesi.pengguna.username;
     Data.muatLokal(u).then(function (ada) {
       if (ada) { bangunKerangka(); MR.Router.tampilkan(); Data.Pengulang.mulai(); Data.Pengulang.sekarang(); return; }
@@ -103,6 +130,8 @@
     });
     pastikanLogoDokumen();
   }
+  /* peran Panitia: hanya Meja Resepsionis, tanpa menyalin data jamaah ke perangkat */
+  function bukaPanitia() { MR.Layar.sembunyikan(); Resepsi.mandiri(akar(), { keluar: keluar }); }
   /* logo dokumen PDF dikirim sekali dari aset aplikasi bila belum ada */
   function pastikanLogoDokumen() {
     if (!Sesi.op()) return;
@@ -192,10 +221,11 @@
   }
   function gambarMenu() {
     var w = D.querySelector('[data-menu-wadah]'); if (!w) return;
-    var hm = hitungMenu();
+    var hm = hitungMenu(), im = isiMenu(), angka = function (k) { return im[k] === undefined ? '' : '<span class="isi-n" data-n-menu="' + k + '">' + U.angka(im[k]) + '</span>'; };
     var itemMn = function (x) {
       return '<a class="mn" href="#/' + x[0] + '" data-menu="' + x[0] + '" title="' + e(x[1]) + '">' + ikon(x[2]) + '<span class="lbl">' + e(x[1]) + '</span>' +
-        (x[4] ? '<span class="segera" title="Segera hadir">Segera</span>' : '') + (hm[x[0]] ? '<span class="hitung">' + hm[x[0]] + '</span>' : '') + '</a>';
+        (x[4] ? '<span class="segera" title="Segera hadir">Segera</span>' : '') + angka(x[0]) + (hm[x[0]] ? '<span class="hitung">' + hm[x[0]] + '</span>' : '') + '</a>' +
+        (x[0] === 'jamaah' ? '<div class="mn-sub" role="group" aria-label="Kelompok jamaah">' + App.KELOMPOK.map(function (k) { return '<a href="#/jamaah' + (k[0] ? '/' + k[0] : '') + '" data-sub="' + k[0] + '"><span>' + k[1] + '</span>' + angka('jamaah/' + k[0]) + '</a>'; }).join('') + '</div>' : '');
     };
     w.innerHTML = '<div class="menu-kepala"><span><b>Menu</b><small>Ecosystem Movement</small></span><button type="button" class="sb-ciut" data-ciut-menu aria-label="Ciutkan menu">' + ikon('chevron-left', 'kecil') + '</button></div><nav class="menu-kel" aria-label="Menu utama">' +
       MENU.map(function (g, i) {
@@ -222,6 +252,9 @@
   function aktifkanMenu(r) {
     var id = r.id === 'segera' ? 'segera/' + (r.arg[0] || '') : r.id;
     if (r.arg[0] && kelDari(r.id + '/' + r.arg[0]) > -1) id = r.id + '/' + r.arg[0];
+    else if (r.id === 'anggota') id = 'anggota/' + Keanggotaan.kelompok(r.arg[0]);
+    var sub = r.id === 'jamaah' ? (App.labelKelompok(r.arg[0]) ? r.arg[0] : '') : null;
+    D.querySelectorAll('[data-sub]').forEach(function (a) { var on = a.dataset.sub === sub; a.classList.toggle('aktif', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     /* kelompok halaman aktif dibuka saat berpindah menu (tidak saat data disegarkan) */
     if (id !== menuTerakhir) { menuTerakhir = id; var ki = kelDari(id); if (ki > -1 && ki !== kelBuka) bukaKel(ki); }
     var bawahIds = ['beranda', 'jamaah', 'grup', 'ultah', 'ringkasan'];
@@ -241,6 +274,7 @@
         if (h) { if (n) h.textContent = n; else h.remove(); }
       });
     });
+    var im = isiMenu(); D.querySelectorAll('[data-n-menu]').forEach(function (x) { var n = U.angka(im[x.getAttribute('data-n-menu')] || 0); if (x.textContent !== n) x.textContent = n; });
     hitungKel();
     var hari = B.hariIni(), th = +hari.slice(0, 4), ada = false;
     DB.t.Profil.forEach(function (p) { if (!ada && p.tglLahir && p.arsip !== 'YA' && B.tglUltah(p.tglLahir, th) === hari) ada = true; });
@@ -255,6 +289,7 @@
       var t = B.normTeks(q.value), T = Data.T(); daftar = [];
       if (t.length >= 2) {
         MENU.forEach(function (g) { g.item.filter(bolehMenu).forEach(function (x) { if (B.normTeks(x[1]).indexOf(t) > -1) daftar.push({ href: '#/' + x[0], judul: x[1], sub: 'Menu', ik: x[2] }); }); });
+        App.KELOMPOK.forEach(function (k) { if (k[0] && B.normTeks(k[1]).indexOf(t) > -1) daftar.push({ href: '#/jamaah/' + k[0], judul: 'Data Jamaah · ' + k[1], sub: 'Menu', ik: 'users' }); });
         DB.t.Grup.forEach(function (g) { if (daftar.length < 30 && B.normTeks(g.nama).indexOf(t) > -1) daftar.push({ href: '#/grup/' + g.id, judul: g.nama, sub: 'Grup · ' + B.fmtTanggal(g.tanggal, 'pendek'), ik: 'plane-takeoff' }); });
         DB.t.Profil.forEach(function (p) { var i = T.info.get(p.id); if (daftar.length < 40 && i && p.arsip !== 'YA' && i.cari.indexOf(t) > -1) daftar.push({ href: '#/jamaah/' + p.id, judul: p.nama, sub: p.id + (p.tglLahir ? ' · ' + B.fmtTanggal(p.tglLahir, 'pendek') : '') + (i.label.length ? ' · ' + i.label.join(', ') : ''), p: p }); });
       }
@@ -345,6 +380,7 @@
       siapkan: function () {
         if (!sudah) { tampilMasuk(); return; }
         if (Sesi.pengguna.wajibGanti) { tampilGantiSandi(true); return; }
+        if (Sesi.pengguna.peran === 'PANITIA') { bukaPanitia(); return; }
         return Data.muatLokal(Sesi.pengguna.username).then(function (ada) {
           if (ada) { bangunKerangka(); Data.Pengulang.mulai(); Data.Pengulang.sekarang(); return; }
           return Data.sinkron({ penuh: true, diam: true }).then(function () { bangunKerangka(); Data.Pengulang.mulai(); });
@@ -352,6 +388,7 @@
       }
     });
   });
-  App.izinHalaman = { ringkasan: OPDIR, grup: OPDIR, kontak: OPRM, impor: OP, cek: OPDIR, log: OPDIR, kinerja: OPDIR, anggota: OPDIR, verifikasi: OP, setoran: OPDIR, majelis: OPDIR, prospek: OPRM };
+  App.izinHalaman = { ringkasan: OPDIR, grup: OPDIR, kontak: OPRM, impor: OP, cek: OPDIR, log: OPDIR, kinerja: OPDIR, anggota: OPDIR, verifikasi: OP, setoran: OPDIR, majelis: OPDIR, prospek: OPRM,
+    resepsi: OP, poin: OPDIR, materi: OPDIR, aktivitas: OPDIR, monitoring: OPDIR };
   W.App = App;
 })(window, document);

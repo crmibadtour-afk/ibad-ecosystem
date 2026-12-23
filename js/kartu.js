@@ -1,9 +1,9 @@
 /* =====================================================================
- * kartu.js — ID Card Shahib (dua sisi, tanpa foto) dengan barcode Code 128 atau QR.
- * Digambar di perangkat (canvas, 300 dpi, ukuran kartu 54 × 85,6 mm tegak),
- * lalu bisa diunduh sebagai PDF/PNG atau dicetak. Dipakai App Kantor & Portal.
- * Isi kode = kode ITI (mis. ITI00001), sehingga bisa dipindai kamera HP
- * maupun alat pemindai barcode untuk absensi majelis.
+ * kartu.js — ID Card Shahib (dua sisi, tanpa foto) dengan QR atau barcode Code 128.
+ * v2.3.0: memakai template 85 × 54 mm dari pemilik (Pengaturan → Kartu Anggota); nomor dan QR
+ * ditempel di posisi yang diatur. Selama template belum ada, dipakai desain bawaan (tegak 54 × 85,6 mm).
+ * Digambar di perangkat (canvas), lalu diunduh sebagai PDF/PNG atau dicetak. Dipakai App Kantor & Portal.
+ * Isi QR = kode anggota + akhiran acak (mis. ITI-SM-00001-7K3Q), untuk absensi majelis.
  * ===================================================================== */
 (function (W, D) {
   'use strict';
@@ -105,7 +105,7 @@
     var tinggiBaris = uk * 1.12, y0 = 560 - (baris.length - 1) * tinggiBaris / 2 + uk * 0.35;
     baris.forEach(function (b, i) { teksTengah(g, b, y0 + i * tinggiBaris, '800 ' + uk + 'px ' + HURUF, '#FFFFFF'); });
     teksTengah(g, 'KODE ANGGOTA', 760, '700 20px ' + HURUF, 'rgba(255,255,255,0.55)', 5);
-    teksTengah(g, d.kodeIti || 'ITI00000', 832, '800 66px ' + HURUF, EMAS_MUDA, 6);
+    teksTengah(g, d.kodeIti || 'ITI-SM-00000', 832, '800 ' + (String(d.kodeIti || '').length > 9 ? 54 : 66) + 'px ' + HURUF, EMAS_MUDA, String(d.kodeIti || '').length > 9 ? 3 : 6);
     if (d.tanggalAktif) { var t = String(d.tanggalAktif); teksTengah(g, 'Anggota sejak ' + BULAN[+t.slice(5, 7) - 1] + ' ' + t.slice(0, 4), 884, '600 22px ' + HURUF, 'rgba(255,255,255,0.72)'); }
     teksTengah(g, 'Perjalanan Penuh Cinta', 962, 'italic 600 24px ' + HURUF, EMAS);
     return c;
@@ -144,52 +144,119 @@
     return c;
   }
 
+  /* ---------------- template pemilik (85 × 54 mm) ----------------
+   * Kartu.sumber: { aturan() → {posisi, huruf}, aset() → {kartuDepan, kartuBelakang}, ambil(jenis) → Promise<dataURL> } */
+  var FONT_NOMOR = { nunito: HURUF, arial: 'Arial, Helvetica, sans-serif', georgia: 'Georgia, "Times New Roman", serif', mesin: '"Courier New", Courier, monospace' };
+  function aturanTemplate() {
+    var s = Kartu.sumber, a = (s && s.aturan()) || {}, as = (s && s.aset()) || {}, p = a.posisi || {};
+    return p.nomor && p.qr && as.kartuDepan && as.kartuBelakang ? { posisi: p, huruf: Object.assign({ jenis: 'nunito', ukuran: 80, warna: '#FFFFFF', jarak: 2, rata: 'tengah' }, a.huruf || {}), kunci: as.kartuDepan.id + as.kartuBelakang.id } : null;
+  }
+  /* img + pengaturan → kanvas satu sisi. Dipakai juga oleh pratinjau di Pengaturan. */
+  function sisiTemplate(img, sisi, d, at, qr) {
+    var tegak = img.height > img.width, w = Math.max(tegak ? 638 : 1004, Math.min(tegak ? 1276 : 2008, img.width)), h = Math.round(w * (tegak ? 85 / 54 : 54 / 85));
+    var c = D.createElement('canvas'); c.width = w; c.height = h; var g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+    g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
+    var kotak = function (p) { return { x: p.x / 100 * w, y: p.y / 100 * h, w: p.w / 100 * w, h: p.h / 100 * h }; };
+    if (at.posisi.nomor && at.posisi.nomor.sisi === sisi) {
+      var k = kotak(at.posisi.nomor), hf = at.huruf, uk = k.h * (+hf.ukuran || 80) / 100, teks = d.kodeIti || 'ITI-SM-00000', sp = (+hf.jarak || 0) * w / 1004;
+      if ('letterSpacing' in g) g.letterSpacing = sp + 'px'; else sp = 0;
+      do { g.font = '800 ' + uk + 'px ' + (FONT_NOMOR[hf.jenis] || HURUF); uk *= .96; } while (g.measureText(teks).width > k.w && uk > 6);
+      g.fillStyle = hf.warna || '#FFFFFF'; g.textBaseline = 'middle'; g.textAlign = hf.rata === 'kiri' ? 'left' : hf.rata === 'kanan' ? 'right' : 'center';
+      g.fillText(teks, hf.rata === 'kiri' ? k.x : hf.rata === 'kanan' ? k.x + k.w : k.x + k.w / 2 + sp / 2, k.y + k.h / 2 + uk * .04);
+      if ('letterSpacing' in g) g.letterSpacing = '0px';
+    }
+    if (at.posisi.qr && at.posisi.qr.sisi === sisi && qr) {
+      var q = kotak(at.posisi.qr), n = qr.getModuleCount(), sel = Math.max(1, Math.floor(Math.min(q.w, q.h) / (n + 4))), luas = sel * n, qx = Math.round(q.x + (q.w - luas) / 2), qy = Math.round(q.y + (q.h - luas) / 2);
+      /* latar putih + tepi kosong 2 modul supaya selalu terbaca kamera */
+      g.fillStyle = '#FFFFFF'; g.fillRect(qx - sel * 2, qy - sel * 2, luas + sel * 4, luas + sel * 4); g.fillStyle = '#000000';
+      for (var r = 0; r < n; r++) for (var i = 0; i < n; i++) if (qr.isDark(r, i)) g.fillRect(qx + i * sel, qy + r * sel, sel, sel);
+    }
+    return c;
+  }
+  function buatQr(isi) { return muatQr().then(function (qrcode) { var q = qrcode(0, 'M'); q.addData(isi); q.make(); return q; }); }
+  function gambarTemplate(d, at) {
+    return Promise.all([siapHuruf(), Kartu.sumber.ambil('kartuDepan').then(muatGambar), Kartu.sumber.ambil('kartuBelakang').then(muatGambar), buatQr(d.isiQr || d.kodeIti || 'ITI-SM-00000')]).then(function (h) {
+      if (!h[1] || !h[2]) throw new Error('Template kartu gagal dimuat.');
+      return { depan: sisiTemplate(h[1], 'depan', d, at, h[3]), belakang: sisiTemplate(h[2], 'belakang', d, at, h[3]) };
+    });
+  }
+
   /* ---------------- API ---------------- */
   function gambar(d) {
+    var at = d.bawaan ? null : aturanTemplate();
+    if (at) return gambarTemplate(d, at).catch(function (er) { if (W.console) console.warn('Template kartu: ' + er.message); return gambarBawaan(d); });
+    return gambarBawaan(d);
+  }
+  function gambarBawaan(d) {
     var b = Kartu.basis || '';
     return Promise.all([siapHuruf(), muatGambar(b + 'assets/logo-emas.png'), muatGambar(b + 'assets/lengkung-emas.webp'), muatGambar(b + 'assets/ikon-emas.png'),
-      d.kode === 'BARCODE' ? Promise.resolve(null) : muatQr()]).then(function (h) {
-      var aset = { logo: h[1], foil: h[2], ikon: h[3], qr: null };
-      if (h[4]) { var q = h[4](0, 'M'); q.addData(d.kodeIti || 'ITI00000'); q.make(); aset.qr = q; }
+      d.kode === 'BARCODE' ? Promise.resolve(null) : buatQr(d.isiQr || d.kodeIti || 'ITI-SM-00000')]).then(function (h) {
+      var aset = { logo: h[1], foil: h[2], ikon: h[3], qr: h[4] };
       return { depan: depan(d, aset), belakang: belakang(d, aset) };
     });
   }
   function namaBerkas(d, akhir) { return 'ID Card ' + (d.kodeIti || '') + ' ' + String(d.nama || '').replace(/[^\w\s-]+/g, '').trim() + akhir; }
   function keBlob(c, mime, mutu) { return new Promise(function (ok) { if (c.toBlob) c.toBlob(ok, mime, mutu); else ok(UIX.blobDari(c.toDataURL(mime, mutu).split(',')[1], mime)); }); }
-  /* PDF 2 halaman seukuran kartu (54 × 85,6 mm), gambar JPEG penuh */
-  function pdf(kanvasList) {
-    var w = 153.07, h = 242.65, enc = new TextEncoder(), bagian = [], panjang = 0, ofs = [];
+  function ukuranMm(c) { return c.width === LEBAR && c.height === TINGGI ? [54, 85.6] : c.height > c.width ? [54, 85] : [85, 54]; }
+  function keJpg(c) { var bin = atob(c.toDataURL('image/jpeg', 0.93).split(',')[1]), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return { u: u, w: c.width, h: c.height }; }
+  /* halaman: [{ w, h (mm), gambar: [{ jpg, x, y, w, h (mm, dari kiri atas) }], garis: [[x1,y1,x2,y2]] }] → Blob PDF */
+  function buatPdf(halaman) {
+    var P = 72 / 25.4, enc = new TextEncoder(), bagian = [], panjang = 0, ofs = [], no = 2, tulisObj = [], kids = [], f = function (x) { return (Math.round(x * P * 100) / 100).toString(); };
     function tulis(x) { var u = typeof x === 'string' ? enc.encode(x) : x; bagian.push(u); panjang += u.length; }
-    function obj(n, isi) { ofs[n] = panjang; tulis(n + ' 0 obj\n'); isi(); tulis('\nendobj\n'); }
-    var jpg = kanvasList.map(function (c) { var b64 = c.toDataURL('image/jpeg', 0.93).split(',')[1], bin = atob(b64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; });
-    var n = kanvasList.length, kids = [];
-    for (var i = 0; i < n; i++) kids.push((3 + i * 3) + ' 0 R');
-    tulis('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
-    obj(1, function () { tulis('<< /Type /Catalog /Pages 2 0 R >>'); });
-    obj(2, function () { tulis('<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + n + ' >>'); });
-    jpg.forEach(function (u, i) {
-      var p = 3 + i * 3, isi = 'q ' + w + ' 0 0 ' + h + ' 0 0 cm /Im' + i + ' Do Q';
-      obj(p, function () { tulis('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + w + ' ' + h + '] /Resources << /XObject << /Im' + i + ' ' + (p + 1) + ' 0 R >> >> /Contents ' + (p + 2) + ' 0 R >>'); });
-      obj(p + 1, function () { tulis('<< /Type /XObject /Subtype /Image /Width ' + LEBAR + ' /Height ' + TINGGI + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + u.length + ' >>\nstream\n'); tulis(u); tulis('\nendstream'); });
-      obj(p + 2, function () { tulis('<< /Length ' + isi.length + ' >>\nstream\n' + isi + '\nendstream'); });
+    halaman.forEach(function (h) {
+      var hal = ++no, isi = ++no, xo = [], ops = [];
+      h.gambar.forEach(function (x, i) {
+        var id = ++no; xo.push('/Im' + i + ' ' + id + ' 0 R'); ops.push('q ' + f(x.w) + ' 0 0 ' + f(x.h) + ' ' + f(x.x) + ' ' + f(h.h - x.y - x.h) + ' cm /Im' + i + ' Do Q');
+        tulisObj.push([id, '<< /Type /XObject /Subtype /Image /Width ' + x.jpg.w + ' /Height ' + x.jpg.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + x.jpg.u.length + ' >>', x.jpg.u]);
+      });
+      (h.garis || []).forEach(function (l) { ops.push('0.5 w 0.4 G ' + f(l[0]) + ' ' + f(h.h - l[1]) + ' m ' + f(l[2]) + ' ' + f(h.h - l[3]) + ' l S'); });
+      var s = ops.join('\n'); kids.push(hal + ' 0 R');
+      tulisObj.push([hal, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + f(h.w) + ' ' + f(h.h) + '] /Resources << /XObject << ' + xo.join(' ') + ' >> >> /Contents ' + isi + ' 0 R >>']);
+      tulisObj.push([isi, '<< /Length ' + s.length + ' >>', enc.encode(s)]);
     });
-    var total = 3 + n * 3, xref = panjang, t = 'xref\n0 ' + total + '\n0000000000 65535 f \n';
+    tulisObj.push([1, '<< /Type /Catalog /Pages 2 0 R >>'], [2, '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + kids.length + ' >>']);
+    tulis('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+    tulisObj.sort(function (x, y) { return x[0] - y[0]; }).forEach(function (o) { ofs[o[0]] = panjang; tulis(o[0] + ' 0 obj\n' + o[1]); if (o[2]) { tulis('\nstream\n'); tulis(o[2]); tulis('\nendstream'); } tulis('\nendobj\n'); });
+    var total = no + 1, xref = panjang, t = 'xref\n0 ' + total + '\n0000000000 65535 f \n';
     for (var k = 1; k < total; k++) t += ('0000000000' + ofs[k]).slice(-10) + ' 00000 n \n';
     tulis(t + 'trailer\n<< /Size ' + total + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF');
     return new Blob(bagian, { type: 'application/pdf' });
+  }
+  /* PDF 2 halaman seukuran kartu */
+  function pdf(kanvasList) { return buatPdf(kanvasList.map(function (c) { var u = ukuranMm(c); return { w: u[0], h: u[1], gambar: [{ jpg: keJpg(c), x: 0, y: 0, w: u[0], h: u[1] }] }; })); }
+  /* PDF A4 banyak kartu dengan tanda potong. sisi: dua | depan | belakang. Halaman belakang dicerminkan agar pas saat cetak bolak-balik. */
+  function pdfMassal(list, sisi, maju) {
+    var hal = [], A = [210, 297];
+    function lembar(kartu, u, balik) {
+      var kol = Math.floor(190 / u[0]), brs = Math.floor(280 / u[1]), x0 = (A[0] - kol * u[0]) / 2, y0 = (A[1] - brs * u[1]) / 2, gr = [], i;
+      for (i = 0; i <= kol; i++) { var x = x0 + i * u[0]; gr.push([x, y0 - 6, x, y0 - 1.5], [x, y0 + brs * u[1] + 1.5, x, y0 + brs * u[1] + 6]); }
+      for (i = 0; i <= brs; i++) { var y = y0 + i * u[1]; gr.push([x0 - 6, y, x0 - 1.5, y], [x0 + kol * u[0] + 1.5, y, x0 + kol * u[0] + 6, y]); }
+      return { w: A[0], h: A[1], garis: gr, gambar: kartu.map(function (j, n) { var c = n % kol; return { jpg: j, x: x0 + (balik ? kol - 1 - c : c) * u[0], y: y0 + Math.floor(n / kol) * u[1], w: u[0], h: u[1] }; }) };
+    }
+    var dep = [], bel = [], u = null;
+    function buang() { if (!dep.length && !bel.length) return; if (sisi !== 'belakang') hal.push(lembar(dep, u, false)); if (sisi !== 'depan') hal.push(lembar(bel, u, sisi === 'dua')); dep = []; bel = []; }
+    return list.reduce(function (pr, d, i) {
+      return pr.then(function () { return gambar(d); }).then(function (k) {
+        u = u || ukuranMm(k.depan); if (sisi !== 'belakang') dep.push(keJpg(k.depan)); if (sisi !== 'depan') bel.push(keJpg(k.belakang));
+        if (Math.max(dep.length, bel.length) >= Math.floor(190 / u[0]) * Math.floor(280 / u[1])) buang();
+        if (maju) maju(i + 1);
+        return new Promise(function (r) { setTimeout(r, 0); });
+      });
+    }, Promise.resolve()).then(function () { buang(); return buatPdf(hal); });
   }
   function unduh(blob, nama) {
     var u = URL.createObjectURL(blob), a = D.createElement('a'); a.href = u; a.download = nama; D.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(u); }, 30000);
   }
   var Kartu = {
-    basis: '', code128: code128, gambar: gambar,
+    basis: '', sumber: null, code128: code128, gambar: gambar, sisiTemplate: sisiTemplate, buatQr: buatQr, pdf: pdf, pdfMassal: pdfMassal, adaTemplate: function () { return !!aturanTemplate(); },
     /* pratinjau: isi elemen dengan dua gambar kartu */
     pratinjau: function (el, d) {
       if (!el) return Promise.resolve();
       el.innerHTML = '<div class="kartu-id-muat"><span class="kerangka" style="width:100%;height:100%;border-radius:18px"></span></div>';
       return gambar(d).then(function (k) {
         if (!el.isConnected) return k;
+        el.classList.toggle('mendatar', k.depan.width > k.depan.height);
         el.innerHTML = '<figure class="sisi-kartu"><img alt="ID Card sisi depan" src="' + k.depan.toDataURL('image/png') + '"><figcaption>Depan</figcaption></figure>' +
           '<figure class="sisi-kartu"><img alt="ID Card sisi belakang" src="' + k.belakang.toDataURL('image/png') + '"><figcaption>Belakang</figcaption></figure>';
         return k;
@@ -214,7 +281,8 @@
         var f = D.createElement('iframe'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; D.body.appendChild(f);
         var doc = f.contentWindow.document;
         doc.open();
-        doc.write('<!DOCTYPE html><html><head><title>' + namaBerkas(d, '') + '</title><style>@page{size:54mm 85.6mm;margin:0}html,body{margin:0}img{display:block;width:54mm;height:85.6mm;page-break-after:always}</style></head><body><img src="' + k.depan.toDataURL('image/png') + '"><img src="' + k.belakang.toDataURL('image/png') + '"></body></html>');
+        var u = ukuranMm(k.depan), uk = u[0] + 'mm ' + u[1] + 'mm';
+        doc.write('<!DOCTYPE html><html><head><title>' + namaBerkas(d, '') + '</title><style>@page{size:' + uk + ';margin:0}html,body{margin:0}img{display:block;width:' + u[0] + 'mm;height:' + u[1] + 'mm;page-break-after:always}</style></head><body><img src="' + k.depan.toDataURL('image/png') + '"><img src="' + k.belakang.toDataURL('image/png') + '"></body></html>');
         doc.close();
         setTimeout(function () { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { } setTimeout(function () { f.remove(); }, 60000); }, 400);
       });

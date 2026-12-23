@@ -78,9 +78,9 @@
     if (Sesi.op()) isi = [kCek, { k: 'verifikasi', ke: 'verifikasi', ik: 'shield-check', judul: 'Verifikasi', n: Data.L().pjMenunggu.length, sub: 'menunggu disetujui' }, fu, kPros];
     else if (Sesi.rm()) isi = [fu, kPros, { k: 'ultah', ke: 'ultah', ik: 'cake', judul: 'Ulang tahun', n: ultah.length, sub: '7 hari ke depan' }];
     else {
-      var jm = 0, ang = 0; DB.t.Profil.forEach(function (p) { if (p.arsip !== 'YA') jm++; });
-      DB.t.Anggota.forEach(function (a) { if (a.status === 'AKTIF' && DB.t.Profil.has(a.profilId)) ang++; });
-      isi = [{ k: 'jamaah', ke: 'jamaah', ik: 'users', judul: 'Jamaah', n: jm, sub: 'profil aktif' }, { k: 'anggota', ke: 'anggota', ik: 'id-card', judul: 'Anggota Shahib', n: ang, sub: 'anggota aktif' }, fu, kCek];
+      var jm = 0, ang = 0, st = 0; DB.t.Profil.forEach(function (p) { if (p.arsip !== 'YA') jm++; });
+      DB.t.Anggota.forEach(function (a) { if (a.status === 'AKTIF' && DB.t.Profil.has(a.profilId)) { ang++; if (a.jenis === 'TRAVELPRENEUR') st++; } });
+      isi = [{ k: 'jamaah', ke: 'jamaah', ik: 'users', judul: 'Jamaah', n: jm, sub: 'profil aktif' }, { k: 'anggota', ke: 'anggota/membership', ik: 'id-card', judul: 'Anggota Shahib', n: ang, sub: (ang - st) + ' Membership · ' + st + ' Travelpreneur' }, fu, kCek];
     }
     return Bar.html('angka-beranda', 'angka-bar', isi.map(kartuAngka).join(''), { atr: 'role="group" aria-label="Angka hari ini"' });
   }

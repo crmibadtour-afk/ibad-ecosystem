@@ -1,0 +1,4 @@
+{
+  "rewrites": [{ "source": "/portal/k/:token", "destination": "/portal/k.html" }],
+  "headers": [{ "source": "/portal/(.*)", "headers": [{ "key": "Referrer-Policy", "value": "no-referrer" }] }]
+}

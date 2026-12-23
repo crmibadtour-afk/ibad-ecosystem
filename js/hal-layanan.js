@@ -16,9 +16,9 @@
   }
   /* poin menabung seorang jamaah menurut aturan sekarang (hitungan sama persis dengan backend) */
   function poinTabungan(pid, rows) {
-    var a = Majelis.aturanPoin(), ag = Data.T().agt.get(pid), aktif = !!(ag && ag.status === 'AKTIF');
+    var a = Majelis.aturanPoin(), ag = Data.T().agt.get(pid), aktif = !!(ag && ag.status === 'AKTIF'); var kali = ag ? +(a.pengali || {})[ag.jenis] : 1; if (!(kali >= 0)) kali = 1;
     var h = B.hitungKelipatan(rows, a.tabunganKelipatan, a.tabunganDasar === 'ANGGOTA' && aktif ? ag.tanggalAktif : '');
-    return { aktif: aktif, nyala: +a.menabung > 0 && +a.tabunganKelipatan > 0, poin: h.kelipatan * (+a.menabung || 0), kurang: a.tabunganKelipatan - h.sisa, total: h.total };
+    return { aktif: aktif, beku: !!ag && !aktif, sesudahAnggota: a.tabunganDasar === 'ANGGOTA', nyala: +a.menabung > 0 && +a.tabunganKelipatan > 0, poin: h.daftar.reduce(function (n, x) { return n + Math.round((+a.menabung || 0) * (x.kali || 0) * kali); }, 0), kurang: a.tabunganKelipatan - h.sisa, total: h.total };
   }
   function catatSetoran(p, lama) {
     var bukti = null;
@@ -38,8 +38,8 @@
     function pratinjau() {
       var n = +inpN.value.replace(/\D/g, '') || 0; kotak.hidden = !dulu.nyala || fm.jenis.value !== 'TABUNGAN' || !n; if (kotak.hidden) return;
       var kini = poinTabungan(p.id, asal.filter(function (x) { return !lama || x.id !== lama.id; }).concat([{ id: lama ? lama.id : '~', dibuat: lama ? lama.dibuat : '~', status: 'SAH', jenis: 'TABUNGAN', tanggal: fm.tanggal.value, nominal: n }])), beda = kini.poin - dulu.poin;
-      kotak.innerHTML = ikon('award') + '<span>' + (!dulu.aktif ? 'Belum menjadi anggota aktif Shahib. Setoran tetap dicatat, tetapi poin menabung belum diberikan.' :
-        '<b>' + (beda < 0 ? '−' : '+') + U.angka(Math.abs(beda)) + ' poin</b> · total tabungan ' + e(U.rupiah(kini.total)) + '. Kurang ' + e(U.rupiah(kini.kurang)) + ' lagi untuk poin berikutnya.') + '</span>';
+      kotak.innerHTML = ikon('award') + '<span>' + (dulu.beku ? 'Keanggotaan sedang nonaktif. Setoran tetap dicatat, dan poinnya dihitung saat ia aktif kembali.' : !dulu.aktif && dulu.sesudahAnggota ? 'Belum menjadi anggota Shahib. Setoran tetap dicatat, tetapi menurut aturan poin dihitung dari setoran sesudah menjadi anggota.' :
+        '<b>' + (beda < 0 ? '−' : '+') + U.angka(Math.abs(beda)) + ' poin</b> · total tabungan ' + e(U.rupiah(kini.total)) + '. Kurang ' + e(U.rupiah(kini.kurang)) + ' lagi untuk poin berikutnya.' + (dulu.aktif ? '' : ' Belum anggota: poinnya tertahan dan aktif saat menjadi Shahib.')) + '</span>';
     }
     fm.addEventListener('input', pratinjau); fm.addEventListener('change', pratinjau); pratinjau();
     m.el.querySelector('[data-bukti]').onclick = function () {
@@ -114,7 +114,7 @@
       '<div class="baris renggang bungkus" style="align-items:flex-start"><div class="baris" style="gap:12px;flex:1 1 240px">' + U.avatar(p) + '<div class="tumbuh"><h1>' + e(p.nama) + '</h1><p class="redup"><a href="#/jamaah/' + e(p.id) + '">' + e(p.id) + '</a>' + (inf ? ' · ' + inf.label.join(', ') : '') + '</p></div></div>' +
       (Sesi.op() ? '<button type="button" class="btn kecil primer" data-s="baru">' + ikon('plus', 'kecil') + 'Catat setoran</button>' : '') + '</div>' +
       '<div class="info-grup" style="margin:16px 0"><div><small>Total tabungan</small><b>' + e(U.rupiah(r.tab)) + '</b></div><div><small>Total DP</small><b>' + e(U.rupiah(r.dp)) + '</b></div><div><small>Jumlah setoran</small><b>' + r.n + '</b></div><div><small>Terakhir</small><b>' + e(U.tgl(r.akhir)) + '</b></div><div><small>Poin menabung</small><b>' + U.angka(jmlPoin) + '</b></div></div>' +
-      (pt.nyala && r.tab ? '<p class="pemberitahuan" style="margin-bottom:14px">' + ikon('award') + '<span>' + (pt.aktif ? 'Kurang ' + e(U.rupiah(pt.kurang)) + ' lagi untuk poin menabung berikutnya.' : 'Belum menjadi anggota aktif Shahib, jadi tabungannya belum mendapat poin.') + '</span></p>' : '') +
+      (pt.nyala && r.tab ? '<p class="pemberitahuan" style="margin-bottom:14px">' + ikon('award') + '<span>' + (pt.aktif ? 'Kurang ' + e(U.rupiah(pt.kurang)) + ' lagi untuk poin menabung berikutnya.' : pt.beku ? 'Keanggotaan nonaktif: poin dibekukan dan dihitung lagi saat aktif kembali.' : pt.sesudahAnggota ? 'Belum menjadi anggota Shahib: poin dihitung dari setoran sesudah menjadi anggota.' : 'Belum menjadi anggota Shahib: poin menabung dicatat tertahan dan menjadi aktif saat aktivasi.') + '</span></p>' : '') +
       '<div class="ki" style="padding:4px 18px"><div class="tabel-wadah"><table class="tabel responsif"><thead><tr><th>Tanggal</th><th>Jenis</th><th>Nominal</th><th>Poin</th><th>Keterangan</th><th>Status</th><th></th></tr></thead><tbody>' +
       (list.length ? list.map(function (s) {
         return '<tr class="' + (s.status === 'BATAL' ? 'redup coret' : '') + '"><td class="utama-m" data-l="Tanggal"><b>' + e(U.tgl(s.tanggal)) + '</b></td><td data-l="Jenis">' + e(JENIS[s.jenis] || s.jenis) + '</td><td data-l="Nominal" class="angka">' + e(U.rupiah(s.nominal)) + '</td><td data-l="Poin" class="angka">' + (poinStr[s.id] ? '<b>+' + U.angka(poinStr[s.id]) + '</b>' : '—') + '</td>' +
@@ -159,7 +159,7 @@
           if (hi < 0) throw new Error('Kolom tidak dikenali. Excel wajib punya kolom Tanggal, Nominal, dan salah satu dari Nama, NIK, ID profil, atau Kode ITI.');
           var indeks = { nik: {}, hp: {}, nama: {}, id: {}, iti: {} };
           DB.t.Profil.forEach(function (p) { if (p.arsip === 'YA') return; indeks.id[p.id] = p; if (p.nik) indeks.nik[p.nik] = p; if (p.hp) indeks.hp[B.normHp(p.hp)] = p; var nm = B.normNama(p.nama); indeks.nama[nm] = indeks.nama[nm] === undefined ? p : null; });
-          DB.t.Anggota.forEach(function (a) { indeks.iti[a.kodeIti] = DB.t.Profil.get(a.profilId); });
+          DB.t.Anggota.forEach(function (a) { [a.kodeIti, a.kode].concat(String(a.kodeLama || '').split(','), a.nomorLama ? [String(a.nomorLama).toUpperCase()] : []).forEach(function (k) { if (k) indeks.iti[k] = DB.t.Profil.get(a.profilId); }); });
           var cocok = [], gagal = [];
           rows.slice(hi + 1).forEach(function (r, k) {
             if (!r.some(function (v) { return String(v).trim(); })) return;
@@ -425,14 +425,27 @@
     });
   }
 
+  /* dari Majelis: tidak hadir 3 agenda Rutin berturut-turut (dihitung server; hilang setelah di-follow up atau hadir lagi) */
+  var _mangkir = null;
+  function muatMangkir() {
+    var isi = function (d) { var s = JSON.stringify(d); if (!_mangkir || _mangkir.s !== s) { _mangkir = { s: s, daftar: d.daftar, kajian: d.kajian }; if (/^#\/followup/.test(location.hash)) MR.Router.segarkanDiam(); } };
+    API.Q('majelis.mangkir', {}, { umur: 30000, diam: true, saatBerubah: isi }).then(isi).catch(function () { });
+  }
+  function htmlMangkir(pilih, q) {
+    var l = ((_mangkir || {}).daftar || []).filter(function (x) { var i = Data.T().info.get(x.profilId); return i && (!q || i.cari.indexOf(q) > -1); }); if (!l.length) return '';
+    return '<div class="pemisah-daftar"><span>Tidak hadir 3 kajian terakhir</span><b>' + l.length + '</b></div>' + l.slice(0, 40).map(function (x) {
+      var p = DB.t.Profil.get(x.profilId); return kartuFu({ p: p, inf: Data.T().info.get(p.id), s: statusFu(p.id) }, pilih, ikon('calendar-x', 'kecil') + ' Tidak hadir ' + e(Majelis.tglKajian(_mangkir.kajian)) + ' · terakhir hadir ' + e(U.tgl(x.terakhir)) + (x.pj && !Sesi.rm() ? ' · ' + e(namaRm(x.pj)) : ''));
+    }).join('');
+  }
   MR.Router.daftar('followup', {
     judul: 'Follow Up', kerangka: 'tabel',
     render: function (ctx) {
+      muatMangkir();
       var st = ctx.st; st.status = st.status || 'BELUM'; st.grupBuka = st.grupBuka || null;
       var semua = calonFu(), q = B.normTeks(st.q || '').toUpperCase(), n = { BELUM: 0, DIHUBUNGI: 0, BERSEDIA: 0, DIAJUKAN: 0, MENOLAK: 0, AKTIF: 0 };
       semua.forEach(function (x) { n[x.s]++; });
       var cocok = function (x) { return !q || x.inf.cari.indexOf(q) > -1; };
-      var ag = agendaFu(semua, st.saya), jmlAgenda = ag.telat.length + ag.kini.length;
+      var ag = agendaFu(semua, st.saya), jmlMangkir = ((_mangkir || {}).daftar || []).length, jmlAgenda = ag.telat.length + ag.kini.length + jmlMangkir;
       if (!st.v) st.v = jmlAgenda ? 'agenda' : 'grup';
       var pilih = ctx.arg[0] || '', atas = '', isi = '';
       var tabs = Bar.html('tampilan-followup', 'seg seg-penuh', [['agenda', 'Agenda', jmlAgenda], ['grup', 'Per grup', 0], ['tahap', 'Tahapan', 0], ['laporan', 'Laporan', 0]].map(function (x) {
@@ -445,7 +458,7 @@
         return;
       }
       if (st.v === 'agenda') {
-        isi = htmlAgenda({ telat: ag.telat.filter(cocok), kini: ag.kini.filter(cocok), nanti: ag.nanti.filter(cocok) }, pilih);
+        isi = htmlAgenda({ telat: ag.telat.filter(cocok), kini: ag.kini.filter(cocok), nanti: ag.nanti.filter(cocok) }, pilih); var mk = htmlMangkir(pilih, q); if (mk) isi = (ag.telat.length + ag.kini.length + ag.nanti.length ? isi : '') + mk;
       } else if (st.v === 'grup') {
         var dg = grupFu(semua);
         if (!st.grupBuka) { st.grupBuka = {}; if (dg[0]) st.grupBuka[dg[0].g.id] = 1; }
@@ -496,7 +509,7 @@
       }).join(''), { atr: 'role="group" aria-label="Tahapan follow up"' }) +
       (menunggu ? '<p class="pemberitahuan">' + ikon('hourglass') + 'Pengajuan ' + e(pj.id) + ' menunggu verifikasi Operational (' + e(U.waktu(pj.dibuat)) + ').</p>' : '') +
       (pj && pj.status === 'DITOLAK' ? '<p class="pemberitahuan">' + ikon('circle-x') + 'Pengajuan terakhir ditolak: ' + e(pj.catatan) + '</p>' : '') +
-      (ag && ag.status === 'AKTIF' ? '<p class="pemberitahuan ok">' + ikon('badge-check') + 'Aktif sebagai ' + e(U.jenisAnggota(ag.jenis)) + ' · ' + e(ag.kodeIti) + ' sejak ' + e(U.tgl(ag.tanggalAktif)) + '.</p>' : '') +
+      (ag && ag.status === 'AKTIF' ? '<p class="pemberitahuan ok">' + ikon('badge-check') + 'Aktif sebagai ' + e(U.jenisAnggota(ag.jenis)) + ' · ' + e(B.kodeAnggota(ag)) + ' sejak ' + e(U.tgl(ag.tanggalAktif)) + '.</p>' : '') +
       '<div class="grid-kartu dua" style="margin-top:16px">' +
       (bisaFu ? '<div class="ki"><div class="ki-kepala">' + ikon('notebook-pen') + '<h3>Catat follow up</h3></div>' + U.form([
         { k: 'tanggal', label: 'Tanggal', jenis: 'tanggal', nilai: B.hariIni(), lebar: 'l3' },

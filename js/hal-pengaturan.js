@@ -9,13 +9,15 @@
   var BAGIAN = [
     ['akun', 'Akun saya', 'user', SEMUA], ['pengguna', 'Pengguna & peran', 'users', OP], ['umum', 'Umum', 'settings', OP], ['beranda', 'Beranda & kalender', 'house', OP], ['pilihan', 'Daftar pilihan', 'list', OP],
     ['tampilan', 'Tampilan', 'palette', OP], ['peran', 'Aturan peran', 'shield', SEMUA], ['berkasgrup', 'Berkas grup', 'file-spreadsheet', OP], ['dokumen', 'Dokumen & template', 'file-text', ['OPERATIONAL', 'DIREKTUR']], ['pesan', 'Pesan & ulang tahun', 'message-circle', OP],
-    ['whatsapp', 'WhatsApp otomatis', 'phone', OP], ['keanggotaan', 'Keanggotaan & ID Card', 'id-card', OP], ['targetrm', 'Follow up & target RM', 'target', OP],
-    ['poin', 'Poin loyalitas', 'award', OP], ['majelis', 'Majelis & absensi', 'map-pin', OP], ['portal', 'Portal & formulir', 'globe', OP], ['perangkat', 'Data di perangkat', 'download', SEMUA]
+    ['whatsapp', 'WhatsApp otomatis', 'phone', OP], ['ultahwa', 'Ulang Tahun otomatis', 'cake', OP], ['keanggotaan', 'Keanggotaan', 'badge-check', OP], ['kartu', 'Kartu Anggota', 'id-card', OP], ['magiclink', 'Magic Link & NFC', 'nfc', OP], ['targetrm', 'Follow up & target RM', 'target', OP],
+    ['poin', 'Poin loyalitas', 'award', OP], ['klaim', 'Klaim poin', 'gift', OP], ['majelis', 'Majelis & absensi', 'map-pin', OP], ['portal', 'Portal & formulir', 'globe', OP], ['monitor', 'Peringatan Monitoring', 'bell', OP], ['perangkat', 'Data di perangkat', 'download', SEMUA]
   ];
   function boleh(b) { return b[3].indexOf(Sesi.peran()) > -1; }
   function simpanPengaturan(btn, data, form, pesan) {
     return MR.UI.kerja(btn, function () { return T('pengaturan.simpan', { data: data }); }, { form: form }).then(function (r) { MR.UI.toast(pesan || 'Pengaturan disimpan.', 'ok'); return r; });
   }
+
+  W.PengaturanUmum = { simpan: simpanPengaturan, poin: function (w) { poin(w); } };
 
   MR.Router.daftar('pengaturan', {
     judul: 'Pengaturan',
@@ -37,10 +39,11 @@
 
   function tampilBagian(ctx, id) {
     var w = ctx.el.querySelector('[data-isi]'); if (!w || !id) return;
-    var b = BAGIAN.filter(function (x) { return x[0] === id; })[0]; if (!b) return;
+    var b = BAGIAN.filter(function (x) { return x[0] === id; })[0]; if (!b) return; if (!boleh(b)) { b = BAGIAN.filter(boleh)[0]; id = b[0]; }      /* alamat diketik langsung untuk bagian di luar perannya */
     w.innerHTML = '<a class="btn kecil kembali-hp" href="#/pengaturan" style="margin-bottom:12px">' + ikon('arrow-left') + 'Pengaturan</a><h1 style="margin-bottom:6px">' + e(b[1]) + '</h1><div data-bagian></div>';
     var isi = w.querySelector('[data-bagian]');
-    ({ akun: akun, pengguna: pengguna, umum: umum, beranda: beranda, pilihan: pilihan, tampilan: tampilan, peran: peran, berkasgrup: berkasGrup, dokumen: dokumen, pesan: pesan, whatsapp: whatsapp, keanggotaan: keanggotaan, targetrm: targetRm, poin: poin, majelis: majelis, portal: portal, perangkat: perangkat })[id](isi, ctx);
+    ({ akun: akun, pengguna: pengguna, umum: umum, beranda: beranda, pilihan: pilihan, tampilan: tampilan, peran: peran, berkasgrup: berkasGrup, dokumen: dokumen, pesan: pesan, whatsapp: whatsapp, keanggotaan: keanggotaan, targetrm: targetRm, poin: poin, majelis: majelis, portal: portal, perangkat: perangkat,
+      kartu: Atur.kartu, ultahwa: Atur.ultahWa, magiclink: Atur.magicLink, klaim: Atur.klaim, monitor: Atur.monitor })[id](isi, ctx);
   }
 
   /* ---------------- akun ---------------- */
@@ -85,7 +88,7 @@
     var m = MR.UI.modal({ judul: u ? 'Ubah pengguna' : 'Tambah pengguna', sempit: true, isi: U.form([
       { k: 'username', label: 'Username', wajib: true, mati: !!u, bantu: 'Huruf kecil, angka, titik, atau garis bawah (3–24 karakter).' },
       { k: 'nama', label: 'Nama lengkap', wajib: true },
-      { k: 'peran', label: 'Peran', jenis: 'pilih', opsi: [['OPERATIONAL', 'Operational'], ['RM', 'Relationship Manager'], ['DIREKTUR', 'Direktur']], kosong: false, wajib: true }], u || { peran: 'OPERATIONAL' }),
+      { k: 'peran', label: 'Peran', jenis: 'pilih', opsi: [['OPERATIONAL', 'Operational'], ['RM', 'Relationship Manager'], ['DIREKTUR', 'Direktur'], ['PANITIA', 'Panitia (hanya Meja Resepsionis)']], kosong: false, wajib: true }], u || { peran: 'OPERATIONAL' }),
       kaki: '<button type="button" class="btn" data-tutup>Batal</button><button type="button" class="btn primer" data-ok>Simpan</button>' });
     var f = m.el.querySelector('form');
     m.el.querySelector('[data-ok]').onclick = function () {
@@ -322,6 +325,7 @@
       }).join('') + '</tbody></table></div></div>' +
       '<div class="ki" style="margin-top:16px"><div class="ki-kepala">' + ikon('info') + '<h3>Catatan</h3></div>' +
       '<ul class="daftar-titik"><li><b>Anggota</b> hanya masuk lewat Portal Anggota di HP masing-masing: melihat kartu, poin, dan riwayatnya sendiri.</li>' +
+      '<li><b>Panitia</b> hanya membuka Meja Resepsionis. Agenda mana yang bisa dibuka dan apakah nomor HP disamarkan diatur di <a class="tautan" href="#/pengaturan/majelis">Majelis &amp; absensi</a>.</li>' +
       '<li>Halaman Absensi dan Formulir Travelpreneur terbuka tanpa akun, tetapi hanya bisa mengirim data, tidak membacanya.</li>' +
       '<li>Setiap penghapusan permanen tercatat di <a class="tautan" href="#/log">Log Aktivitas</a> beserta isi datanya.</li></ul></div>';
   }
@@ -376,7 +380,7 @@
   }
 
   /* ---------------- dokumen: susunan (diatur di aplikasi) + template Google Docs ---------------- */
-  var DOK_JENIS = [['LEMBAR_PROFIL', 'profil', 'Lembar Profil'], ['LEMBAR_GRUP', 'grup', 'Lembar Grup'], ['LAPORAN_FU', 'followup', 'Laporan Follow Up']];
+  var DOK_JENIS = [['LEMBAR_PROFIL', 'profil', 'Lembar Profil'], ['LEMBAR_GRUP', 'grup', 'Lembar Grup'], ['LAPORAN_FU', 'followup', 'Laporan Follow Up'], ['LAPORAN_HADIR', 'kehadiran', 'Laporan Kehadiran']];
   function dokumen(w, ctx) {
     var op = Sesi.op(), aset = Data.pengaturanJson('aset', {}) || {}, peta = Data.pengaturanJson('petaSiskopatuh', {}) || {};
     var st = ctx && ctx.st ? ctx.st : {};
@@ -537,12 +541,12 @@
         { k: 'atasNama', label: 'Atas nama', nilai: rt.atasNama || '', ph: 'PT Ibadurrahman Tur Indonesia', lebar: 'l2' },
         { k: 'daftarLuarAktif', jenis: 'saklar', label: 'Formulir pendaftar luar', teks: 'Formulir Shahib Travelpreneur dibuka untuk umum', nilai: a.daftarLuarAktif !== false ? 'YA' : '' }
       ]).replace('<form', '<form data-bagian-form="biaya"') + '</div>' +
-      '<div class="ki" style="margin-top:14px"><div class="ki-kepala">' + ikon('id-card') + '<h3>ID Card</h3></div><div class="atur-kartu"><div>' + U.form([
+      '<div class="ki" style="margin-top:14px"><div class="ki-kepala">' + ikon('id-card') + '<h3>ID Card desain bawaan</h3></div><p class="redup teks-kecil" style="margin-bottom:10px">Dipakai selama template 85×54 mm di <a class="tautan" href="#/pengaturan/kartu">Kartu Anggota</a> belum diunggah.</p><div class="atur-kartu"><div>' + U.form([
         { k: 'kode', label: 'Kode di sisi belakang', jenis: 'pilih', kosong: false, opsi: [['QR', 'QR code'], ['BARCODE', 'Barcode (Code 128)']], nilai: a.kartu.kode, bantu: 'Dipindai petugas untuk absensi Majelis Taklim Ibadurrahman. Keduanya bisa dibaca kamera HP; barcode juga cocok untuk alat pemindai.' },
         { k: 'catatan', label: 'Catatan di sisi belakang', jenis: 'area', baris: 3, maks: 220, nilai: a.kartu.catatan }
       ]).replace('<form', '<form data-bagian-form="kartu"') + '</div><div class="kartu-id mini" data-contoh></div></div></div>' +
       '<button type="button" class="btn primer" style="margin-top:14px" data-s="simpan">' + ikon('save') + 'Simpan aturan keanggotaan</button>';
-    var contoh = function () { var f = w.querySelector('[data-bagian-form=kartu]'), d = U.bacaForm(f); Kartu.pratinjau(w.querySelector('[data-contoh]'), { nama: 'Jamaah Contoh Satu', jenis: 'MEMBERSHIP', kodeIti: 'ITI00001', tanggalAktif: B.hariIni(), kode: d.kode, catatan: d.catatan }).catch(function () { }); };
+    var contoh = function () { var f = w.querySelector('[data-bagian-form=kartu]'), d = U.bacaForm(f); Kartu.pratinjau(w.querySelector('[data-contoh]'), { nama: 'Jamaah Contoh Satu', jenis: 'MEMBERSHIP', kodeIti: 'ITI-SM-00001', isiQr: 'ITI-SM-00001-AB12', bawaan: true, tanggalAktif: B.hariIni(), kode: d.kode, catatan: d.catatan }).catch(function () { }); };
     contoh();
     w.querySelector('[data-bagian-form=kartu]').addEventListener('change', contoh);
     var inpB = w.querySelector('[name=biaya]'); inpB.setAttribute('inputmode', 'numeric');
@@ -605,7 +609,7 @@
   /* Poin loyalitas. Bagian Menabung selalu mengikuti aturan yang sedang berlaku, jadi perubahannya langsung menghitung ulang. */
   function poin(w) {
     var a = Majelis.aturanPoin(), rp = function (v) { return +String(v).replace(/\D/g, '') || 0; };
-    w.innerHTML = '<p class="redup" style="margin-bottom:14px">Poin aktif hanya untuk anggota. Taburah, DP, Alumni, dan Taklim yang belum aktivasi mendapat catatan poin kehadiran (tertahan) yang menjadi aktif saat menjadi anggota.</p>' +
+    w.innerHTML = '<p class="redup" style="margin-bottom:14px">Poin aktif hanya untuk anggota. Taburah, DP, Alumni, dan Taklim yang belum aktivasi mendapat catatan poin kehadiran (tertahan) yang menjadi aktif saat menjadi anggota; begitu juga poin dari setoran sebelum menjadi anggota.</p>' +
       '<div class="ki"><div class="ki-kepala">' + ikon('award') + '<h3>Nilai poin</h3></div>' + U.form([
         { k: 'hadir', label: 'Hadir majelis', jenis: 'angka', nilai: a.hadir, lebar: 'l2', bantu: 'Tiap absensi yang sah.' },
         { k: 'referal', label: 'Referal', jenis: 'angka', nilai: a.referal, lebar: 'l2', bantu: 'Tiap jamaah yang diajak, setelah ia berangkat.' },
@@ -617,6 +621,14 @@
         { k: 'menabung', label: 'Poin per kelipatan', jenis: 'angka', nilai: a.menabung, lebar: 'l2', bantu: 'Isi 0 untuk mematikan poin menabung.' },
         { k: 'tabunganDasar', label: 'Setoran yang dihitung', jenis: 'pilih', kosong: false, opsi: [['SEMUA', 'Semua setoran tabungan'], ['ANGGOTA', 'Sejak menjadi anggota']], nilai: a.tabunganDasar, lebar: 'l2', bantu: 'DP tidak dihitung.' }
       ]).replace('<form class="form"', '<form class="form rata" data-menabung') + '<p class="pemberitahuan" style="margin-top:12px" data-contoh></p></div>' +
+      '<div class="ki" style="margin-top:14px"><div class="ki-kepala">' + ikon('sliders-horizontal') + '<h3>Pengali kategori</h3></div>' + U.form([
+        { k: 'pm', label: 'Shahib Membership ×', nilai: a.pengali.MEMBERSHIP, lebar: 'l3', bantu: 'Mis. 1 = poin normal.' }, { k: 'pt', label: 'Shahib Travelpreneur ×', nilai: a.pengali.TRAVELPRENEUR, lebar: 'l3', bantu: 'Mis. 2 = poin dua kali lipat.' }
+      ]).replace('<form class="form"', '<form class="form rata" data-pengali') + '<p class="redup teks-kecil" style="margin-top:10px">Berlaku untuk poin kehadiran, menabung, referal, dan repeat order. Poin tugas mengikuti nilai di tiap tugas.</p></div>' +
+      '<div class="ki" style="margin-top:14px"><div class="ki-kepala">' + ikon('clock') + '<h3>Poin hangus</h3></div>' + U.form([
+        { k: 'hg', label: 'Masa berlaku poin', jenis: 'saklar', teks: 'Poin hangus bila tidak dipakai', nilai: a.hangus.aktif, lebar: 'l3' }, { k: 'hb', label: 'Hangus setelah (bulan)', jenis: 'angka', nilai: a.hangus.bulan, lebar: 'l3', bantu: 'Dihitung sejak poin diperoleh.' }
+      ]).replace('<form class="form"', '<form class="form rata" data-hangus') + '<p class="redup teks-kecil" style="margin-top:10px">Poin terlama terpakai dulu, dan anggota diberi tahu di portal 30 hari sebelumnya. Saat pertama dinyalakan, masa berlaku dihitung dari hari itu, jadi poin lama tidak langsung hangus.' + (a.hangus.aktif && a.hangus.mulai ? ' Aktif sejak ' + e(B.fmtTanggal(a.hangus.mulai)) + '.' : '') + '</p></div>' +
+      '<div class="ki" style="margin-top:14px"><div class="ki-kepala">' + ikon('trophy') + '<h3>Periode leaderboard</h3><button type="button" class="btn kecil" style="margin-left:auto" data-s="pr-tambah">' + ikon('plus', 'kecil') + 'Periode</button></div><p class="redup teks-kecil" style="margin-bottom:10px">"Selama ini", "Bulan ini", dan "Tahun ini" selalu ada. Tambahkan periode sendiri, misalnya lomba Ramadan. Di periode itu peringkat mulai dari nol; saldo poin tidak berubah.</p><div class="tumpuk-8" data-periode></div>' +
+      U.form([{ k: 'papan', label: 'Periode yang tampil di portal', jenis: 'pilih', kosong: false, opsi: [], lebar: 'l3' }]).replace('<form class="form"', '<form class="form" style="margin-top:12px" data-papan') + '</div>' +
       '<div class="baris bungkus" style="margin-top:14px"><button type="button" class="btn primer" data-s="simpan">' + ikon('save') + 'Simpan</button><button type="button" class="btn" data-s="hitung">' + ikon('refresh-cw') + 'Hitung ulang poin sekarang</button></div>';
     var f1 = w.querySelector('[data-nilai]'), f2 = w.querySelector('[data-menabung]'), m = f2.querySelector('[name=tabunganKelipatan]');
     m.setAttribute('inputmode', 'numeric');
@@ -626,14 +638,28 @@
     }
     m.addEventListener('input', function () { var d = rp(m.value); m.value = d ? d.toLocaleString('id-ID') : ''; });
     f2.addEventListener('input', contoh); contoh();
+    var f3 = w.querySelector('[data-pengali]'), f4 = w.querySelector('[data-hangus]'), f5 = w.querySelector('[data-papan]'), wp = w.querySelector('[data-periode]'), pr = (a.periode || []).map(function (x) { return Object.assign({}, x); });
+    [f3.pm, f3.pt].forEach(function (i) { i.setAttribute('inputmode', 'decimal'); });
+    function bacaPr() { wp.querySelectorAll('[data-pr]').forEach(function (r) { var x = pr[+r.getAttribute('data-pr')]; ['nama', 'dari', 'sampai'].forEach(function (k) { x[k] = r.querySelector('[data-k=' + k + ']').value.trim(); }); }); }
+    function gambarPr() {
+      wp.innerHTML = pr.length ? pr.map(function (x, i) { return '<div class="baris-periode" data-pr="' + i + '"><input class="inp" data-k="nama" maxlength="60" placeholder="Nama periode, mis. Ramadan 1448 H" value="' + e(x.nama) + '" aria-label="Nama periode"><input class="inp" type="date" data-k="dari" value="' + e(x.dari) + '" aria-label="Mulai"><input class="inp" type="date" data-k="sampai" value="' + e(x.sampai) + '" aria-label="Sampai"><button type="button" class="btn kecil ikon bahaya" data-s="pr-hapus" aria-label="Hapus periode">' + ikon('trash-2', 'kecil') + '</button></div>'; }).join('') : '<p class="redup teks-kecil">Belum ada periode buatan sendiri.</p>';
+      var pil = f5.papan.value || a.papan; f5.papan.innerHTML = [['semua', 'Selama ini'], ['bulan', 'Bulan ini'], ['tahun', 'Tahun ini']].concat(pr.filter(function (x) { return x.nama; }).map(function (x) { return [x.id, x.nama]; })).map(function (o) { return '<option value="' + e(o[0]) + '"' + (o[0] === pil ? ' selected' : '') + '>' + e(o[1]) + '</option>'; }).join('');
+    }
+    gambarPr();
     function hitung(b) { return MR.UI.kerja(b, function () { return T('poin.hitung', {}); }).then(function (r) { MR.UI.toast(r.jumlah ? r.jumlah + ' perubahan poin.' : 'Poin sudah sesuai aturan.', 'ok'); }); }
     w.onclick = function (ev) {
       var b = ev.target.closest('[data-s]'); if (!b) return;
       if (b.dataset.s === 'hitung') { hitung(b).catch(function () { }); return; }
+      if (b.dataset.s === 'pr-tambah') { bacaPr(); pr.push({ id: 'p' + Date.now().toString(36), nama: '', dari: B.hariIni(), sampai: B.tambahBulan(B.hariIni(), 1) }); gambarPr(); wp.lastElementChild.querySelector('input').focus(); return; }
+      if (b.dataset.s === 'pr-hapus') { bacaPr(); pr.splice(+b.closest('[data-pr]').getAttribute('data-pr'), 1); gambarPr(); return; }
       var d = U.bacaForm(f1), t = U.bacaForm(f2), lama = Majelis.aturanPoin();
       var v = { hadir: +d.hadir || 0, referal: +d.referal || 0, repeat: +d.repeat || 0, menabung: +t.menabung || 0, tabunganKelipatan: rp(t.tabunganKelipatan), tabunganDasar: t.tabunganDasar };
+      var k = U.bacaForm(f3), h = U.bacaForm(f4), des = function (x) { return Number(String(x).replace(',', '.')); }, salahK = {}; bacaPr();
+      ['pm', 'pt'].forEach(function (x) { if (k[x] === '' || !(des(k[x]) >= 0 && des(k[x]) <= 10)) salahK[x] = 'Angka 0 sampai 10.'; }); if (Object.keys(salahK).length) { MR.UI.tandaiGalat(f3, salahK); return; }
+      if (pr.some(function (x) { return !x.nama || !x.dari || !x.sampai || x.dari > x.sampai; })) { MR.UI.toast('Lengkapi nama dan tanggal tiap periode (tanggal awal sebelum tanggal akhir).', 'warn'); return; }
+      v.pengali = { MEMBERSHIP: des(k.pm), TRAVELPRENEUR: des(k.pt) }; v.hangus = { aktif: h.hg === 'YA', bulan: +h.hb || 12 }; v.periode = pr; v.papan = f5.papan.value || 'semua';
       if (v.tabunganKelipatan < 1000) { MR.UI.tandaiGalat(f2, { tabunganKelipatan: 'Kelipatan minimal Rp1.000.' }); return; }
-      var ubah = ['menabung', 'tabunganKelipatan', 'tabunganDasar'].some(function (k) { return String(v[k]) !== String(lama[k]); });
+      var ubah = ['menabung', 'tabunganKelipatan', 'tabunganDasar'].some(function (k) { return String(v[k]) !== String(lama[k]); }) || JSON.stringify(v.pengali) !== JSON.stringify({ MEMBERSHIP: +lama.pengali.MEMBERSHIP, TRAVELPRENEUR: +lama.pengali.TRAVELPRENEUR });
       (ubah ? MR.UI.konfirmasi({ judul: 'Hitung ulang poin menabung?', pesan: 'Aturan menabung berubah. Poin menabung semua anggota akan dihitung ulang memakai aturan baru, termasuk dari setoran yang sudah tercatat.', ok: 'Simpan & hitung ulang' }) : Promise.resolve(true)).then(function (ya) {
         if (!ya) return;
         return simpanPengaturan(b, { poin: v }, f2, 'Aturan poin disimpan.').then(function () { if (ubah) return hitung(b); });
@@ -641,19 +667,25 @@
     };
   }
   function majelis(w) {
-    var a = Data.pengaturanJson('majelis', {}) || {}, lok = Array.isArray(a.lokasi) ? a.lokasi.slice() : [];
+    var a = Data.pengaturanJson('majelis', {}) || {}, lok = Array.isArray(a.lokasi) ? a.lokasi.slice() : [], pn = Object.assign({ sebelum: 1, sesudah: 1, samarHp: true }, a.panitia || {});
     function gambar() {
       w.innerHTML = '<p class="redup" style="margin-bottom:14px">Radius bawaan dan titik lokasi yang sering dipakai. Saat membuat agenda, pilih nama tempat agar titik lokasinya terisi otomatis.</p>' +
         '<div class="ki">' + U.form([{ k: 'radius', label: 'Radius bawaan (meter)', jenis: 'angka', nilai: a.radius || 100, lebar: 'l3', bantu: 'Peserta harus berada dalam radius ini saat absen mandiri.' }]).replace('<form', '<form data-radius') + '</div>' +
         '<div class="ki" style="margin-top:14px"><div class="ki-kepala">' + ikon('map-pin') + '<h3>Titik lokasi tersimpan</h3><button type="button" class="btn kecil" style="margin-left:auto" data-s="tambah">' + ikon('plus', 'kecil') + 'Tambah</button></div>' +
         (lok.length ? lok.map(function (l, i) { return '<div class="arsip-baris"><span class="tanda-ada">' + ikon('map-pin', 'kecil') + '</span><div class="tumbuh"><b>' + e(l.nama) + '</b><br><small class="redup">' + e((+l.lat).toFixed(6) + ', ' + (+l.lng).toFixed(6)) + '</small></div>' +
           '<a class="btn kecil ikon" target="_blank" rel="noopener" href="https://www.google.com/maps?q=' + e(l.lat) + ',' + e(l.lng) + '" aria-label="Buka peta">' + ikon('external-link', 'kecil') + '</a><button type="button" class="btn kecil ikon" data-s="hapus" data-i="' + i + '" aria-label="Hapus">' + ikon('trash-2', 'kecil') + '</button></div>'; }).join('') : '<p class="redup">Belum ada titik lokasi.</p>') + '</div>' +
+        '<div class="ki" style="margin-top:14px"><div class="ki-kepala">' + ikon('scan-line') + '<h3>Akses Panitia di Meja Resepsionis</h3></div>' + U.form([
+          { k: 'sebelum', label: 'Agenda yang sudah lewat (hari)', jenis: 'angka', nilai: pn.sebelum, lebar: 'l3', bantu: '1 = bisa membuka agenda kemarin. 0 = tidak bisa.' },
+          { k: 'sesudah', label: 'Agenda yang akan datang (hari)', jenis: 'angka', nilai: pn.sesudah, lebar: 'l3', bantu: '1 = bisa membuka agenda besok. 0 = tidak bisa.' },
+          { k: 'samarHp', label: 'Nomor HP', jenis: 'saklar', teks: 'Samarkan nomor HP saat mencari nama (0812••••890)', nilai: pn.samarHp }
+        ]).replace('<form', '<form data-panitia') + '<p class="redup teks-kecil" style="margin-top:10px">Agenda hari ini selalu bisa dibuka. Batas hari hanya untuk Panitia; Operational bebas membuka semua agenda.</p></div>' +
         '<button type="button" class="btn primer" style="margin-top:14px" data-s="simpan">' + ikon('save') + 'Simpan</button>';
     }
     gambar();
     w.onclick = function (ev) {
       var b = ev.target.closest('[data-s]'); if (!b) return;
       a.radius = +U.bacaForm(w.querySelector('[data-radius]')).radius || a.radius;
+      var fp = w.querySelector('[data-panitia]'), dp = U.bacaForm(fp); pn = { sebelum: dp.sebelum, sesudah: dp.sesudah, samarHp: dp.samarHp === 'YA' };
       if (b.dataset.s === 'hapus') { lok.splice(+b.dataset.i, 1); gambar(); return; }
       if (b.dataset.s === 'tambah') {
         var m = MR.UI.modal({ judul: 'Titik lokasi', sempit: true, isi: U.form([{ k: 'nama', label: 'Nama tempat', wajib: true, ph: 'Masjid Ibadurrahman' }, { k: 'koordinat', label: 'Lintang, bujur', ph: '-8.1201, 113.7442 atau tautan Google Maps', wajib: true }]) + '<button type="button" class="btn lebar-penuh" style="margin-top:10px" data-gps>' + ikon('locate-fixed') + 'Pakai lokasi saya sekarang</button>',
@@ -668,14 +700,16 @@
         };
         return;
       }
-      simpanPengaturan(b, { majelis: { radius: a.radius, lokasi: lok } }, w.querySelector('[data-radius]'), 'Pengaturan majelis disimpan.').catch(function () { });
+      var salah = {}; ['sebelum', 'sesudah'].forEach(function (k) { var n = Number(pn[k]); if (String(pn[k]).trim() === '' || !(n >= 0 && n <= 365)) salah[k] = 'Isi 0 sampai 365.'; });
+      if (Object.keys(salah).length) { MR.UI.tandaiGalat(fp, salah); return; }
+      simpanPengaturan(b, { majelis: { radius: a.radius, lokasi: lok, panitia: pn } }, w.querySelector('[data-radius]'), 'Pengaturan majelis disimpan.').catch(function () { });
     };
   }
   function portal(w) {
     var basis = Keanggotaan.basisUrl(), a = Keanggotaan.aturan();
     var item = [['Portal Anggota', basis + 'portal/', 'Anggota dan agen masuk dengan nomor HP. Akun dibuat di rincian anggota (tab Keanggotaan & poin).', 'smartphone'],
       ['Formulir Shahib Travelpreneur', basis + 'daftar/', a.daftarLuarAktif !== false ? 'Bagikan ke calon Travelpreneur. Pengajuan masuk ke menu Verifikasi.' : 'Formulir sedang ditutup (Pengaturan → Keanggotaan).', 'globe'],
-      ['Halaman Absensi', basis + 'absen/', 'Dibuka lewat QR tiap agenda (menu Majelis dan Poin → QR absensi). Tidak perlu dibagikan langsung.', 'map-pin']];
+      ['Halaman Absensi', basis + 'absen/', 'Dibuka lewat QR tiap agenda (menu Agenda → QR absensi). Tidak perlu dibagikan langsung.', 'map-pin']];
     w.innerHTML = '<p class="redup" style="margin-bottom:14px">Tiga halaman untuk anggota dan publik, berada di alamat GitHub Pages yang sama dengan App Kantor.</p>' + item.map(function (x, i) {
       return '<div class="ki" style="margin-bottom:12px"><div class="ki-kepala">' + ikon(x[3]) + '<h3>' + e(x[0]) + '</h3></div><p class="redup teks-kecil" style="margin-bottom:10px">' + e(x[2]) + '</p>' +
         '<div class="cari"><span>' + ikon('link') + '</span><input readonly value="' + e(x[1]) + '" aria-label="Alamat ' + e(x[0]) + '"></div>' +

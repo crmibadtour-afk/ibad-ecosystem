@@ -9,7 +9,8 @@
   'use strict';
   var AW = 'ibad_';
   var KUNCI = { Profil: 'id', Grup: 'id', Peserta: 'id', Hubungan: 'id', PerluDicek: 'id', Pengguna: 'username', Pengaturan: 'kunci', TugasSelesai: 'kunci', Impor: 'id',
-    Anggota: 'kodeIti', Pengajuan: 'id', Setoran: 'id', FollowUp: 'id', Agenda: 'id', Kehadiran: 'id', Poin: 'id', AkunPortal: 'profilId', Prospek: 'id' };
+    Anggota: 'kodeIti', Pengajuan: 'id', Setoran: 'id', FollowUp: 'id', Agenda: 'id', Kehadiran: 'id', Poin: 'id', AkunPortal: 'profilId', Prospek: 'id',
+    TautanPortal: 'profilId', Tugas: 'id', TugasKirim: 'id', Materi: 'id', Hadiah: 'id', Klaim: 'id' };
   var TABEL = Object.keys(KUNCI);
 
   /* ---------------- sesi ---------------- */
@@ -39,7 +40,7 @@
   function galat(kode, pesan, fields) { var e = new Error(pesan); e.code = kode; if (fields) e.fields = fields; return e; }
   function panggil(action, payload, o) {
     o = o || {};
-    var tulis = !/^(sync\.|berkas\.daftar|berkas\.ambil|berkas\.terbaru|foto\.|log\.|kontak\.muat|aset\.ambil|dokumen\.template|rahasia\.status|auth\.saya)/.test(action);
+    var tulis = !/^(sync\.|berkas\.daftar|berkas\.ambil|berkas\.terbaru|foto\.|log\.|kontak\.muat|aset\.ambil|dokumen\.template|rahasia\.status|auth\.saya|poin\.papan|majelis\.mangkir|resepsi\.(data|cari)|ultahWa\.info|wa\.riwayat|kode\.pratinjau|aktivitas\.|monitor\.status|media\.ambil)/.test(action);
     var kunci = !tulis ? action + '|' + JSON.stringify(payload || {}) : '';
     if (kunci && _jalan[kunci]) return _jalan[kunci];
     if (!konfigSiap()) return Promise.reject(galat('KONFIG', 'Konfigurasi belum lengkap: alamat server di js/config.js belum diisi URL /exec dari Apps Script.'));
@@ -178,10 +179,18 @@
     if (d.setoran) terapkan('Setoran', d.setoran);
     if (d.followup) terapkan('FollowUp', d.followup);
     if (d.agenda) terapkan('Agenda', d.agenda);
+    if (d.agenda && d.lain) terapkan('Agenda', d.lain);
     if (d.kehadiran) terapkan('Kehadiran', d.kehadiran);
     if (d.poin && d.poin.length) terapkan('Poin', d.poin);
     if (d.akunPortal) terapkan('AkunPortal', d.akunPortal);
     if (d.prospek) terapkan('Prospek', d.prospek);
+    if (d.tautanPortal) terapkan('TautanPortal', d.tautanPortal);
+    if (d.hapus && typeof d.hapus === 'object') Object.keys(d.hapus).forEach(function (t) { if (DB.t[t]) buang(t, d.hapus[t]); });
+    if (d.tugasPoin) terapkan('Tugas', d.tugasPoin);
+    if (d.tugasKirim) terapkan('TugasKirim', d.tugasKirim);
+    if (d.materi) terapkan('Materi', d.materi);
+    if (d.hadiah) terapkan('Hadiah', d.hadiah);
+    if (d.klaim) terapkan('Klaim', d.klaim);
     return d;
   }
 
@@ -262,13 +271,15 @@
         .sort(function (a, b) { return a.tanggal < b.tanggal ? 1 : a.tanggal > b.tanggal ? -1 : 0; });
       var mendatang = null, terakhir = null;
       riw.forEach(function (r) { if (r.tanggal >= hari) { if (!mendatang || r.tanggal < mendatang.tanggal) mendatang = r; } else if (!terakhir) terakhir = r; });
-      var label = B.labelProfil(p, riw, hari), ag = agt.get(p.id) || null;
-      if (ag && ag.status === 'AKTIF') label.push(ag.jenis === 'TRAVELPRENEUR' ? 'TRAVELPRENEUR' : 'MEMBERSHIP');
+      var ag = agt.get(p.id) || null, label = B.labelAnggota(B.labelProfil(p, riw, hari), ag);
+      /* kelengkapan mengikuti keperluan orangnya (Taklim, DP/Taburah/Agen, atau sudah masuk grup) */
+      var perlu = B.kebutuhan(p, pesertaProfil.has(p.id));
+      p.skor = B.hitungSkor(p, perlu); p.statusData = B.statusData(p, (cek.get(p.id) || []).length, perlu);
       var paspor = B.cekPaspor(p, mendatang ? mendatang.tanggal : null, batas);
       info.set(p.id, {
-        riwayat: riw, mendatang: mendatang, terakhir: terakhir || mendatang, label: label, paspor: paspor, anggota: ag,
+        riwayat: riw, mendatang: mendatang, terakhir: terakhir || mendatang, label: label, paspor: paspor, anggota: ag, perlu: perlu,
         kali: riw.filter(function (r) { return r.peran === 'JAMAAH'; }).length,
-        cari: (B.normTeks(p.nama) + ' ' + p.id + ' ' + (p.nik || '') + ' ' + (p.paspor || '') + ' ' + (p.hp || '') + ' ' + B.hp62(p.hp) + ' ' + (ag ? ag.kodeIti : '')).toUpperCase()
+        cari: (B.normTeks(p.nama) + ' ' + p.id + ' ' + (p.nik || '') + ' ' + (p.paspor || '') + ' ' + (p.hp || '') + ' ' + B.hp62(p.hp) + ' ' + (ag ? [B.kodeAnggota(ag), ag.kodeIti, ag.kodeLama, ag.nomorLama].join(' ') : '')).toUpperCase()
       });
     });
     _turunan = { versi: DB.versi, hari: hari, pesertaProfil: pesertaProfil, pesertaGrup: pesertaGrup, hub: hub, cek: cek, diajak: diajak, info: info, batasPaspor: batas, agt: agt };
@@ -282,10 +293,10 @@
     function dorong(m, k, v) { (m.get(k) || m.set(k, []).get(k)).push(v); }
     DB.t.Poin.forEach(function (x) {
       if (x.status === 'BATAL') return;
-      var o = poin.get(x.profilId) || poin.set(x.profilId, { aktif: 0, tertahan: 0, list: [] }).get(x.profilId);
-      if (x.status === 'AKTIF') o.aktif += +x.jumlah || 0; else o.tertahan += +x.jumlah || 0;
-      o.list.push(x);
+      (poin.get(x.profilId) || poin.set(x.profilId, { list: [] }).get(x.profilId)).list.push(x);
     });
+    var agt = T().agt, hangus = (pengaturanJson('poin', {}) || {}).hangus;
+    poin.forEach(function (o, pid) { var a = agt.get(pid); Object.assign(o, Bersama.ringkasPoin(o.list, a ? a.status : '', Bersama.hariIni(), hangus)); });
     var fuProspek = new Map();
     DB.t.FollowUp.forEach(function (x) { if (x.prospekId) dorong(fuProspek, x.prospekId, x); else dorong(fu, x.profilId, x); });
     var urutBaru = function (a) { a.sort(function (x, y) { return (x.tanggal + x.dibuat) < (y.tanggal + y.dibuat) ? 1 : -1; }); };
@@ -293,10 +304,12 @@
     DB.t.Setoran.forEach(function (x) { dorong(setoran, x.profilId, x); });
     setoran.forEach(function (a) { a.sort(function (x, y) { return x.tanggal < y.tanggal ? 1 : -1; }); });
     DB.t.Kehadiran.forEach(function (x) { dorong(hadir, x.agendaId, x); if (x.profilId && x.status === 'SAH') dorong(hadirProfil, x.profilId, x); });
+    var tglAgenda = {}; DB.t.Agenda.forEach(function (a) { tglAgenda[a.id] = a.tanggal; });
+    var mulaiMajelis = Bersama.pesertaMajelis(DB.t.Profil, DB.t.Anggota, DB.t.Kehadiran, tglAgenda);
     DB.t.Pengajuan.forEach(function (x) { if (x.status === 'MENUNGGU') pjMenunggu.push(x); if (x.profilId) dorong(pjProfil, x.profilId, x); });
     pjProfil.forEach(function (a) { a.sort(function (x, y) { return x.dibuat < y.dibuat ? 1 : -1; }); });
     pjMenunggu.sort(function (a, b) { return a.dibuat < b.dibuat ? -1 : 1; });
-    _layanan = { versi: DB.versi, poin: poin, fu: fu, fuProspek: fuProspek, setoran: setoran, hadir: hadir, hadirProfil: hadirProfil, pjMenunggu: pjMenunggu, pjProfil: pjProfil };
+    _layanan = { versi: DB.versi, poin: poin, fu: fu, fuProspek: fuProspek, setoran: setoran, hadir: hadir, hadirProfil: hadirProfil, mulaiMajelis: mulaiMajelis, pjMenunggu: pjMenunggu, pjProfil: pjProfil };
     return _layanan;
   }
   function pengaturan(k) { var r = DB.t.Pengaturan.get(k); return r ? r.nilai : ''; }
@@ -346,5 +359,5 @@
     sinkron: sinkron, Pengulang: Pengulang, T: T, L: L, pengaturan: pengaturan, pengaturanJson: pengaturanJson, batasTugas: batasTugas, KUNCI: KUNCI };
   W.Foto = Foto;
   /* tulis ke server lalu terapkan baris yang dikembalikan ke replika */
-  W.T = function (action, payload, o) { return panggil(action, payload, o).then(terapkanRespons); };
+  W.T = function (action, payload, o) { return panggil(action, payload, o).then(function (d) { terapkanRespons(d); if (W.App && App.saatData) setTimeout(App.saatData, 0); return d; }); };   /* angka di menu ikut menyesuaikan */
 })(window);

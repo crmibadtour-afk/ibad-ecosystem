@@ -9,7 +9,7 @@
   var FormProfil = {
     defs: function (p) {
       var pil = Data.pengaturanJson('pilihan', {}) || {};
-      var staf = Array.from(DB.t.Pengguna.values()).filter(function (u) { return u.aktif === 'YA'; }).map(function (u) { return [u.username, u.nama + ' (' + U.namaPeran(u.peran) + ')']; });
+      var staf = Array.from(DB.t.Pengguna.values()).filter(function (u) { return u.aktif === 'YA' && u.peran !== 'PANITIA'; }).map(function (u) { return [u.username, u.nama + ' (' + U.namaPeran(u.peran) + ')']; });
       return [
         { bagian: 'Identitas', ikon: 'user' },
         { k: 'nama', label: 'Nama lengkap (sesuai paspor)', wajib: true, lebar: 'l4' },
@@ -25,7 +25,7 @@
         { k: 'alamat', label: 'Alamat lengkap', jenis: 'area', baris: 2 },
         { k: 'kabupaten', label: 'Kabupaten/Kota', lebar: 'l3', bantu: 'Kosongkan untuk diisi otomatis dari alamat/NIK.' },
         { k: 'provinsi', label: 'Provinsi', lebar: 'l3' },
-        { bagian: 'Paspor', ikon: 'plane' },
+        { bagian: 'Paspor', ikon: 'plane', lipat: 'Isi bila sudah punya', buka: !!(p && (p.paspor || (Data.T().pesertaProfil.get(p.id) || []).length)) },
         { k: 'paspor', label: 'Nomor paspor', lebar: 'l3', ph: 'Mis. X5842387' },
         { k: 'pasporKota', label: 'Kota terbit', lebar: 'l3' },
         { k: 'pasporTerbit', label: 'Tanggal terbit', jenis: 'tanggal', lebar: 'l3' },
@@ -40,6 +40,7 @@
         { k: 'anggotaMajelis', label: 'Majelis Taklim', jenis: 'saklar', teks: 'Terdaftar di Majelis Taklim Ibadurrahman', lebar: 'l3' },
         { k: 'pj', label: 'Penanggung jawab', jenis: 'pilih', opsi: staf, lebar: 'l3' },
         { k: 'diajakOleh', label: 'Diajak oleh', jenis: 'teks', ph: 'ID profil, mis. JMH-0012', lebar: 'l3', bantu: 'Ketuk "Cari" untuk memilih dari database.' },
+        { k: 'optOut', label: 'Pesan WhatsApp otomatis', jenis: 'saklar', teks: 'Jangan kirim pesan otomatis', lebar: 'l3', bantu: 'Untuk yang tidak bersedia menerima ucapan otomatis.' },
         { k: 'catatan', label: 'Catatan', jenis: 'area', baris: 2 }
       ];
     },
@@ -69,7 +70,7 @@
         });
         m.el.querySelector('[data-simpan]').onclick = function () {
           var d = U.bacaForm(f);
-          d.anggotaMajelis = d.anggotaMajelis === 'YA' ? 'YA' : '';
+          d.anggotaMajelis = d.anggotaMajelis === 'YA' ? 'YA' : ''; d.optOut = d.optOut === 'YA' ? 'YA' : '';
           if (!baru) d.id = p.id;
           /* pemeriksaan cepat di perangkat (server tetap memeriksa ulang) */
           var uji = Object.assign({}, d, { nik: B.normNik(d.nik), paspor: B.normPaspor(d.paspor) }), v = B.validasiProfil(uji);
@@ -310,6 +311,12 @@
     lembarGrup: function (g) {
       MR.UI.kerja(null, function () { return API.panggil('dokumen.lembarGrup', { grupId: g.id, basisUrl: Dok.basis() }, { batas: 120000 }); }).then(function (d) {
         U.tampilPdf({ judul: 'Lembar Grup', sub: e(d.nomor) + ' · kode verifikasi ' + e(d.kode), data: d.data, nama: d.nama });
+      }).catch(function () { });
+    },
+    /* laporan kehadiran majelis: { agendaId } | { profilId, dari, sampai } | { dari, sampai, jenis } */
+    laporanHadir: function (p, judul) {
+      return MR.UI.kerja(null, function () { return API.panggil('dokumen.laporanHadir', Object.assign({ basisUrl: Dok.basis() }, p), { batas: 180000 }); }).then(function (d) {
+        U.tampilPdf({ judul: 'Laporan Kehadiran', sub: e(judul) + ' · ' + e(d.nomor), data: d.data, nama: d.nama });
       }).catch(function () { });
     },
     /* laporan follow up satu periode */

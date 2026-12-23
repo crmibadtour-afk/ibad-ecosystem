@@ -333,25 +333,39 @@ var Bersama = (function () {
   function berkasTanda(p) { var t = s(p && p.berkasTanda); if (!t) return {}; try { var o = JSON.parse(t); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } }
   /* Tour Leader / Muthawwif grup: [{ id?, nama, hp? }] */
   function petugasGrup(g, k) { var t = s(g && g[k]); if (!t) return []; try { var a = JSON.parse(t); return Array.isArray(a) ? a.filter(function (x) { return x && x.nama; }) : []; } catch (e) { return []; } }
-  /* skor 0-100: 60% isian wajib + HP, 40% berkas utama */
-  function hitungSkor(p) {
-    var isian = ISIAN_LENGKAP.filter(function (x) { return adaIsian(p, x[0]); }).length + (hpValid(p.hp) ? 1 : 0);
-    var ada = berkasAda(p), b = BERKAS_UTAMA.filter(function (j) { return ada.indexOf(j) > -1 || (j === 'FOTO' && s(p.fotoId)); }).length;
-    return Math.round((isian / (ISIAN_LENGKAP.length + 1)) * 60 + (b / BERKAS_UTAMA.length) * 40);
+  /* yang diminta mengikuti keperluan orangnya (beberapa label → dipakai yang paling lengkap):
+   * PENUH  = pernah/sudah masuk grup keberangkatan · DAFTAR = Taburah, DP, Agen (tanpa paspor) · TAKLIM = peserta taklim saja */
+  var KEBUTUHAN = {
+    PENUH: { isian: ISIAN_LENGKAP.map(function (x) { return x[0]; }), berkas: BERKAS_UTAMA },
+    DAFTAR: { isian: ['nama', 'jk', 'nik', 'tempatLahir', 'tglLahir', 'alamat'], berkas: ['KTP', 'KK'] },
+    TAKLIM: { isian: ['nama', 'jk', 'tglLahir'], berkas: [] }
+  };
+  function kebutuhan(p, adaGrup) {
+    if (adaGrup) return 'PENUH';
+    if (s(p.label).split(',').some(function (x) { return LABEL_MANUAL.indexOf(x.trim()) > -1; })) return 'DAFTAR';
+    return s(p.anggotaMajelis) === 'YA' ? 'TAKLIM' : 'DAFTAR';
   }
-  function daftarKurang(p) {
-    var out = [];
-    ISIAN_LENGKAP.forEach(function (x) { if (!adaIsian(p, x[0])) out.push(x[1]); });
+  function berkasTerisi(p, j) { return berkasAda(p).indexOf(j) > -1 || (j === 'FOTO' && !!s(p.fotoId)); }
+  /* skor 0-100: 60% isian wajib + HP, 40% berkas (100% isian bila tidak ada berkas yang diminta) */
+  function hitungSkor(p, perlu) {
+    var k = KEBUTUHAN[perlu] || KEBUTUHAN.PENUH;
+    var isian = (k.isian.filter(function (x) { return adaIsian(p, x); }).length + (hpValid(p.hp) ? 1 : 0)) / (k.isian.length + 1);
+    if (!k.berkas.length) return Math.round(isian * 100);
+    return Math.round(isian * 60 + (k.berkas.filter(function (j) { return berkasTerisi(p, j); }).length / k.berkas.length) * 40);
+  }
+  function daftarKurang(p, perlu) {
+    var k = KEBUTUHAN[perlu] || KEBUTUHAN.PENUH, out = [];
+    ISIAN_LENGKAP.forEach(function (x) { if (k.isian.indexOf(x[0]) > -1 && !adaIsian(p, x[0])) out.push(x[1]); });
     if (!hpValid(p.hp)) out.push('Nomor HP');
-    var ada = berkasAda(p);
-    BERKAS_UTAMA.forEach(function (j) { if (ada.indexOf(j) < 0 && !(j === 'FOTO' && s(p.fotoId))) out.push('Berkas ' + BERKAS_PROFIL[j]); });
+    k.berkas.forEach(function (j) { if (!berkasTerisi(p, j)) out.push('Berkas ' + BERKAS_PROFIL[j]); });
     return out;
   }
-  /* LENGKAP bila isian identitas & paspor lengkap; PERLU_DICEK bila ada temuan terbuka */
-  function statusData(p, jumlahCekTerbuka) {
+  /* LENGKAP bila isian yang diminta lengkap; PERLU_DICEK bila ada temuan terbuka */
+  function statusData(p, jumlahCekTerbuka, perlu) {
     if (jumlahCekTerbuka > 0) return 'PERLU_DICEK';
-    for (var i = 0; i < ISIAN_LENGKAP.length; i++) if (!adaIsian(p, ISIAN_LENGKAP[i][0])) return 'KURANG';
-    return 'LENGKAP';
+    var k = KEBUTUHAN[perlu] || KEBUTUHAN.PENUH;
+    for (var i = 0; i < k.isian.length; i++) if (!adaIsian(p, k.isian[i])) return 'KURANG';
+    return k !== KEBUTUHAN.PENUH && !hpValid(p.hp) ? 'KURANG' : 'LENGKAP';
   }
   var NAMA_STATUS = { LENGKAP: 'Lengkap', KURANG: 'Kurang', PERLU_DICEK: 'Perlu dicek' };
 
@@ -393,19 +407,137 @@ var Bersama = (function () {
     var manual = s(p.label).split(',').map(function (x) { return x.trim(); }).filter(function (x) { return LABEL_MANUAL.indexOf(x) > -1; });
     var alumni = adalahAlumni(riwayat, hari), out = manual.slice();
     if (alumni) out.unshift('ALUMNI');
-    else if (s(p.anggotaMajelis) === 'YA') out.push('TAKLIM');
+    if (s(p.anggotaMajelis) === 'YA') out.push('TAKLIM');
     return out;
   }
+  /* label ditambah keanggotaan yang aktif; AGEN tidak tampil lagi setelah aktif sebagai Travelpreneur */
+  function labelAnggota(label, anggota) {
+    if (!anggota || anggota.status !== 'AKTIF') return label.slice();
+    if (anggota.jenis !== 'TRAVELPRENEUR') return label.concat('MEMBERSHIP');
+    return label.filter(function (x) { return x !== 'AGEN'; }).concat('TRAVELPRENEUR');
+  }
+  /* selesai[i] = langkah itu benar-benar terjadi (langkah yang dilewati tidak dicentang) */
   function tahapan(p, riwayat, hari) {
     var label = labelProfil(p, riwayat, hari);
     if (label.indexOf('AGEN') > -1 && label.indexOf('ALUMNI') < 0 && !(riwayat || []).length) {
-      return { jenis: 'agen', langkah: ['Terdaftar', 'Diajukan', 'Diverifikasi', 'Travelpreneur'], aktif: 0 };
+      return { jenis: 'agen', langkah: ['Terdaftar', 'Diajukan', 'Diverifikasi', 'Travelpreneur'], selesai: [true, false, false, false] };
     }
-    var i = 0;
-    if (label.indexOf('TABURAH') > -1 || label.indexOf('DP') > -1) i = 1;
-    if ((riwayat || []).some(function (r) { return r.peran === 'JAMAAH'; })) i = 2;
-    if (label.indexOf('ALUMNI') > -1) i = 3;
-    return { jenis: 'jamaah', langkah: ['Terdaftar', 'Tabungan/DP', 'Berangkat', 'Alumni', 'Anggota'], aktif: i };
+    var berangkat = (riwayat || []).some(function (r) { return r.peran === 'JAMAAH'; });
+    return { jenis: 'jamaah', langkah: ['Terdaftar', 'Tabungan/DP', 'Berangkat', 'Alumni'],
+      selesai: [true, label.indexOf('TABURAH') > -1 || label.indexOf('DP') > -1, berangkat, label.indexOf('ALUMNI') > -1] };
+  }
+
+  /* ---------------- Kode anggota ----------------
+   * kodeIti = kunci tetap di database; kode = kode yang berlaku sekarang (ITI-SM-00001 / ITI-ST-00001);
+   * kodeLama = kode yang sudah dipensiunkan; QR kartu = kode + akhiran acak (kodeQr) */
+  var AWALAN_KODE = { MEMBERSHIP: 'ITI-SM-', TRAVELPRENEUR: 'ITI-ST-' };
+  function kodeAnggota(a) { return a ? s(a.kode) || s(a.kodeIti) : ''; }
+  function isiQr(a) { return kodeAnggota(a) + (s(a && a.kodeQr) ? '-' + s(a.kodeQr) : ''); }
+  /* teks dari pemindai → { kode, akhiran } (kode baru, kode lama ITI00001, atau ID profil) */
+  function bacaKode(teks) {
+    var t = s(teks).toUpperCase().replace(/\s+/g, ''), m = t.match(/ITI-S[MT]-\d{5}/);
+    if (m) { var x = t.slice(t.indexOf(m[0]) + m[0].length).match(/^-([A-Z0-9]{4})$/); return { kode: m[0], akhiran: x ? x[1] : '', sisa: t.slice(t.indexOf(m[0]) + m[0].length) }; }
+    m = t.match(/ITI\d{5}/) || t.match(/JMH-\d{4,}/);
+    return m ? { kode: m[0], akhiran: '', sisa: '' } : null;
+  }
+  /* "SITI RAHMAWATI" → "Siti R." (leaderboard portal) */
+  function namaSingkat(nama) {
+    var k = judul(nama).split(' ').filter(Boolean);
+    return k.length < 2 ? (k[0] || '') : k[0] + ' ' + k[k.length - 1].charAt(0).toUpperCase() + '.';
+  }
+
+  /* ---------------- Poin ----------------
+   * Baris positif = perolehan, negatif = klaim/hangus/penyesuaian. Saldo = jumlah baris AKTIF.
+   * Anggota nonaktif: saldo dibekukan (tidak dihapus). Bukan anggota: semua TERTAHAN. */
+  var SUMBER_POIN = { HADIR: 'Hadir majelis', MENABUNG: 'Menabung', REFERAL: 'Referal', REPEAT: 'Repeat order', TUGAS: 'Tugas poin', AJAK: 'Ajak taklim', SESUAI: 'Penyesuaian', KLAIM: 'Klaim poin', HANGUS: 'Poin hangus' };
+  function mulaiHangus(x, hangus) { var t = s(x.aktifPada) > s(x.tanggal) ? s(x.aktifPada) : s(x.tanggal); t = t.slice(0, 10); return s(hangus.mulai) > t ? s(hangus.mulai) : t; }
+  /* sisa tiap perolehan setelah dipotong pemakaian (yang terlama terpakai dulu) → [{ x, sisa, hangus }] */
+  function sisaPoin(rows, hangus) {
+    var h = hangus || {}, pakai = 0, lot = [];
+    rows.forEach(function (x) { if (x.status !== 'AKTIF') return; var n = +x.jumlah || 0; if (n < 0) pakai -= n; else if (n > 0) lot.push(x); });
+    lot.sort(function (a, b) { var p = mulaiHangus(a, h), q = mulaiHangus(b, h); return p < q ? -1 : p > q ? 1 : a.id < b.id ? -1 : 1; });
+    return lot.map(function (x) { var n = +x.jumlah, k = Math.min(n, pakai); pakai -= k; return { x: x, sisa: n - k, hangus: tambahBulan(mulaiHangus(x, h), +h.bulan || 12) }; }).filter(function (l) { return l.sisa > 0; });
+  }
+  /* statusAnggota: 'AKTIF' | 'NONAKTIF' | '' (bukan anggota) */
+  function ringkasPoin(rows, statusAnggota, hari, hangus) {
+    var o = { saldo: 0, aktif: 0, tertahan: 0, beku: 0, tersedia: 0, akanHangus: 0, tglHangus: '' };
+    rows.forEach(function (x) { var n = +x.jumlah || 0; if (x.status === 'AKTIF') o.saldo += n; else if (x.status === 'TERTAHAN') o.tertahan += n; });
+    if (statusAnggota === 'NONAKTIF') o.beku = Math.max(0, o.saldo);
+    else { o.aktif = Math.max(0, o.saldo); if (statusAnggota === 'AKTIF') o.tersedia = o.aktif; }
+    if (hangus && hangus.aktif && o.tersedia) {
+      var batas = tambahHari(hari || hariIni(), 30);
+      sisaPoin(rows, hangus).forEach(function (l) { if (l.hangus > batas) return; o.akanHangus += l.sisa; if (!o.tglHangus || l.hangus < o.tglHangus) o.tglHangus = l.hangus; });
+    }
+    return o;
+  }
+  /* peringkat perolehan poin dalam satu periode; hanya anggota aktif; penyesuaian kantor tidak ikut dihitung */
+  function leaderboard(rows, aktif, dari, sampai) {
+    var per = {};
+    rows.forEach(function (x) {
+      var n = +x.jumlah || 0, t = s(x.tanggal).slice(0, 10);
+      /* yang dihitung: semua poin yang diperoleh, termasuk penyesuaian kantor. Klaim dan poin hangus = pemakaian, tidak menurunkan peringkat */
+      if (x.status !== 'AKTIF' || (n <= 0 && x.sumber !== 'SESUAI') || !aktif[x.profilId] || t < dari || t > sampai) return;
+      per[x.profilId] = (per[x.profilId] || 0) + n;
+    });
+    var out = Object.keys(per).filter(function (k) { return per[k] > 0; }).map(function (k) { return { profilId: k, poin: per[k] }; }).sort(function (a, b) { return b.poin - a.poin || (a.profilId < b.profilId ? -1 : 1); });
+    out.forEach(function (x, i) { x.peringkat = i && out[i - 1].poin === x.poin ? out[i - 1].peringkat : i + 1; });
+    return out;
+  }
+  /* 'semua' | 'bulan' | 'tahun' | id periode buatan admin → { nama, dari, sampai } */
+  function periodePoin(pilih, daftar, hari) {
+    hari = hari || hariIni();
+    var p = (daftar || []).filter(function (x) { return x.id === pilih; })[0], th = hari.slice(0, 4), bl = hari.slice(0, 7);
+    if (p) return { id: p.id, nama: p.nama, dari: p.dari, sampai: p.sampai };
+    if (pilih === 'semua') return { id: 'semua', nama: 'Selama ini', dari: '', sampai: hari };
+    if (pilih === 'tahun') return { id: 'tahun', nama: 'Tahun ' + th, dari: th + '-01-01', sampai: th + '-12-31' };
+    return { id: 'bulan', nama: BULAN[+hari.slice(5, 7) - 1] + ' ' + th, dari: bl + '-01', sampai: tambahHari(tambahBulan(bl + '-01', 1), -1) };
+  }
+
+  /* ---------------- Agenda berulang ----------------
+   * pola: PEKAN | DUA_PEKAN | BULAN (hari & pekan yang sama tiap bulan, mis. Ahad ke-2) */
+  function tanggalBerulang(mulai, pola, sampai, maks) {
+    var out = [], t = mulai, d = keDate(mulai), ke = Math.ceil(d.getUTCDate() / 7), hr = d.getUTCDay(), bl = mulai.slice(0, 7);
+    maks = maks || 60;
+    while (t && t <= sampai && out.length < maks) {
+      out.push(t);
+      if (pola === 'BULAN') {
+        bl = tambahBulan(bl + '-01', 1).slice(0, 7);
+        var tgl = 1 + (hr - keDate(bl + '-01').getUTCDay() + 7) % 7 + (ke - 1) * 7, akhir = +tambahHari(tambahBulan(bl + '-01', 1), -1).slice(8);
+        if (tgl > akhir) tgl -= 7;                       /* pekan ke-5 tidak ada → pekan terakhir */
+        t = bl + '-' + ('0' + tgl).slice(-2);
+      } else t = tambahHari(t, pola === 'DUA_PEKAN' ? 14 : 7);
+    }
+    return out;
+  }
+  /* ---------------- Hadir / Tidak hadir ----------------
+   * Peserta majelis = anggota Shahib aktif, berlabel Taklim, atau pernah hadir. Dihitung sejak ia bergabung,
+   * terdaftar, atau pertama hadir (mana yang paling awal), supaya agenda sebelum itu tidak ditulis "Tidak hadir".
+   * → { profilId: tanggal mulai } */
+  function pesertaMajelis(profil, anggota, hadir, tglAgenda) {
+    var mulai = {}, arsip = {};
+    function catat(id, t) { t = s(t).slice(0, 10); if (!id || !t || arsip[id]) return; if (!mulai[id] || t < mulai[id]) mulai[id] = t; }
+    profil.forEach(function (p) { if (p.arsip === 'YA') arsip[p.id] = 1; else if (p.anggotaMajelis === 'YA') catat(p.id, p.dibuat); });
+    anggota.forEach(function (a) { if (a.status === 'AKTIF') catat(a.profilId, a.tanggalAktif || a.dibuat); });
+    hadir.forEach(function (k) { if (k.status === 'SAH') catat(k.profilId, tglAgenda[k.agendaId]); });
+    return mulai;
+  }
+  /* sebelum acaranya selesai, orang yang belum absen belum boleh ditulis "Tidak hadir" */
+  function agendaSelesai(a, hari, jam) { return s(a.tanggal) < hari || (s(a.tanggal) === hari && !!s(a.jamTutup) && s(jam) > s(a.jamTutup)); }
+  /* biasa hadir, lalu tertulis "Tidak hadir" di 3 kajian Rutin terakhir (yang sudah > 6 bulan tidak datang tidak dimunculkan) → [{ profilId, terakhir, kali, lewat, sejak }] */
+  function tidakHadirBeruntun(agenda, hadir, hari, jumlah) {
+    jumlah = jumlah || 3;
+    var rutin = agenda.filter(function (a) { return a.jenis === 'RUTIN' && a.status !== 'BATAL' && s(a.tanggal) < hari; }).sort(function (a, b) { return a.tanggal < b.tanggal ? 1 : -1; });
+    if (rutin.length < jumlah) return [];
+    var batas = rutin[jumlah - 1].tanggal, sejak = tambahBulan(batas, -6), tgl = {}, per = {};
+    agenda.forEach(function (a) { tgl[a.id] = a.tanggal; });
+    hadir.forEach(function (k) {
+      var t = tgl[k.agendaId]; if (k.status !== 'SAH' || !k.profilId || !t || t < sejak) return;
+      var o = per[k.profilId] || (per[k.profilId] = { profilId: k.profilId, terakhir: '', kali: 0 });
+      o.kali++; if (t > o.terakhir) o.terakhir = t;
+    });
+    return Object.keys(per).map(function (k) { return per[k]; }).filter(function (o) { return o.terakhir < batas; })
+      .map(function (o) { o.lewat = rutin.filter(function (a) { return a.tanggal > o.terakhir; }).length; o.sejak = batas; return o; })
+      .sort(function (a, b) { return a.lewat - b.lewat || b.kali - a.kali; });
   }
 
   /* ---------------- Paspor ---------------- */
@@ -559,7 +691,8 @@ var Bersama = (function () {
     iso: iso, parseTanggal: parseTanggal, hariIni: hariIni, keDate: keDate, tambahBulan: tambahBulan, tambahHari: tambahHari, selisihHari: selisihHari,
     fmtTanggal: fmtTanggal, usia: usia, kabisat: kabisat, tglUltah: tglUltah, hijriah: hijriah, daftarHijri: daftarHijri, cekHijri: cekHijri, namaBulanHijri: namaBulanHijri, bulanHijriSesudah: bulanHijriSesudah, wilayah: wilayah,
     hitungSkor: hitungSkor, daftarKurang: daftarKurang, statusData: statusData, berkasAda: berkasAda, berkasTanda: berkasTanda, petugasGrup: petugasGrup, validasiProfil: validasiProfil,
-    adalahAlumni: adalahAlumni, labelProfil: labelProfil, tahapan: tahapan, cekPaspor: cekPaspor, kebalikan: kebalikan, ringkasFollowUp: ringkasFollowUp, hitungKelipatan: hitungKelipatan,
+    adalahAlumni: adalahAlumni, labelProfil: labelProfil, labelAnggota: labelAnggota, kebutuhan: kebutuhan, KEBUTUHAN: KEBUTUHAN, AWALAN_KODE: AWALAN_KODE, kodeAnggota: kodeAnggota, isiQr: isiQr, bacaKode: bacaKode,
+    namaSingkat: namaSingkat, SUMBER_POIN: SUMBER_POIN, sisaPoin: sisaPoin, ringkasPoin: ringkasPoin, leaderboard: leaderboard, periodePoin: periodePoin, tanggalBerulang: tanggalBerulang, tidakHadirBeruntun: tidakHadirBeruntun, pesertaMajelis: pesertaMajelis, agendaSelesai: agendaSelesai, tahapan: tahapan, cekPaspor: cekPaspor, kebalikan: kebalikan, ringkasFollowUp: ringkasFollowUp, hitungKelipatan: hitungKelipatan,
     normJudul: normJudul, tebakKolom: tebakKolom, tebakIsi: tebakIsi, cariBarisJudul: cariBarisJudul, tebakPeriode: tebakPeriode,
     bacaRelasi: bacaRelasi, bacaLabelBerangkat: bacaLabelBerangkat, sapaan: sapaan, isiTemplate: isiTemplate
   };

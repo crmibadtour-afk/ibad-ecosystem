@@ -28,7 +28,7 @@
   };
   UI.jk = function (j) { return j === 'L' ? 'Laki-laki' : j === 'P' ? 'Perempuan' : '—'; };
   UI.peran = function (p) { return { JAMAAH: 'Jamaah', 'TOUR LEADER': 'Tour Leader', MUTHAWWIF: 'Muthawwif', PEMBIMBING: 'Pembimbing', PETUGAS: 'Petugas' }[p] || p || 'Jamaah'; };
-  UI.namaPeran = function (p) { return { OPERATIONAL: 'Operational', RM: 'Relationship Manager', DIREKTUR: 'Direktur' }[p] || p; };
+  UI.namaPeran = function (p) { return { OPERATIONAL: 'Operational', RM: 'Relationship Manager', DIREKTUR: 'Direktur', PANITIA: 'Panitia' }[p] || p; };
 
   UI.avatar = function (p, kelas) {
     p = p || {}; var f = p.fotoKecilId || p.fotoId || '';
@@ -75,8 +75,11 @@
    * def: { k, label, jenis: teks|angka|tanggal|pilih|area|email|hp|sandi|cek, opsi:[...]|[[nilai,label]], lebar: 'l2'|'l3'|'l4', wajib, bantu, ph, nilai, mati } */
   UI.form = function (defs, data) {
     data = data || {};
+    var lipat = false, tutupLipat = function () { var x = lipat ? '</div></details>' : ''; lipat = false; return x; };
     return '<form class="form" novalidate autocomplete="off">' + defs.map(function (d) {
-      if (d.bagian) return '<div class="form-bagian">' + (d.ikon ? ikon(d.ikon, 'kecil') : '') + e(d.bagian) + '</div>';
+      /* bagian ber-lipat: tertutup sampai diklik (mis. Paspor bagi yang belum berangkat) */
+      if (d.bagian && d.lipat) { var x = tutupLipat(); lipat = true; return x + '<details class="form-lipat"' + (d.buka ? ' open' : '') + '><summary class="form-bagian">' + (d.ikon ? ikon(d.ikon, 'kecil') : '') + '<span>' + e(d.bagian) + '</span><small>' + e(d.lipat) + '</small>' + ikon('chevron-down', 'kecil') + '</summary><div class="form-dalam">'; }
+      if (d.bagian) return tutupLipat() + '<div class="form-bagian">' + (d.ikon ? ikon(d.ikon, 'kecil') : '') + e(d.bagian) + '</div>';
       var v = data[d.k] != null ? data[d.k] : (d.nilai != null ? d.nilai : ''), id = 'f-' + d.k + '-' + Math.random().toString(36).slice(2, 6), inp;
       if (d.jenis === 'html') return '<div class="fld ' + (d.lebar || '') + '" data-k="' + d.k + '"><span class="label-fld">' + e(d.label) + '</span>' + (d.html || '') + (d.bantu ? '<span class="bantu">' + e(d.bantu) + '</span>' : '') + '<span class="galat"></span></div>';
       var atr = ' id="' + id + '" name="' + d.k + '"' + (d.mati ? ' disabled' : '') + (d.ph ? ' placeholder="' + e(d.ph) + '"' : '') + (d.maks ? ' maxlength="' + d.maks + '"' : '') + (d.saran ? ' list="' + id + '-saran"' : '');
@@ -99,7 +102,13 @@
       }
       return '<div class="fld ' + (d.lebar || '') + '" data-k="' + d.k + '"><label for="' + id + '">' + e(d.label) + (d.wajib ? ' <span class="wajib">*</span>' : '') + '</label>' + inp +
         (d.bantu ? '<span class="bantu">' + e(d.bantu) + '</span>' : '') + '<span class="galat"></span></div>';
-    }).join('') + '</form>';
+    }).join('') + tutupLipat() + '</form>';
+  };
+  /* isian yang salah di bagian terlipat: bagiannya dibuka dulu */
+  var tandaiAsli = MR.UI.tandaiGalat;
+  MR.UI.tandaiGalat = function (form, fields) {
+    Object.keys(fields || {}).forEach(function (k) { var f = form.querySelector('.fld[data-k="' + k + '"]'), d = f && f.closest('details'); if (d) d.open = true; });
+    return tandaiAsli(form, fields);
   };
   UI.bacaForm = function (form) {
     var o = {};

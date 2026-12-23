@@ -33,7 +33,8 @@
   function pembacaZxing() {
     return muatZxing().then(function (Z) {
       var hint = new Map(); hint.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.QR_CODE, Z.BarcodeFormat.CODE_128]); hint.set(Z.DecodeHintType.TRY_HARDER, true);
-      var r = new Z.MultiFormatReader(); r.setHints(hint);
+      /* pembaca dipanggil langsung: MultiFormatReader.decode() mengabaikan batas format, mencoba belasan jenis kode, dan memenuhi konsol */
+      var pembaca = [new Z.QRCodeReader(), new Z.MultiFormatOneDReader(hint)];
       var c = D.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
       return function (video) {
         var w = video.videoWidth, h = video.videoHeight; if (!w || !h) return Promise.resolve(null);
@@ -41,8 +42,9 @@
         g.drawImage(video, 0, 0, c.width, c.height);
         try {
           var bmp = new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(c)));
-          return Promise.resolve(r.decode(bmp).getText());
-        } catch (x) { return Promise.resolve(null); }
+          for (var i = 0; i < pembaca.length; i++) { try { return Promise.resolve(pembaca[i].decode(bmp, hint).getText()); } catch (x) { } }
+        } catch (x) { }
+        return Promise.resolve(null);
       };
     });
   }
@@ -60,7 +62,7 @@
     var aliran = null, berhenti = false, terakhir = { k: '', t: 0 }, sibuk = false, jumlah = 0;
     var m = MR.UI.modal({ judul: o.judul || 'Pindai ID Card', sub: o.sub || '', lebar: false,
       isi: '<div class="pindai"><div class="pindai-video"><video playsinline muted></video><span class="pindai-bingkai" aria-hidden="true"></span><p class="pindai-status">Menyalakan kamera…</p></div>' +
-        '<form class="pindai-manual" novalidate><label for="pindai-kode">Kode dari alat pemindai atau ketik manual</label><div class="baris"><input class="inp" id="pindai-kode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ITI00001"><button type="submit" class="btn">Catat</button></div></form>' +
+        '<form class="pindai-manual" novalidate><label for="pindai-kode">Kode dari alat pemindai atau ketik manual</label><div class="baris"><input class="inp" id="pindai-kode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ITI-SM-00001"><button type="submit" class="btn">Catat</button></div></form>' +
         '<div class="pindai-hasil" aria-live="polite"><p class="redup teks-kecil">Arahkan kamera ke barcode atau QR di sisi belakang ID Card.</p></div></div>',
       kaki: '<span class="redup teks-kecil tumbuh" data-jumlah>0 tercatat</span><button type="button" class="btn primer" data-tutup>Selesai</button>',
       saatTutup: function () { berhenti = true; if (aliran) aliran.getTracks().forEach(function (t) { t.stop(); }); if (o.saatSelesai) o.saatSelesai(jumlah); }
@@ -103,5 +105,18 @@
     });
     return m;
   }
-  W.Pindai = { buka: buka };
+  /* kamera belakang → saatKode(teks) berulang. Mengembalikan { berhenti() }; galat bila kamera tidak bisa dibuka. */
+  function kamera(video, saatKode) {
+    var aliran = null, mati = false, api = { berhenti: function () { mati = true; if (aliran) aliran.getTracks().forEach(function (t) { t.stop(); }); aliran = null; } };
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(new Error('Kamera tidak tersedia di peramban ini.'));
+    return navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }).then(function (s) {
+      if (mati) { s.getTracks().forEach(function (t) { t.stop(); }); return api; }
+      aliran = s; api.aliran = s; video.srcObject = s;
+      return video.play().then(buatPembaca).then(function (baca) {
+        (function ulang() { if (mati) return; baca(video).then(function (t) { if (t && !mati) saatKode(t); }).catch(function () { }).then(function () { setTimeout(ulang, 160); }); })();
+        return api;
+      });
+    }, function (er) { throw new Error(er && er.name === 'NotAllowedError' ? 'Izin kamera ditolak. Izinkan kamera di pengaturan peramban.' : 'Kamera tidak dapat dibuka.'); });
+  }
+  W.Pindai = { buka: buka, kamera: kamera, bunyi: bunyi };
 })(window, document);

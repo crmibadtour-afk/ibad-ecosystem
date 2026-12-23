@@ -32,7 +32,8 @@
       (buka ? '' : '<p class="pemberitahuan" style="margin-top:14px">' + ikon(a.status === 'BELUM' ? 'clock' : 'circle-x') + (a.status === 'BELUM' ? 'Absen dibuka pukul ' + e(a.jamBuka) + '. Muat ulang halaman ini nanti.' : 'Absen sudah ditutup. Hubungi petugas untuk absen manual.') + '</p>') + '</section>' +
       (buka ? '<section class="pub-kartu" data-form><h2>Isi kehadiran</h2>' +
         '<div class="pub-langkah' + (B.hpValid(st.hp) ? ' selesai' : '') + '"><span class="nomor">1</span><div class="tumbuh"><b>Nomor HP</b><small>Nomor yang terdaftar di IBAD TOUR.</small>' +
-        '<div class="fld" data-k="hp" style="margin-top:8px"><input class="inp" name="hp" type="tel" inputmode="tel" autocomplete="tel" placeholder="0812 3456 7890" value="' + e(st.hp || '') + '"><span class="galat"></span></div></div></div>' +
+        '<div class="fld" data-k="hp" style="margin-top:8px"><input class="inp" name="hp" type="tel" inputmode="tel" autocomplete="tel" placeholder="0812 3456 7890" value="' + e(st.hp || '') + '"><span class="galat"></span></div>' +
+        '<details class="absen-ajak"' + (st.pengajak ? ' open' : '') + '><summary>Diajak anggota Shahib?</summary><div class="fld" data-k="pengajak" style="margin-top:8px"><label for="ab-ajak">Kode pengajak (opsional)</label><input class="inp" id="ab-ajak" name="pengajak" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="ITI-SM-00001" value="' + e(st.pengajak || '') + '"><span class="galat"></span></div></details></div></div>' +
         (st.perlu ? '<div class="pub-langkah"><span class="nomor">' + ikon('user', 'kecil') + '</span><div class="tumbuh"><b>' + (st.perlu === 'data' ? 'Data diri' : 'Konfirmasi data diri') + '</b><small>' + e(st.pesanPerlu || '') + '</small>' +
           (st.perlu === 'data' ? '<div class="fld" data-k="nama" style="margin-top:8px"><label for="ab-nama">Nama lengkap</label><input class="inp" id="ab-nama" name="nama" autocomplete="name" value="' + e(st.nama || '') + '"><span class="galat"></span></div>' : '') +
           '<div class="fld" data-k="tglLahir" style="margin-top:8px"><label for="ab-tgl">Tanggal lahir</label><input class="inp" id="ab-tgl" name="tglLahir" type="date" value="' + e(st.tglLahir || '') + '"><span class="galat"></span></div></div></div>' : '') +
@@ -50,7 +51,7 @@
   function simpanIsian() {
     var f = D.querySelector('[data-form]'); if (!f) return;
     var g = function (n) { var x = f.querySelector('[name=' + n + ']'); return x ? (x.type === 'checkbox' ? x.checked : x.value) : undefined; };
-    st.hp = g('hp') || ''; if (g('nama') !== undefined) st.nama = g('nama'); if (g('tglLahir') !== undefined) st.tglLahir = g('tglLahir'); st.setuju = !!g('setuju');
+    st.hp = g('hp') || ''; st.pengajak = String(g('pengajak') || '').trim(); if (g('nama') !== undefined) st.nama = g('nama'); if (g('tglLahir') !== undefined) st.tglLahir = g('tglLahir'); st.setuju = !!g('setuju');
   }
   function sukses(r) {
     akar().innerHTML = kepala(st.info.nama) + '<main class="pub-isi"><section class="pub-kartu pub-sukses"><span class="centang">' + ikon(r.sudah ? 'info' : 'circle-check') + '</span>' +
@@ -80,7 +81,7 @@
       if (!st.foto) { MR.UI.toast('Ambil foto terlebih dahulu.', 'warn'); return; }
       if (!st.setuju) { MR.UI.toast('Centang persetujuan penyimpanan foto dan lokasi.', 'warn'); return; }
       MR.UI.kerja(b, function () {
-        return P.panggil('absen.kirim', { a: A, k: K, hp: st.hp, nama: st.nama || '', tglLahir: st.tglLahir || '', setuju: true,
+        return P.panggil('absen.kirim', { a: A, k: K, hp: st.hp, nama: st.nama || '', tglLahir: st.tglLahir || '', setuju: true, pengajak: st.pengajak || '',
           lat: st.lokasi ? st.lokasi.lat : '', lng: st.lokasi ? st.lokasi.lng : '', akurasi: st.lokasi ? st.lokasi.akurasi : 0, foto: { data: st.foto.data, mime: st.foto.mime } }, { batas: 90000 });
       }, { form: f }).then(function (r) {
         if (r.perluData || r.perluTanggal) { st.perlu = r.perluData ? 'data' : 'tanggal'; st.pesanPerlu = r.pesan; gambar(); MR.UI.toast(r.pesan, 'info'); var x = D.querySelector(r.perluData ? '[name=nama]' : '[name=tglLahir]'); if (x) x.focus(); return; }

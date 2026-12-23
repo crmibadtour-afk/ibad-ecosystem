@@ -1,8 +1,8 @@
 /* portal/sw.js — Portal Anggota terbuka cepat & bisa dipasang di HP.
  * Halaman & berkas tampilan disimpan; data dari Apps Script TIDAK pernah disimpan. NAIKKAN VERSI setiap rilis. */
-var VERSI = 'ibad-portal-2.2.3';
-var INTI = ['./', '../css/responsif.css?v=2.2.3', '../css/app.css?v=2.2.3', '../css/publik.css?v=2.2.3', '../js/config.js?v=2.2.3', '../js/responsif.js?v=2.2.3',
-  '../js/ikon.js?v=2.2.3', '../js/bersama.js?v=2.2.3', '../js/publik.js?v=2.2.3', '../js/tema.js?v=2.2.3', '../js/kartu.js?v=2.2.3', '../js/portal.js?v=2.2.3',
+var VERSI = 'ibad-portal-2.3.1';
+var INTI = ['./', '../css/responsif.css?v=2.3.1', '../css/app.css?v=2.3.1', '../css/publik.css?v=2.3.1', '../css/bar.css?v=2.3.1', '../css/portal.css?v=2.3.1', '../js/config.js?v=2.3.1', '../js/responsif.js?v=2.3.1',
+  '../js/ikon.js?v=2.3.1', '../js/bar.js?v=2.3.1', '../js/bersama.js?v=2.3.1', '../js/publik.js?v=2.3.1', '../js/tema.js?v=2.3.1', '../js/kartu.js?v=2.3.1', '../js/portal.js?v=2.3.1', '../js/portal-fitur.js?v=2.3.1', '../js/vendor/qrcode.js',
   '../assets/logo-putih.png', '../assets/logo-hitam.png', '../assets/logo-emas.png', '../assets/ikon-emas.png', '../assets/lengkung-emas.webp', '../assets/favicon.png'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(VERSI).then(function (c) { return c.addAll(INTI).catch(function () { }); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener('activate', function (e) {
@@ -12,7 +12,10 @@ self.addEventListener('fetch', function (e) {
   var req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin) return;
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).then(function (r) { var k = r.clone(); caches.open(VERSI).then(function (c) { c.put('./', k); }); return r; }).catch(function () { return caches.match('./'); }));
+    /* magic link & kartu NFC: langsung ke portal tanpa menunggu server; token tidak ikut disimpan */
+    var k = url.pathname.match(/\/k\/([\w-]{20,})\/?$/);
+    if (k) { e.respondWith(Response.redirect(new URL('./', self.location.href).href + '#k/' + k[1] + (/[?&]c=1/.test(url.search) ? '/c' : ''), 302)); return; }
+    e.respondWith(fetch(req).then(function (r) { var s = r.clone(); if (r.ok) caches.open(VERSI).then(function (c) { c.put('./', s); }); return r; }).catch(function () { return caches.match('./'); }));
     return;
   }
   e.respondWith(caches.match(req).then(function (hit) {

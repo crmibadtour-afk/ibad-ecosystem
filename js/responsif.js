@@ -192,7 +192,7 @@
       return { id: seg[0] || '', arg: seg.slice(1), q: q };
     },
     /* data latar berubah → render ulang diam (tanpa animasi, gulir tetap); ditunda bila ada modal/laci */
-    segarkanDiam: U.debounce(function () { if (!Router._ctx) return; if (UI.adaLapis()) { Router._tertunda = true; UI.segarkanLapis(); return; } Router.tampilkan({ diam: true }); }, 120),
+    segarkanDiam: U.debounce(function () { if (!Router._ctx || (Router.sekarang && (Halaman[Router.sekarang.id] || {}).tetap)) return;   /* [IBAD] tetap: halaman yang tidak boleh digambar ulang (kamera menyala) */ if (UI.adaLapis()) { Router._tertunda = true; UI.segarkanLapis(); return; } Router.tampilkan({ diam: true }); }, 120),
     /* setelah tulis → isi lama meredup sampai data baru siap */
     muatUlang: function () { Router.tampilkan({ diam: true, bingkai: true }); },
     /* [IBAD] keadaan halaman lain (tab, saringan) disiapkan sebelum pindah ke sana */
