@@ -128,7 +128,7 @@
     return Bar.html('langkah-impor', 'langkah-wizard', ['Unggah', 'Cocokkan kolom', 'Hasil'].map(function (l, i) { return '<span class="' + (i + 1 === n ? 'aktif' : i + 1 < n ? 'lewat' : '') + '">' + (i + 1) + '. ' + l + '</span>'; }).join(''), { atr: 'role="group" aria-label="Langkah impor"' });
   }
   function riwayatHtml() {
-    var list = Array.from(DB.t.Impor.values()).sort(function (a, b) { return String(a.dibuat) < String(b.dibuat) ? 1 : -1; });
+    var list = Array.from(DB.t.Impor.values()).filter(function (x) { return x.jenis !== 'KEHADIRAN'; }).sort(function (a, b) { return String(a.dibuat) < String(b.dibuat) ? 1 : -1; });
     return '<section class="panel panel-daftar"><div class="panel-kepala"><h2>Riwayat impor</h2><button type="button" class="btn primer kecil" data-a="baru">' + ikon('plus', 'kecil') + 'Impor baru</button></div><div class="gulir">' +
       (list.length ? list.map(function (im) {
         var r = {}; try { r = JSON.parse(im.ringkasan || '{}'); } catch (x) { }

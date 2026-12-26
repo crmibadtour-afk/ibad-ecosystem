@@ -8,8 +8,8 @@
   'use strict';
   var B = W.Bersama, U = W.UIX, e = U.e;
   function lebar() { return W.innerWidth > 840; }
-  var CARA = { MANDIRI: 'Mandiri', MANUAL: 'Manual', KARTU: 'Kartu', NFC: 'Kartu NFC', TAMU: 'Tamu baru' };
-  var ASAL = { MANDIRI: '', KANTOR: '', RESEPSIONIS: 'resepsionis' };
+  var CARA = { MANDIRI: 'Mandiri', MANUAL: 'Manual', KARTU: 'Kartu', NFC: 'Kartu NFC', TAMU: 'Peserta baru', IMPOR: 'Data lama' };
+  var ASAL = { MANDIRI: '', KANTOR: '', RESEPSIONIS: 'resepsionis', IMPOR: '' };
   var JENIS = { RUTIN: 'Rutin', INSIDENTAL: 'Insidental', EVENT: 'Event' };
   function aturanMajelis() { var o = Data.pengaturanJson('majelis', {}) || {}; o.radius = +o.radius || 100; o.lokasi = Array.isArray(o.lokasi) ? o.lokasi : []; return o; }
   function aturanPoin() { return Object.assign({ hadir: 10, menabung: 1, referal: 50, repeat: 100, tabunganKelipatan: 100000, tabunganDasar: 'SEMUA', pengali: { MEMBERSHIP: 1, TRAVELPRENEUR: 1 }, hangus: { aktif: false, bulan: 12 }, periode: [], papan: 'semua' }, Data.pengaturanJson('poin', {}) || {}); }
@@ -29,7 +29,7 @@
   }
   /* kehadiran satu orang di satu agenda → [tulisan, warna] */
   function kehadiran(pid, a, k) {
-    if (k) return ['Hadir ' + String(k.waktu).slice(11, 16), 'lengkap'];
+    if (k) return [k.cara === 'IMPOR' ? 'Hadir' : 'Hadir ' + String(k.waktu).slice(11, 16), 'lengkap'];          /* data lama: jam datangnya tidak diketahui */
     if (!agendaSelesai(a)) return ['Belum absen', 'cek'];
     return Data.L().mulaiMajelis[pid] > a.tanggal ? ['Belum terdaftar', 'netral'] : ['Tidak hadir', 'kurang'];
   }
@@ -48,30 +48,59 @@
   }
 
   /* ---------- form agenda ---------- */
+  function tautanPoster(v) { return !v ? '' : /^https?:/.test(v) ? v : 'https://drive.google.com/thumbnail?id=' + v + '&sz=w1200'; }
+  /* isian yang pernah dipakai, untuk saran ketikan (terbaru dulu) */
+  function pernah(k) { var ada = {}; return Array.from(DB.t.Agenda.values()).sort(function (x, y) { return x.waktu < y.waktu ? 1 : -1; }).map(function (x) { return String(x[k] || '').trim(); }).filter(function (v) { if (!v || ada[v.toLowerCase()]) return false; return ada[v.toLowerCase()] = 1; }).slice(0, 30); }
+  /* tombol unggah di bawah kolom poster/materi: berkas naik dulu, tautannya mengisi kolom */
+  function tombolUnggah(f, k, id) {
+    var w = f.querySelector('[data-k=' + k + ']'), x = D.createElement('div'), po = k === 'poster'; x.className = 'mj-unggah'; w.insertBefore(x, w.querySelector('.galat'));
+    function gambar() { x.innerHTML = (po && f.poster.value.trim() ? InfoMajelis.gambar(f.poster.value.trim(), 200) : '') + '<button type="button" class="btn kecil" data-u>' + ikon('upload', 'kecil') + (po ? 'Unggah gambar' : 'Unggah berkas') + '</button>'; }
+    gambar(); if (po) f.poster.addEventListener('change', gambar);
+    x.addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-u]'); if (!b) return;
+      U.pilihBerkas({ accept: po ? 'image/jpeg,image/png' : 'application/pdf,image/jpeg,image/png' }).then(function (file) {
+        if (!file) return;
+        MR.UI.kerja(b, function () { return U.siapkanBerkas(file, { maks: 1600 }).then(function (bk) { if (po && bk.mime === 'application/pdf') throw new Error('Poster harus berupa gambar JPG atau PNG.'); return API.panggil('agenda.berkas', { jenis: po ? 'POSTER' : 'MATERI', id: id || '', nama: f.nama.value.trim(), berkas: { data: bk.data, mime: bk.mime } }, { batas: 120000 }).then(function (r) { r.nama = file.name; return r; }); }); }).then(function (r) {
+          f[k].value = r.url; if (!po && !f.materiNama.value.trim()) f.materiNama.value = r.nama.replace(/\.[a-z0-9]+$/i, '').slice(0, 100); gambar();
+          MR.UI.toast(r.pesan || ((po ? 'Poster' : 'Materi') + ' terunggah. Tekan Simpan untuk memakainya.'), r.pesan ? 'warn' : 'ok');
+        }).catch(function () { });
+      });
+    });
+  }
   function formAgenda(lama, salin, tglAwal) {
     var am = aturanMajelis(), a = lama || {}, koord = a.lat && a.lng ? a.lat + ', ' + a.lng : '';
     var tgl = salin ? B.tambahHari(a.tanggal, 7) : (a.tanggal || tglAwal || B.hariIni());
     var m = MR.UI.modal({ judul: lama && !salin ? 'Ubah agenda' : salin ? 'Duplikat agenda' : 'Agenda baru', lebar: true,
       isi: U.form([
+        { bagian: 'Info kegiatan (tampil di semua beranda)', ikon: 'megaphone' },
+        { k: 'nama', label: 'Judul kegiatan', nilai: a.nama || '', wajib: true, maks: 120, ph: 'Majelis Taklim Bulanan Ke-8' },
+        { k: 'tanggal', label: 'Tanggal', jenis: 'tanggal', nilai: tgl, wajib: true, lebar: 'l3' },
+        { k: 'jamMulai', label: 'Jam mulai', nilai: a.waktu ? String(a.waktu).slice(11, 16) : '07:00', ph: '07:00', lebar: 'l3' },
+        { k: 'lokasi', label: 'Lokasi', nilai: a.lokasi || '', maks: 120, ph: 'Masjid Ibadurrahman', saran: am.lokasi.map(function (l) { return l.nama; }) },
+        { k: 'narasumber', label: 'Narasumber', nilai: a.narasumber || '', maks: 120, ph: 'Ust. Fulan, M.Pd.I', saran: pernah('narasumber'), lebar: 'l3' },
+        { k: 'kategori', label: 'Kategori kegiatan', nilai: a.kategori || '', maks: 40, ph: 'Tematik', saran: pernah('kategori'), bantu: 'Samakan untuk kegiatan yang sejenis.', lebar: 'l3' },
+        { k: 'deskripsi', label: 'Deskripsi', jenis: 'area', baris: 3, nilai: a.deskripsi || '', maks: 1500, ph: 'Tema dan isi kajian' },
+        { k: 'poster', label: 'Poster', nilai: salin ? '' : tautanPoster(a.poster), ph: 'Unggah gambar, atau tempel tautan', lebar: 'l3' },
+        { k: 'materi', label: 'Materi', nilai: salin ? '' : a.materi || '', ph: 'Unggah PDF, atau tempel tautan', lebar: 'l3' },
+        { k: 'materiNama', label: 'Nama materi', nilai: salin ? '' : a.materiNama || '', maks: 100, ph: 'Mis. Ringkasan kajian (PDF)', bantu: 'Tulisan di tombol materi.' },
+        { bagian: 'Absensi', ikon: 'calendar-check' },
         { k: 'jenis', label: 'Jenis', jenis: 'pilih', kosong: false, opsi: [['RUTIN', 'Rutin'], ['INSIDENTAL', 'Insidental'], ['EVENT', 'Event']], nilai: a.jenis || 'RUTIN', lebar: 'l2' },
-        { k: 'nama', label: 'Nama agenda', nilai: a.nama || '', wajib: true, maks: 120, ph: 'Kajian Ahad Pagi', lebar: 'l4' },
-        { k: 'tanggal', label: 'Tanggal', jenis: 'tanggal', nilai: tgl, wajib: true, lebar: 'l2' },
-        { k: 'jamMulai', label: 'Jam mulai', nilai: a.waktu ? String(a.waktu).slice(11, 16) : '07:00', ph: '07:00', lebar: 'l2' },
-        { k: 'jamBuka', label: 'Absen dibuka', nilai: a.jamBuka || '06:30', ph: '06:30', lebar: 'l1' },
-        { k: 'jamTutup', label: 'Absen ditutup', nilai: a.jamTutup || '09:00', ph: '09:00', lebar: 'l1' },
+        { k: 'jamBuka', label: 'Absen dibuka', nilai: a.jamBuka || '06:30', ph: '06:30', lebar: 'l2' },
+        { k: 'jamTutup', label: 'Absen ditutup', nilai: a.jamTutup || '09:00', ph: '09:00', lebar: 'l2' },
+        { k: 'poinHadir', label: 'Poin hadir khusus (opsional)', jenis: 'angka', nilai: a.poinHadir === undefined ? '' : a.poinHadir, ph: 'Ikut aturan: ' + aturanPoin().hadir, bantu: 'Kosongkan untuk ikut aturan poin. Bila diisi, jumlahnya dipakai persis (0 = tanpa poin). Berlaku untuk kehadiran berikutnya.' }
       ].concat(lama && !salin ? [] : [
         { k: 'ulang', label: 'Berulang', jenis: 'pilih', kosong: 'Tidak berulang', opsi: [['PEKAN', 'Setiap pekan'], ['DUA_PEKAN', 'Setiap dua pekan'], ['BULAN', 'Setiap bulan (hari dan pekan yang sama)']], lebar: 'l3' },
         { k: 'ulangSampai', label: 'Berulang sampai', jenis: 'tanggal', nilai: B.tambahBulan(tgl, 3), lebar: 'l3' }
       ]).concat([
-        { bagian: 'Lokasi absensi', ikon: 'map-pin' },
-        { k: 'lokasi', label: 'Nama tempat', nilai: a.lokasi || '', maks: 120, ph: 'Masjid Ibadurrahman', saran: am.lokasi.map(function (l) { return l.nama; }), lebar: 'l3' },
+        { bagian: 'Titik lokasi absen mandiri', ikon: 'map-pin' },
+        { k: 'koordinat', label: 'Titik lokasi (lintang, bujur)', nilai: koord, ph: '-8.1201, 113.7442 atau tautan Google Maps', bantu: 'Kosongkan bila absen mandiri tidak perlu memeriksa lokasi.' },
         { k: 'radius', label: 'Radius (meter)', jenis: 'angka', nilai: a.radius || am.radius, lebar: 'l3' },
-        { k: 'koordinat', label: 'Titik lokasi (lintang, bujur)', nilai: koord, ph: '-8.1201, 113.7442 atau tautan Google Maps', bantu: 'Kosongkan bila absen mandiri tidak perlu memeriksa lokasi.', lebar: 'l4' },
-        { k: 'gps', label: ' ', jenis: 'html', html: '<button type="button" class="btn lebar-penuh" data-gps>' + ikon('locate-fixed') + 'Pakai lokasi saya</button>', lebar: 'l2' },
-        { k: 'catatan', label: 'Catatan (opsional)', jenis: 'area', baris: 2, nilai: a.catatan || '', maks: 300 }
-      ])) + (lama && !salin && a.seri ? '<label class="baris" style="margin-top:14px"><span class="saklar"><input type="checkbox" data-berikutnya><i></i></span><span>Terapkan juga ke agenda berikutnya dalam seri ini (tanggalnya tetap)</span></label>' : ''),
+        { k: 'gps', label: ' ', jenis: 'html', html: '<button type="button" class="btn lebar-penuh" data-gps>' + ikon('locate-fixed') + 'Pakai lokasi saya</button>', lebar: 'l3' },
+        { k: 'catatan', label: 'Catatan kantor (tidak tampil di beranda)', jenis: 'area', baris: 2, nilai: a.catatan || '', maks: 300 }
+      ])) + (lama && !salin && a.seri ? '<label class="baris" style="margin-top:14px"><span class="saklar"><input type="checkbox" data-berikutnya><i></i></span><span>Terapkan juga ke agenda berikutnya dalam seri ini (tanggal, poster, narasumber, deskripsi, dan materinya tetap)</span></label>' : ''),
       kaki: '<button type="button" class="btn" data-tutup>Batal</button><button type="button" class="btn primer" data-ok>Simpan</button>' });
     var f = m.el.querySelector('form');
+    tombolUnggah(f, 'poster', a.id); tombolUnggah(f, 'materi', a.id);
     f.lokasi.addEventListener('change', function () { var l = am.lokasi.filter(function (x) { return x.nama === f.lokasi.value; })[0]; if (l) f.koordinat.value = l.lat + ', ' + l.lng; });
     /* keterangan jumlah tanggal agenda berulang */
     if (f.ulang) {
@@ -94,7 +123,7 @@
       d.lat = k ? k.lat : ''; d.lng = k ? k.lng : ''; delete d.koordinat; delete d.gps;
       if (lama && !salin) d.id = lama.id;
       var ikut = m.el.querySelector('[data-berikutnya]');
-      MR.UI.kerja(this, function () { return T('agenda.simpan', { data: d, berikutnya: !!(ikut && ikut.checked) }); }, { form: f }).then(function (r) { m.tutup(); MR.UI.toast((r.lain || []).length ? (r.lain.length + 1) + ' agenda disimpan.' : 'Agenda disimpan.', 'ok'); location.hash = '#/majelis/' + r.agenda.id; MR.Router.segarkanDiam(); }).catch(function () { });
+      MR.UI.kerja(this, function () { return T('agenda.simpan', { data: d, berikutnya: !!(ikut && ikut.checked) }); }, { form: f }).then(function (r) { m.tutup(); MR.UI.toast((r.lain || []).length ? (r.lain.length + 1) + ' agenda disimpan.' : 'Agenda disimpan.', 'ok'); if (r.pesan) MR.UI.toast(r.pesan, 'warn'); location.hash = '#/majelis/' + r.agenda.id; MR.Router.segarkanDiam(); }).catch(function () { });
     };
   }
   function tampilQr(a) {
@@ -110,14 +139,14 @@
   }
   function cocokkan(k) {
     var tamu = {}; try { tamu = JSON.parse(k.dataTamu || '{}'); } catch (x) { }
-    var m = MR.UI.modal({ judul: 'Cocokkan kehadiran', sub: 'Nomor ' + e(B.fmtHp(k.hp)) + ' belum terdaftar', sempit: true,
-      isi: '<dl class="bi-dua"><dt>Nama diisi</dt><dd>' + U.nilai(tamu.nama) + '</dd><dt>Tanggal lahir</dt><dd>' + U.nilai(tamu.tglLahir ? U.tgl(tamu.tglLahir, 'panjang') : '') + '</dd><dt>Waktu</dt><dd>' + e(U.waktu(k.waktu)) + '</dd></dl>' +
+    var m = MR.UI.modal({ judul: 'Cocokkan kehadiran', sub: k.hp ? 'Nomor ' + e(B.fmtHp(k.hp)) + ' belum terdaftar' : 'Peserta tanpa nomor HP', sempit: true,
+      isi: '<dl class="bi-dua"><dt>Nama diisi</dt><dd>' + U.nilai(tamu.nama) + '</dd><dt>Tanggal lahir</dt><dd>' + U.nilai(tamu.tglLahir ? U.tgl(tamu.tglLahir, 'panjang') : '') + '</dd>' + (tamu.kota ? '<dt>Domisili</dt><dd>' + e(tamu.kota) + '</dd>' : '') + '<dt>Waktu</dt><dd>' + e(U.waktu(k.waktu)) + '</dd>' + (k.catatan ? '<dt>Catatan</dt><dd>' + e(k.catatan) + '</dd>' : '') + '</dl>' +
         '<div class="tumpuk-8" style="margin-top:16px"><button type="button" class="btn lebar-penuh" data-pilih>' + ikon('search') + 'Pilih profil yang sudah ada</button>' +
         '<div class="form-bagian">Atau buat profil Taklim baru</div>' + U.form([{ k: 'nama', label: 'Nama lengkap', nilai: tamu.nama || '', wajib: true }, { k: 'jk', label: 'Jenis kelamin', jenis: 'pilih', opsi: [['L', 'Laki-laki'], ['P', 'Perempuan']], lebar: 'l3' }, { k: 'tglLahir', label: 'Tanggal lahir', jenis: 'tanggal', nilai: tamu.tglLahir || '', lebar: 'l3' }]) + '</div>',
       kaki: '<button type="button" class="btn" data-tutup>Batal</button><button type="button" class="btn primer" data-ok>' + ikon('user-plus') + 'Buat profil & sahkan</button>' });
     var selesai = function (r) { m.tutup(); MR.UI.toast('Kehadiran ' + (r.profil ? r.profil.nama : '') + ' disahkan.', 'ok'); MR.Router.segarkanDiam(); };
     m.el.querySelector('[data-pilih]').onclick = function () {
-      U.pilihProfil({ judul: 'Profil untuk ' + B.fmtHp(k.hp), awal: false }).then(function (p) {
+      U.pilihProfil({ judul: 'Profil untuk ' + (k.hp ? B.fmtHp(k.hp) : tamu.nama || 'peserta ini'), awal: false }).then(function (p) {
         if (!p || !p.id) return;
         T('hadir.cocokkan', { id: k.id, profilId: p.id }).then(function (r) { r.profil = r.profil || p; selesai(r); }, function (er) { MR.UI.galat(er); });
       });
@@ -192,7 +221,7 @@
     ctx.aksi({ jenis: function (b) { st.jenis = b.dataset.v; MR.Router.segarkanDiam(); }, lagi: function () { st.batas = (st.batas || 60) + 60; MR.Router.segarkanDiam(); } });
     ctx.nanti(function () { gambarAgenda(ctx, pilih); });
   }
-  var SUB = { riwayat: 1, laporan: 1, analitik: 1 };
+  var SUB = { riwayat: 1, laporan: 1, analitik: 1, impor: 1 };
   MR.Router.daftar('majelis', {
     judul: 'Majelis Taklim', kerangka: 'tabel',
     render: function (ctx) {
@@ -201,11 +230,12 @@
       if (s === 'riwayat') return halRiwayat(ctx);
       if (s === 'laporan') return MajelisLaporan.laporan(ctx);
       if (s === 'analitik') return MajelisLaporan.analitik(ctx);
+      if (s === 'impor') return HadirLama.impor(ctx);
       halAgenda(ctx);
     },
     perbarui: function (ctx) {
       var s = SUB[ctx.arg[0]] ? ctx.arg[0] : '';
-      if (s !== ctx.st._sub || s === 'laporan' || s === 'analitik' || ctx.arg[0] === 'poin') return false;
+      if (s !== ctx.st._sub || s === 'laporan' || s === 'analitik' || s === 'impor' || ctx.arg[0] === 'poin') return false;
       var id = (s ? ctx.arg[1] : ctx.arg[0]) || '', a = DB.t.Agenda.get(id);
       if (!s && a && a.tanggal.slice(0, 7) !== ctx.st.bulan) return false;
       ctx.el.querySelector('.ruang').classList.toggle('ada-rincian', !!id); gambarAgenda(ctx, id);
@@ -224,8 +254,8 @@
     var baris = function (k) {
       var p = k.profilId ? DB.t.Profil.get(k.profilId) : null, tamu = {}; try { tamu = JSON.parse(k.dataTamu || '{}'); } catch (x) { }
       var nama = p ? p.nama : (tamu.nama || B.fmtHp(k.hp)), ag = p ? Data.T().agt.get(p.id) : null;
-      return '<div class="hadir-baris">' + U.avatar(p || { nama: nama }, p ? 'kecil' : 'kecil emas') + '<div class="tumbuh"><b>' + (p ? '<a href="#/jamaah/' + e(p.id) + '">' + e(nama) + '</a>' : e(nama)) + '</b><small>' + e(String(k.waktu).slice(11, 16)) + ' · ' + e(CARA[k.cara] || k.cara) + (ASAL[k.sumber] ? ' · ' + ASAL[k.sumber] : '') +
-        (k.cara === 'MANDIRI' && +k.jarak ? ' · ' + U.angka(k.jarak) + ' m' : '') + (ag && ag.status === 'AKTIF' ? ' · ' + e(B.kodeAnggota(ag)) : '') + (k.status === 'MENUNGGU' ? ' · ' + e(B.fmtHp(k.hp)) + (tamu.tglLahir ? ' · lahir ' + e(U.tgl(tamu.tglLahir)) : '') : '') + (k.pengajak && DB.t.Profil.get(k.pengajak) ? ' · diajak ' + e(DB.t.Profil.get(k.pengajak).nama) : '') + (k.status === 'BATAL' ? ' · ' + e(k.catatan) : '') + '</small></div>' +
+      return '<div class="hadir-baris">' + U.avatar(p || { nama: nama }, p ? 'kecil' : 'kecil emas') + '<div class="tumbuh"><b>' + (p ? '<a href="#/jamaah/' + e(p.id) + '">' + e(nama) + '</a>' : e(nama)) + '</b><small>' + (k.cara === 'IMPOR' ? '' : e(String(k.waktu).slice(11, 16)) + ' · ') + e(CARA[k.cara] || k.cara) + (ASAL[k.sumber] ? ' · ' + ASAL[k.sumber] : '') +
+        (k.cara === 'MANDIRI' && +k.jarak ? ' · ' + U.angka(k.jarak) + ' m' : '') + (ag && ag.status === 'AKTIF' ? ' · ' + e(B.kodeAnggota(ag)) : '') + (k.status === 'MENUNGGU' ? (k.hp ? ' · ' + e(B.fmtHp(k.hp)) : '') + (tamu.kota ? ' · ' + e(tamu.kota) : '') + (tamu.tglLahir ? ' · lahir ' + e(U.tgl(tamu.tglLahir)) : '') : '') + (k.pengajak && DB.t.Profil.get(k.pengajak) ? ' · diajak ' + e(DB.t.Profil.get(k.pengajak).nama) : '') + (k.status === 'BATAL' ? ' · ' + e(k.catatan) : '') + '</small></div>' +
         '<div class="baris">' + (k.fotoId ? '<button type="button" class="btn kecil ikon" data-m="foto" data-id="' + e(k.id) + '" aria-label="Lihat foto absen" title="Foto absen">' + ikon('camera', 'kecil') + '</button>' : '') +
         (op && k.status === 'MENUNGGU' ? '<button type="button" class="btn kecil primer" data-m="cocok" data-id="' + e(k.id) + '">Cocokkan</button>' : '') +
         (op && k.status === 'SAH' ? '<button type="button" class="btn kecil ikon" data-m="batal" data-id="' + e(k.id) + '" aria-label="Batalkan kehadiran" title="Batalkan">' + ikon('x', 'kecil') + '</button>' : '') + '</div></div>';
@@ -239,8 +269,9 @@
       '<div class="baris bungkus">' + (op && a.status !== 'BATAL' ? '<a class="btn kecil primer" href="#/resepsi/' + e(a.id) + '">' + ikon('scan-line', 'kecil') + 'Meja Resepsionis</a><button type="button" class="btn kecil" data-m="pindai">' + ikon('qr-code', 'kecil') + 'Pindai kartu</button><button type="button" class="btn kecil" data-m="manual">' + ikon('user-check', 'kecil') + 'Absen manual</button>' : '') +
       (a.status !== 'BATAL' ? '<button type="button" class="btn kecil" data-m="qr">' + ikon('qr-code', 'kecil') + 'QR absensi</button>' : '') +
       '<button type="button" class="btn kecil ikon" data-m="lain" aria-label="Lainnya">' + ikon('ellipsis', 'kecil') + '</button></div></div>' +
+      (a.poster || a.narasumber || a.kategori || a.deskripsi || a.materi ? '<button type="button" class="mj-kecil" style="margin-top:14px" data-m="info">' + InfoMajelis.gambar(a.poster, 200) + '<span class="tumbuh"><b>' + e(a.narasumber || a.kategori || 'Info kegiatan') + '</b>' + (a.narasumber && a.kategori ? '<small>' + e(a.kategori) + '</small>' : '') + '<small>' + e(a.deskripsi || 'Lihat info yang tampil di beranda') + '</small></span>' + ikon('chevron-right', 'kecil') + '</button>' : '') +
       '<div class="info-grup" style="margin:16px 0"><div><small>Hadir</small><b>' + sah.length + '</b></div>' + (bisaAbsen ? '<div><small>Tidak hadir</small><b>' + absen.length + '</b></div>' : '') + '<div><small>Menunggu dicocokkan</small><b>' + tunggu.length + '</b></div><div><small>Jam absen</small><b>' + e(a.jamBuka) + '–' + e(a.jamTutup) + '</b></div>' +
-      '<div><small>Tempat</small><b>' + U.nilai(a.lokasi) + '</b></div><div><small>Titik lokasi</small><b>' + (a.lat && a.lng ? '<a target="_blank" rel="noopener" href="https://www.google.com/maps?q=' + e(a.lat) + ',' + e(a.lng) + '">' + e((+a.lat).toFixed(5) + ', ' + (+a.lng).toFixed(5)) + '</a>' : '<span class="redup">Tanpa pemeriksaan lokasi</span>') + '</b></div><div><small>Radius</small><b>' + U.angka(a.radius) + ' m</b></div>' +
+      '<div><small>Tempat</small><b>' + U.nilai(a.lokasi) + '</b></div><div><small>Poin hadir</small><b>' + (String(a.poinHadir === undefined ? '' : a.poinHadir) === '' ? U.angka(aturanPoin().hadir) + ' <small>(aturan)</small>' : +a.poinHadir ? U.angka(a.poinHadir) + ' <small>(khusus)</small>' : 'Tanpa poin') + '</b></div><div><small>Titik lokasi</small><b>' + (a.lat && a.lng ? '<a target="_blank" rel="noopener" href="https://www.google.com/maps?q=' + e(a.lat) + ',' + e(a.lng) + '">' + e((+a.lat).toFixed(5) + ', ' + (+a.lng).toFixed(5)) + '</a>' : '<span class="redup">Tanpa pemeriksaan lokasi</span>') + '</b></div><div><small>Radius</small><b>' + U.angka(a.radius) + ' m</b></div>' +
       (a.catatan ? '<div style="grid-column:1/-1"><small>Catatan</small><b>' + e(a.catatan) + '</b></div>' : '') + '</div>' +
       Bar.html('tab-agenda', 'tab-pil', [['hadir', 'Hadir (' + sah.length + ')'], ['absen', 'Tidak hadir (' + absen.length + ')'], ['tunggu', 'Menunggu (' + tunggu.length + ')'], ['batal', 'Dibatalkan (' + batal.length + ')']].filter(function (x) { return x[0] === 'tunggu' ? tunggu.length : x[0] !== 'absen' || bisaAbsen; }).map(function (x) { return '<button type="button" data-m="tab:' + x[0] + '" class="' + (tab === x[0] ? 'aktif' : '') + '">' + x[1] + '</button>'; }).join(''), { atr: 'aria-label="Daftar hadir"' }) +
       '<div class="ki" style="padding:6px 14px">' + (isiTab.length ? (tab === 'absen' ? isiTab.slice(0, maks).map(barisAbsen).join('') + (isiTab.length > maks ? '<p class="redup teks-kecil" style="padding:10px 0">+' + (isiTab.length - maks) + ' orang lainnya, lengkapnya di Excel.</p>' : '') : isiTab.map(baris).join('')) : U.kosong(tab === 'hadir' ? 'users' : 'circle-check', tab === 'hadir' ? 'Belum ada yang hadir' : 'Kosong', tab === 'hadir' ? 'Kehadiran dari absen mandiri, pindai kartu, dan absen manual tampil di sini.' : '')) + '</div></div>';
@@ -249,7 +280,8 @@
       var b = ev.target.closest('[data-m]'); if (!b) return;
       var A = DB.t.Agenda.get(id), act = b.getAttribute('data-m'), K = b.getAttribute('data-id') ? DB.t.Kehadiran.get(b.getAttribute('data-id')) : null;
       if (act.indexOf('tab:') === 0) { ctx.st.tabAgenda = act.slice(4); gambarAgenda(ctx, id); return; }
-      if (act === 'qr') tampilQr(A);
+      if (act === 'info') InfoMajelis.rincian(A);
+      else if (act === 'qr') tampilQr(A);
       else if (act === 'foto') Keanggotaan.lihatBukti('KEHADIRAN', K.id, 'Foto absen ' + String(K.waktu).slice(11, 16));
       else if (act === 'cocok') cocokkan(K);
       else if (act === 'batal') batalHadir(K, K.profilId && DB.t.Profil.get(K.profilId) ? DB.t.Profil.get(K.profilId).nama : K.hp);
@@ -260,6 +292,7 @@
       });
       else if (act === 'lain') U.menuTarik(b, [
         op ? { label: 'Ubah agenda', ikon: 'pencil', fn: function () { formAgenda(A); } } : null,
+        op && A.status !== 'BATAL' ? { label: 'Atur poin event ini', ikon: 'award', fn: function () { HadirLama.aturPoin([A.id]); } } : null,
         op ? { label: 'Duplikat ke pekan depan', ikon: 'copy', fn: function () { formAgenda(A, true); } } : null,
         { label: 'Unduh daftar hadir (Excel)', ikon: 'download', fn: function () { excelHadir(A); } },
         op && A.status !== 'BATAL' ? { label: 'Buat QR baru (QR lama tidak berlaku)', ikon: 'refresh-cw', fn: function () { MR.UI.konfirmasi({ judul: 'Buat QR baru?', pesan: 'QR yang sudah dicetak atau dibagikan tidak bisa dipakai lagi.', ok: 'Buat QR baru' }).then(function (y) { if (y) T('agenda.status', { id: A.id, kunciBaru: true }).then(function (r) { tampilQr(r.agenda); }, function (er) { MR.UI.galat(er); }); }); } } : null,
@@ -273,7 +306,7 @@
     var baris = (Data.L().hadir.get(a.id) || []).sort(function (x, y) { return x.waktu < y.waktu ? -1 : 1; }).map(function (k, i) {
       var p = k.profilId ? DB.t.Profil.get(k.profilId) : null, tamu = {}; try { tamu = JSON.parse(k.dataTamu || '{}'); } catch (x) { }
       var ag = p ? Data.T().agt.get(p.id) : null;
-      return [i + 1, p ? p.nama : tamu.nama || '', p ? p.id : '', ag && ag.status === 'AKTIF' ? B.kodeAnggota(ag) : '', B.fmtHp(k.hp || (p && p.hp) || ''), String(k.waktu).slice(11, 16), CARA[k.cara] || k.cara, { SAH: 'Hadir', MENUNGGU: 'Menunggu dicocokkan', BATAL: 'Dibatalkan' }[k.status], k.cara === 'MANDIRI' ? +k.jarak || 0 : '', k.catatan || ''];
+      return [i + 1, p ? p.nama : tamu.nama || '', p ? p.id : '', ag && ag.status === 'AKTIF' ? B.kodeAnggota(ag) : '', B.fmtHp(k.hp || (p && p.hp) || ''), k.cara === 'IMPOR' ? '' : String(k.waktu).slice(11, 16), CARA[k.cara] || k.cara, { SAH: 'Hadir', MENUNGGU: 'Menunggu dicocokkan', BATAL: 'Dibatalkan' }[k.status], k.cara === 'MANDIRI' ? +k.jarak || 0 : '', k.catatan || ''];
     });
     tidakHadir(a).map(function (id) { return DB.t.Profil.get(id); }).filter(Boolean).sort(function (x, y) { return x.nama < y.nama ? -1 : 1; }).forEach(function (p) {
       var ag = Data.T().agt.get(p.id); baris.push([baris.length + 1, p.nama, p.id, ag && ag.status === 'AKTIF' ? B.kodeAnggota(ag) : '', B.fmtHp(p.hp || ''), '', '', 'Tidak hadir', '', '']);
@@ -281,5 +314,22 @@
     U.excel('Daftar hadir ' + a.nama + ' ' + a.tanggal, 'Daftar hadir', 'DAFTAR HADIR ' + a.nama.toUpperCase() + ' · ' + B.fmtTanggal(a.tanggal), [['No', 5, 'angka'], ['Nama', 30], ['ID profil', 12], ['Kode anggota', 15], ['Nomor HP', 16], ['Jam', 8], ['Cara', 10], ['Kehadiran', 14], ['Jarak (m)', 10, 'angka'], ['Catatan', 26]], baris);
   }
 
-  W.Majelis = { tampilQr: tampilQr, statusAgenda: statusAgenda, aturanPoin: aturanPoin, agendaSelesai: agendaSelesai, tidakHadir: tidakHadir, kehadiran: kehadiran, tglKajian: tglKajian, JENIS: JENIS, CARA: CARA };
+  /* ---------- riwayat kehadiran lengkap satu orang (dari profil jamaah) ---------- */
+  function riwayatOrang(pid) {
+    var L = Data.L(), kh = {}, mulai = L.mulaiMajelis[pid], h = B.hariIni(), n = 0; (L.hadirProfil.get(pid) || []).forEach(function (k) { kh[k.agendaId] = k; });
+    var poin = {}; ((L.poin.get(pid) || {}).list || []).forEach(function (x) { if (/^HADIR\|/.test(x.refId) && x.status !== 'BATAL') poin[x.refId.slice(6)] = +x.jumlah || 0; });
+    var l = Array.from(DB.t.Agenda.values()).filter(function (a) { return a.status !== 'BATAL' && a.tanggal <= h && (kh[a.id] || (mulai && mulai <= a.tanggal && agendaSelesai(a))); }).sort(function (x, y) { return x.waktu < y.waktu ? 1 : -1; });
+    return { daftar: l.map(function (a) { var k = kh[a.id], s = kehadiran(pid, a, k); if (k) n++; return { a: a, k: k, teks: s[0], warna: s[1], poin: k ? poin[k.id] || 0 : 0 }; }), hadir: n };
+  }
+  function tampilRiwayat(pid) {
+    var p = DB.t.Profil.get(pid), r = riwayatOrang(pid), th = '', tidak = r.daftar.filter(function (x) { return x.teks === 'Tidak hadir'; }).length, jml = r.daftar.reduce(function (s, x) { return s + x.poin; }, 0);
+    var m = MR.UI.modal({ judul: 'Riwayat kehadiran', sub: e(p.nama) + (Data.L().mulaiMajelis[pid] ? ' · peserta sejak ' + e(U.tgl(Data.L().mulaiMajelis[pid])) : ''), lebar: true,
+      isi: MajelisLaporan.kpi([['Hadir', r.hadir, 'dari ' + r.daftar.length + ' kegiatan'], ['Tidak hadir', tidak, 'kegiatan'], ['Persentase', (r.hadir + tidak ? Math.round(r.hadir / (r.hadir + tidak) * 100) : 0) + '%', 'kehadiran'], ['Poin hadir', U.angka(jml), 'dari kehadiran']]) +
+        (r.daftar.length ? '<ul class="daftar-poin mj-riwayat" style="margin-top:14px">' + r.daftar.map(function (x) { var t = x.a.tanggal.slice(0, 4), kepala = t !== th ? '<li><b class="redup">' + t + '</b></li>' : ''; th = t; return kepala + '<li><span class="tumbuh"><a href="#/majelis/riwayat/' + e(x.a.id) + '">' + e(x.a.nama) + '</a><small>' + e(B.fmtTanggal(x.a.tanggal, 'hari')) + (x.a.narasumber ? ' · ' + e(x.a.narasumber) : '') + (x.k ? ' · ' + e(CARA[x.k.cara] || x.k.cara) : '') + (x.poin ? ' · +' + U.angka(x.poin) + ' poin' : '') + '</small></span><span class="status ' + x.warna + '">' + e(x.teks) + '</span></li>'; }).join('') + '</ul>' : U.kosong('calendar-check', 'Belum ada kegiatan', 'Kehadiran di majelis taklim tampil di sini.')),
+      kaki: '<button type="button" class="btn" data-xl>' + ikon('download') + 'Unduh Excel</button><button type="button" class="btn primer" data-tutup>Tutup</button>' });
+    m.el.addEventListener('click', function (ev) { if (ev.target.closest('a[href^="#/"]')) m.tutup(); });
+    m.el.querySelector('[data-xl]').onclick = function () { U.excel('Riwayat hadir ' + p.nama, 'Riwayat', 'RIWAYAT KEHADIRAN ' + p.nama, [['Tanggal', 13, 'tanggal'], ['Kegiatan', 34], ['Jenis', 12], ['Narasumber', 28], ['Kehadiran', 14], ['Cara', 12], ['Poin', 8, 'angka']], r.daftar.map(function (x) { return [x.a.tanggal, x.a.nama, JENIS[x.a.jenis] || '', x.a.narasumber || '', x.k ? 'Hadir' : x.teks, x.k ? CARA[x.k.cara] || x.k.cara : '', x.poin]; })); };
+  }
+
+  W.Majelis = { riwayatOrang: riwayatOrang, tampilRiwayat: tampilRiwayat, tampilQr: tampilQr, statusAgenda: statusAgenda, aturanPoin: aturanPoin, agendaSelesai: agendaSelesai, tidakHadir: tidakHadir, kehadiran: kehadiran, tglKajian: tglKajian, JENIS: JENIS, CARA: CARA };
 })(window, document);

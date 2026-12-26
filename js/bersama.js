@@ -65,6 +65,14 @@ var Bersama = (function () {
     var awal = (a.indexOf(b) === 0 || b.indexOf(a) === 0) ? 0.82 : 0;
     return Math.max(jaccard * 0.55 + lev * 0.45, awal);
   }
+  /* kemiripan nama peserta majelis 0..1: MUH/MOCH/M. dianggap MUHAMMAD, salah ketik satu-dua huruf dan nama yang ditulis sebagian tetap terlihat */
+  var KATA_MUHAMMAD = /^(M|MUH|MUHD|MOH|MOCH|MUHAMAD|MUHAMMAD|MUHAMMED|MOHAMAD|MOHAMMAD|MOCHAMAD|MOCHAMMAD|MUCHAMAD|MUCHAMMAD)$/;
+  function normPeserta(v) { return normNama(v).split(' ').map(function (k) { return KATA_MUHAMMAD.test(k) ? 'MUHAMMAD' : k; }).join(' '); }
+  function miripNama(a, b) {
+    a = normPeserta(a); b = normPeserta(b); if (!a || !b) return 0; if (a === b) return 1;
+    var lev = 1 - levenshtein(a, b) / Math.max(a.length, b.length), k = kataSama(a, b);
+    return Math.max(kemiripan(a, b), lev >= 0.85 ? lev : 0, k.semua && k.pendek > 1 ? 0.84 : 0);
+  }
   /* Nama dengan tambahan: "SUPARTO" (KTP, di Google Kontak) vs "MUHAMAD SUPARTO SUDIMAN" (hasil impor).
    * Mengembalikan kata yang sama, dan apakah SEMUA kata nama terpendek termuat di nama terpanjang. */
   function kataSama(a, b) {
@@ -685,7 +693,7 @@ var Bersama = (function () {
   return {
     BULAN: BULAN, BULAN_P: BULAN_P, HARI: HARI, BERKAS_UTAMA: BERKAS_UTAMA, BERKAS_PROFIL: BERKAS_PROFIL, BERKAS_GRUP: BERKAS_GRUP,
     ISIAN_LENGKAP: ISIAN_LENGKAP, NAMA_STATUS: NAMA_STATUS, HUBUNGAN: HUBUNGAN, BIDANG: BIDANG, PERAN: PERAN, LABEL_MANUAL: LABEL_MANUAL,
-    s: s, normTeks: normTeks, normNama: normNama, kemiripan: kemiripan, kataSama: kataSama, levenshtein: levenshtein, inisial: inisial, judul: judul,
+    s: s, normTeks: normTeks, normNama: normNama, kemiripan: kemiripan, kataSama: kataSama, normPeserta: normPeserta, miripNama: miripNama, levenshtein: levenshtein, inisial: inisial, judul: judul,
     normNik: normNik, nikValid: nikValid, nikInfo: nikInfo, normPaspor: normPaspor, pasporValid: pasporValid, pasporIndonesia: pasporIndonesia,
     normJk: normJk, normHp: normHp, hpValid: hpValid, hp62: hp62, fmtHp: fmtHp, samarkanNik: samarkanNik, samarkanPaspor: samarkanPaspor,
     iso: iso, parseTanggal: parseTanggal, hariIni: hariIni, keDate: keDate, tambahBulan: tambahBulan, tambahHari: tambahHari, selisihHari: selisihHari,

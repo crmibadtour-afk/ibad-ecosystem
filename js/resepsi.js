@@ -42,7 +42,7 @@
     gambarLog();
   }
   function masuk(it, l) {
-    l.kid = it.kid = kid(); it.waktu = Date.now(); l.jam = jam(it.waktu);
+    l.kid = it.kid = it.kid || kid(); it.waktu = Date.now();          /* kid yang sudah ada dipakai lagi: bila kiriman pertama ternyata sampai, tidak tercatat dua kali */ l.jam = jam(it.waktu);
     R.log.unshift(l); R.log = R.log.slice(0, 40);
     simpanAntre(antre().concat({ ag: R.ag, it: it })); gambarLog(); gambarJumlah(); kirim();
   }
@@ -57,7 +57,7 @@
     if (x) {
       var kini = x[2] === k.kode;
       if (k.sisa && kini && k.akhiran !== x[3]) return salah(k.kode, 'Kartu tidak sah: akhiran QR tidak cocok.');
-      if (!x[6]) return salah(x[1], 'Keanggotaan sedang nonaktif. Pakai Cari manual bila orangnya hadir.');
+      if (!x[6]) return salah(x[1], 'Keanggotaan sedang nonaktif. Pakai Absen manual bila orangnya hadir.');
       return hadirkan(x[0], x[1], x[2], x[5], { kode: teks, cara: cara || 'KARTU' }, kini ? '' : 'Kartu lama (' + k.kode + ')');
     }
     if (/\/k\/[\w-]{20,}|[#?&]k[=\/][\w-]{20,}/.test(teks)) {          /* kartu NFC / magic link: dikenali server */
@@ -97,7 +97,7 @@
     return '<header class="rsp-atas"><div class="tumbuh"><b class="potong">' + e(a.nama) + '</b><small>' + e(B.fmtTanggal(a.tanggal, 'pendek') + ' · ' + a.jamMulai + (a.lokasi ? ' · ' + a.lokasi : '')) + '</small></div><div class="rsp-jumlah"><b class="angka" data-n>0</b><small>hadir</small></div>' +
       '<button type="button" class="tb-ikon" data-r="menu" aria-label="Pilihan">' + ikon('ellipsis') + '</button></header>' +
       '<div class="rsp-isi"><section class="rsp-kamera"><video playsinline muted></video><span class="rsp-bingkai" aria-hidden="true"></span><p class="rsp-status" data-status>Menyalakan kamera…</p><div class="rsp-tanda" data-tanda role="status" aria-live="assertive"></div></section>' +
-      '<section class="rsp-panel"><div data-antre class="rsp-antre" hidden></div><div class="rsp-aksi"><button type="button" class="btn" data-r="cari">' + ikon('search') + 'Cari manual</button><button type="button" class="btn" data-r="tamu">' + ikon('user-plus') + 'Tamu baru</button>' + ('NDEFReader' in W ? '<button type="button" class="btn" data-r="nfc">' + ikon('nfc') + 'Tempel NFC</button>' : '') + '</div>' +
+      '<section class="rsp-panel"><div data-antre class="rsp-antre" hidden></div><div class="rsp-aksi"><button type="button" class="btn" data-r="cari">' + ikon('user-check') + 'Absen manual</button><button type="button" class="btn" data-r="tamu">' + ikon('user-plus') + 'Peserta baru</button>' + ('NDEFReader' in W ? '<button type="button" class="btn" data-r="nfc">' + ikon('nfc') + 'Tempel NFC</button>' : '') + '</div>' +
       '<form class="rsp-ketik" novalidate><input class="inp" name="kode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ketik kode, mis. ITI-SM-00001" aria-label="Kode anggota"><button type="submit" class="btn">Catat</button></form><div class="rsp-log" data-log></div></section></div>';
   }
   function kosong(judul, sub, aksi) { return '<div class="rsp-kosong">' + U.kosong('calendar-days', judul, sub, aksi) + '</div>'; }
@@ -138,7 +138,7 @@
   function kamera() {
     var v = R.el.querySelector('video'), st = R.el.querySelector('[data-status]'), saya = R;
     Pindai.kamera(v, function (t) { if (R === saya && !MR.UI.adaLapis()) kode(t, 'KARTU'); }).then(function (k) { if (R !== saya) { k.berhenti(); return; } R.kam = k; st.textContent = 'Arahkan kamera ke QR kartu'; R.el.querySelector('.rsp-kamera').classList.add('siap'); })
-      .catch(function (er) { if (R !== saya) return; st.textContent = er.message + ' Alat pemindai, NFC, dan cari manual tetap bisa dipakai.'; R.el.querySelector('.rsp-kamera').classList.add('mati'); });
+      .catch(function (er) { if (R !== saya) return; st.textContent = er.message + ' Alat pemindai, NFC, dan absen manual tetap bisa dipakai.'; R.el.querySelector('.rsp-kamera').classList.add('mati'); });
   }
   function kunciLayar() { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (l) { if (R) R.kunci = l; else l.release(); }).catch(function () { }); }
   function saatSinyal() { if (R) { gambarAntre(); kirim(); } }
@@ -165,7 +165,7 @@
     else if (a === 'menu') U.menuTarik(b, [{ label: R.bisu ? 'Nyalakan suara' : 'Matikan suara', ikon: R.bisu ? 'volume-2' : 'volume-x', fn: function () { R.bisu = !R.bisu; MR.Pref.simpan('resepsi_bisu', R.bisu ? '1' : '0'); } },
       { label: 'Segarkan daftar', ikon: 'refresh-cw', fn: function () { var s = R; MR.UI.kerja(null, function () { return muat(s.ag); }).then(function (d) { if (R === s) { terapkan(d); gambarJumlah(); MR.UI.toast('Daftar diperbarui.', 'ok'); } }).catch(function () { }); } }]
       .concat(D.documentElement.requestFullscreen ? [{ label: D.fullscreenElement ? 'Keluar layar penuh' : 'Layar penuh', ikon: D.fullscreenElement ? 'minimize' : 'maximize', fn: function () { if (D.fullscreenElement) D.exitFullscreen(); else D.documentElement.requestFullscreen().catch(function () { }); } }] : [])
-      .concat([{ label: 'Ganti agenda', ikon: 'calendar-days', fn: function () { R.o.pilih(); } }, '-', { label: R.o.labelKeluar || 'Tutup', ikon: R.o.labelKeluar ? 'log-out' : 'x', fn: function () { selesai(R.o.kembali); } }]));
+      .concat([{ label: 'Info kegiatan', ikon: 'megaphone', fn: function () { MR.UI.kerja(null, function () { return API.Q('majelis.info', {}, { umur: 300000 }); }).then(function (d) { InfoMajelis.semua(d); }).catch(function () { }); } }, { label: 'Ganti agenda', ikon: 'calendar-days', fn: function () { R.o.pilih(); } }, '-', { label: R.o.labelKeluar || 'Tutup', ikon: R.o.labelKeluar ? 'log-out' : 'x', fn: function () { selesai(R.o.kembali); } }]));
   }
   /* jangan sampai keluar dengan catatan yang belum terkirim tanpa sadar */
   function selesai(fn) {
@@ -173,10 +173,10 @@
     MR.UI.konfirmasi({ judul: n + ' catatan belum terkirim', pesan: 'Catatan tersimpan di HP ini dan dikirim otomatis saat Meja Resepsionis dibuka lagi dengan sinyal. Jangan hapus data peramban sebelum terkirim.', ok: 'Tetap tutup' }).then(function (y) { if (y) fn(); });
   }
   function cari() {
-    var m = MR.UI.modal({ judul: 'Cari manual', sub: 'Nama, nomor HP, atau kode anggota.', isi: '<div class="cari"><span>' + ikon('search') + '</span><input type="search" data-q placeholder="Ketik minimal 3 huruf…" autocomplete="off"></div><div class="palet-hasil" data-h></div>', kaki: '<button type="button" class="btn" data-baru>' + ikon('user-plus') + 'Tamu baru</button><button type="button" class="btn primer" data-tutup>Tutup</button>' });
+    var m = MR.UI.modal({ judul: 'Absen manual', sub: 'Untuk peserta yang lupa membawa kartu. Cari nama, nomor HP, atau kode anggota, lalu ketuk namanya.', isi: '<div class="cari"><span>' + ikon('search') + '</span><input type="search" data-q placeholder="Ketik minimal 3 huruf…" autocomplete="off"></div><div class="palet-hasil" data-h></div>', kaki: '<button type="button" class="btn" data-baru>' + ikon('user-plus') + 'Peserta baru</button><button type="button" class="btn primer" data-tutup>Tutup</button>' });
     var q = m.el.querySelector('[data-q]'), h = m.el.querySelector('[data-h]'), no = 0;
     function gambar(l, lagi, ket) {
-      h.innerHTML = l.length ? l.map(function (x) { var s = R.hadir[x.profilId]; return '<button type="button" class="orang-mini" data-pid="' + e(x.profilId) + '" data-nama="' + e(x.nama) + '" data-kode="' + e(x.kode || '') + '">' + U.avatar({ nama: x.nama }, 'kecil') + '<span class="tumbuh"><b>' + e(x.nama) + '</b><small>' + e([x.kode, x.hp, x.kota].filter(Boolean).join(' · ')) + '</small></span>' + (s ? '<span class="status cek">Sudah ' + e(s) + '</span>' : ikon('check')) + '</button>'; }).join('') + (lagi ? '<p class="redup teks-kecil" style="padding:8px">+' + lagi + ' lainnya. Tulis nama lebih lengkap.</p>' : '') : U.kosong('search', 'Tidak ditemukan', ket || 'Daftarkan sebagai tamu baru.');
+      h.innerHTML = l.length ? l.map(function (x) { var s = R.hadir[x.profilId]; return '<button type="button" class="orang-mini" data-pid="' + e(x.profilId) + '" data-nama="' + e(x.nama) + '" data-kode="' + e(x.kode || '') + '">' + U.avatar({ nama: x.nama }, 'kecil') + '<span class="tumbuh"><b>' + e(x.nama) + '</b><small>' + e([x.kode, x.hp, x.kota].filter(Boolean).join(' · ')) + '</small></span>' + (s ? '<span class="status cek">Sudah ' + e(s) + '</span>' : ikon('check')) + '</button>'; }).join('') + (lagi ? '<p class="redup teks-kecil" style="padding:8px">+' + lagi + ' lainnya. Tulis nama lebih lengkap.</p>' : '') : U.kosong('search', 'Nama belum ada di data', ket || 'Bila baru pertama kali ikut, daftarkan sebagai peserta baru.') + '<button type="button" class="btn lebar-penuh" data-daftar>' + ikon('user-plus') + 'Daftarkan "' + e(q.value.trim()) + '"</button>';
     }
     q.addEventListener('input', MR.U.debounce(function () {
       var t = q.value.trim(), n = ++no; if (t.length < 3) { h.innerHTML = ''; return; }
@@ -185,33 +185,40 @@
         gambar(R.anggota.filter(function (x) { return (B.normTeks(x[1]) + ' ' + x[2]).toUpperCase().indexOf(s) > -1; }).slice(0, 15).map(function (x) { return { profilId: x[0], nama: x[1], kode: x[2] }; }), 0, 'Sinyal putus: hanya anggota Shahib yang bisa dicari.');
       });
     }, 260));
-    h.onclick = function (ev) { var b = ev.target.closest('[data-pid]'); if (!b) return; m.tutup(); hadirkan(b.dataset.pid, b.dataset.nama, b.dataset.kode, '', { profilId: b.dataset.pid, cara: 'MANUAL' }, ''); };
-    m.el.querySelector('[data-baru]').onclick = function () { var v = q.value.trim(); m.tutup(); tamu(/\d{4,}/.test(v) ? '' : v); };
+    function daftarkan() { var v = q.value.trim(); m.tutup(); tamu(/\d{4,}/.test(v) ? '' : v); }
+    h.onclick = function (ev) { if (ev.target.closest('[data-daftar]')) return daftarkan(); var b = ev.target.closest('[data-pid]'); if (!b) return; m.tutup(); hadirkan(b.dataset.pid, b.dataset.nama, b.dataset.kode, '', { profilId: b.dataset.pid, cara: 'MANUAL' }, ''); };
+    m.el.querySelector('[data-baru]').onclick = daftarkan;
     setTimeout(function () { q.focus(); }, 80);
   }
+  /* domisili yang baru saja diketik di HP ini, supaya tidak mengetik berulang */
+  function kotaDipakai() { try { return JSON.parse(localStorage.getItem('ibad_resepsi_kota') || '[]'); } catch (x) { return []; } }
+  function ingatKota(v) { var l = kotaDipakai().filter(function (x) { return x.toLowerCase() !== v.toLowerCase(); }); l.unshift(v); try { localStorage.setItem('ibad_resepsi_kota', JSON.stringify(l.slice(0, 12))); } catch (x) { } }
   function tamu(nama) {
-    var m = MR.UI.modal({ judul: 'Tamu baru', sub: 'Dicocokkan admin sesudah acara.', sempit: true, isi: U.form([{ k: 'nama', label: 'Nama lengkap', nilai: nama, wajib: true, maks: 80 }, { k: 'hp', label: 'Nomor HP / WhatsApp', jenis: 'hp', wajib: true, ph: '0812 3456 7890' },
-      { k: 'pengajak', label: 'Kode pengajak (opsional)', ph: 'ITI-SM-00001', bantu: 'Kode anggota orang yang mengajak. Poinnya masuk ke pengajak.' }]), kaki: '<button type="button" class="btn" data-tutup>Batal</button><button type="button" class="btn primer" data-ok>' + ikon('check') + 'Catat hadir</button>' });
+    var kota = kotaDipakai();
+    var m = MR.UI.modal({ judul: 'Peserta baru', sub: 'Untuk yang baru pertama kali ikut. Langsung tersimpan sebagai peserta Taklim.', sempit: true, isi: U.form([{ k: 'nama', label: 'Nama lengkap', nilai: nama, wajib: true, maks: 80 }, { k: 'kota', label: 'Domisili', wajib: true, maks: 60, ph: 'Mis. Kaliwates, Jember', saran: kota },
+      { k: 'hp', label: 'Nomor HP / WhatsApp (opsional)', jenis: 'hp', ph: '0812 3456 7890' }, { k: 'pengajak', label: 'Kode pengajak (opsional)', ph: 'ITI-SM-00001', bantu: 'Kode anggota orang yang mengajak. Poinnya masuk ke pengajak.' }]), kaki: '<button type="button" class="btn" data-tutup>Batal</button><button type="button" class="btn primer" data-ok>' + ikon('check') + 'Catat hadir</button>' });
     m.el.querySelector('[data-ok]').onclick = function () {
       var f = m.el.querySelector('form'), d = U.bacaForm(f), g = {}, kp = d.pengajak && B.bacaKode(d.pengajak);
-      if (d.nama.length < 3) g.nama = 'Nama minimal 3 huruf.'; if (!B.hpValid(d.hp)) g.hp = 'Nomor HP tidak sah.';
+      if (d.nama.length < 3) g.nama = 'Nama minimal 3 huruf.'; if (d.kota.length < 2) g.kota = 'Isi domisili, mis. nama kota atau kecamatan.'; if (d.hp && !B.hpValid(d.hp)) g.hp = 'Nomor HP tidak sah. Kosongkan bila tidak ada.';
       if (d.pengajak && !(kp && R.peta[kp.kode] && R.peta[kp.kode][6])) g.pengajak = 'Kode tidak ditemukan.';
       if (Object.keys(g).length) { MR.UI.tandaiGalat(f, g); return; }
-      var it = { kid: kid(), waktu: Date.now(), tamu: { nama: d.nama, hp: d.hp, pengajak: kp ? kp.kode : '' } }, simpan = function (tetap) { it.tetap = tetap; m.tutup(); R.jumlah++; masuk(it, { tanda: 'HIJAU', nama: d.nama.toUpperCase(), kode: '', ket: 'Tamu baru' }); tanda('HIJAU', d.nama, 'Tamu baru tercatat'); };
-      /* ada sinyal: periksa dulu apakah nomornya sudah terdaftar */
+      var it = { kid: kid(), waktu: Date.now(), tamu: { nama: d.nama, kota: d.kota, hp: d.hp, pengajak: kp ? kp.kode : '' } }, simpan = function (tetap) { it.tetap = tetap; m.tutup(); R.jumlah++; masuk(it, { tanda: 'HIJAU', nama: d.nama.toUpperCase(), kode: '', ket: 'Peserta baru' }); tanda('HIJAU', d.nama, 'Peserta baru tercatat'); };
+      ingatKota(d.kota);
+      /* ada sinyal: periksa dulu apakah nama atau nomornya sudah ada di data */
       MR.UI.kerja(this, function () { return API.panggil('resepsi.catat', { agendaId: R.ag, items: [it] }, { diam: true, batas: 9000 }).catch(function (er) { if (er.code === 'JARINGAN' || er.code === 'WAKTU') return null; throw er; }); }, { form: f }).then(function (r) {
-        if (!r) return simpan(true);
+        if (!r) return simpan('ANTRE');          /* tanpa sinyal: server yang memeriksa saat terkirim */
         var h = r.hasil[0]; R.jumlah = r.jumlah;
         if (h.tanda === 'MERAH') { if (h.fields) MR.UI.tandaiGalat(f, h.fields); else MR.UI.toast(h.pesan, 'warn'); return; }
         if (h.tanda === 'TANYA') return tanya(m, h, simpan);
+        if (h.profilId) R.hadir[h.profilId] = h.jam;
         m.tutup(); gambarJumlah(); R.log.unshift({ tanda: h.tanda, nama: h.nama, ket: h.pesan, jam: h.jam, simpan: 1, kid: h.kid }); gambarLog(); tanda(h.tanda, h.nama, h.pesan);
       }).catch(function () { });
     };
   }
   function tanya(m, h, simpan) {
     var w = m.el.querySelector('.ov-isi'), k = m.el.querySelector('.ov-kaki');
-    w.innerHTML = '<p>Nomor HP ini sudah terdaftar. Apakah yang hadir salah satu dari ini?</p><div class="palet-hasil" style="margin-top:10px">' + h.calon.map(function (c) { return '<button type="button" class="orang-mini" data-pid="' + e(c.profilId) + '" data-nama="' + e(c.nama) + '">' + U.avatar({ nama: c.nama }, 'kecil') + '<span class="tumbuh"><b>' + e(c.nama) + '</b><small>Catat sebagai orang ini</small></span>' + ikon('chevron-right', 'kecil') + '</button>'; }).join('') + '</div>';
-    k.innerHTML = '<button type="button" class="btn" data-lain>Bukan, orang lain</button>'; k.querySelector('[data-lain]').onclick = function () { simpan(true); };
+    w.innerHTML = '<p>' + e(h.pesan || 'Data ini sudah ada') + '. Apakah yang hadir salah satu dari ini?</p><div class="palet-hasil" style="margin-top:10px">' + h.calon.map(function (c) { return '<button type="button" class="orang-mini" data-pid="' + e(c.profilId) + '" data-nama="' + e(c.nama) + '">' + U.avatar({ nama: c.nama }, 'kecil') + '<span class="tumbuh"><b>' + e(c.nama) + '</b><small>' + e([c.kota, c.hp].filter(Boolean).join(' · ') || 'Catat sebagai orang ini') + '</small></span>' + ikon('chevron-right', 'kecil') + '</button>'; }).join('') + '</div>';
+    k.innerHTML = '<button type="button" class="btn" data-lain>Bukan, ini orang baru</button>'; k.querySelector('[data-lain]').onclick = function () { simpan(true); };
     w.onclick = function (ev) { var b = ev.target.closest('[data-pid]'); if (!b) return; m.tutup(); hadirkan(b.dataset.pid, b.dataset.nama, '', '', { profilId: b.dataset.pid, cara: 'MANUAL' }, ''); };
   }
   function nfc(b) {
@@ -231,8 +238,8 @@
       var l = d.agenda.filter(function (a) { return a.tanggal === d.hari; });
       if (otomatis && l.length === 1) return o.buka(l[0].id);
       var tomb = '<button type="button" class="btn" data-keluar>' + ikon(o.labelKeluar ? 'log-out' : 'x') + (o.labelKeluar || 'Tutup') + '</button>';
-      el.innerHTML = '<div class="rsp-pilih"><h1>Meja Resepsionis</h1><p class="redup">' + e(B.fmtTanggal(d.hari, 'hari')) + '</p>' + (d.agenda.length ? '<div class="tumpuk-8" style="margin:18px 0">' + d.agenda.map(function (a) { return '<button type="button" class="kd" data-ag="' + e(a.id) + '"><div class="kd-atas"><span class="tgl-kotak"><b>' + e(a.tanggal.slice(8, 10)) + '</b><small>' + e(B.BULAN[+a.tanggal.slice(5, 7) - 1].slice(0, 3)) + '</small></span><div class="tumbuh"><div class="kd-nama">' + e(a.nama) + '</div><div class="kd-sub">' + (a.tanggal === d.hari ? '<b>Hari ini</b> · ' : '') + e(a.jamMulai + (a.lokasi ? ' · ' + a.lokasi : '')) + '</div></div>' + ikon('chevron-right') + '</div></button>'; }).join('') + '</div>' : kosong('Tidak ada agenda hari ini', 'Minta admin menambah agenda di menu Majelis Taklim.')) + tomb + '</div>';
-      el.onclick = function (ev) { var b = ev.target.closest('[data-ag]'); if (b) o.buka(b.dataset.ag); else if (ev.target.closest('[data-keluar]')) o.kembali(); };
+      el.innerHTML = '<div class="rsp-pilih"><h1>Meja Resepsionis</h1><p class="redup">' + e(B.fmtTanggal(d.hari, 'hari')) + '</p>' + (d.agenda.length ? '<div class="tumpuk-8" style="margin:18px 0">' + d.agenda.map(function (a) { return '<button type="button" class="kd" data-ag="' + e(a.id) + '"><div class="kd-atas"><span class="tgl-kotak"><b>' + e(a.tanggal.slice(8, 10)) + '</b><small>' + e(B.BULAN[+a.tanggal.slice(5, 7) - 1].slice(0, 3)) + '</small></span><div class="tumbuh"><div class="kd-nama">' + e(a.nama) + '</div><div class="kd-sub">' + (a.tanggal === d.hari ? '<b>Hari ini</b> · ' : '') + e(a.jamMulai + (a.lokasi ? ' · ' + a.lokasi : '')) + '</div></div>' + ikon('chevron-right') + '</div></button>'; }).join('') + '</div>' : kosong('Tidak ada agenda yang bisa dibuka hari ini', 'Minta admin menambah agenda di menu Majelis Taklim.')) + (d.info && (d.info.datang.length || d.info.lalu.length) ? '<section class="mj-blok" data-info-majelis><h2>Info kegiatan</h2>' + InfoMajelis.kartu(d.info) + '</section>' : '') + tomb + '</div>';
+      el.onclick = function (ev) { var b = ev.target.closest('[data-ag]'), mj = ev.target.closest('[data-mj]'); if (mj) InfoMajelis.buka(d.info, mj.dataset.mj); else if (b) o.buka(b.dataset.ag); else if (ev.target.closest('[data-keluar]')) o.kembali(); };
     }).catch(function (er) {
       var s = null; try { s = JSON.parse(localStorage.getItem('ibad_resepsi_data') || 'null'); } catch (x) { }
       if (s && s.hari === B.hariIni() && er.code === 'JARINGAN') return o.buka(s.id);

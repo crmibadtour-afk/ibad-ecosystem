@@ -5,7 +5,7 @@
 (function (W, D) {
   'use strict';
   var B = W.Bersama, U = W.UIX, e = U.e;
-  var App = { versi: '2.3.1' };
+  var App = { versi: '2.4.0' };
   var akar = function () { return D.getElementById('akar'); };
 
   /* ---------------- menu per peran ---------------- */
@@ -17,9 +17,9 @@
     { grup: 'Relationship (CRM)', item: [['followup', 'Follow Up', 'phone-call', SEMUA], ['prospek', 'Cold Prospek', 'user-search', OPRM], ['ultah', 'Ulang Tahun', 'cake', SEMUA]] },
     { grup: 'Keanggotaan Shahib', item: [['anggota/membership', 'Shahib Membership', 'id-card', OPDIR], ['anggota/travelpreneur', 'Shahib Travelpreneur', 'briefcase', OPDIR], ['anggota/nonaktif', 'Nonaktif', 'user-x', OPDIR],
       ['verifikasi', 'Verifikasi', 'shield-check', OP], ['setoran', 'Setoran', 'wallet', OPDIR], ['materi', 'Pustaka Materi', 'images', OPDIR], ['aktivitas', 'Aktivitas Anggota', 'activity', OPDIR]] },
-    { grup: 'Majelis Taklim', item: [['majelis', 'Agenda', 'calendar-days', OPDIR], ['resepsi', 'Meja Resepsionis', 'scan-line', OP], ['majelis/riwayat', 'Riwayat Agenda', 'calendar-check', OPDIR], ['majelis/laporan', 'Laporan Kehadiran', 'file-text', OPDIR], ['majelis/analitik', 'Analitik', 'chart-line', OPDIR]] },
+    { grup: 'Majelis Taklim', item: [['majelis', 'Agenda', 'calendar-days', OPDIR], ['resepsi', 'Meja Resepsionis', 'scan-line', OP], ['majelis/riwayat', 'Riwayat Agenda', 'calendar-check', OPDIR], ['majelis/laporan', 'Laporan Kehadiran', 'file-text', OPDIR], ['majelis/analitik', 'Analitik', 'chart-line', OPDIR], ['majelis/impor', 'Impor Kehadiran Lama', 'file-up', OP]] },
     { grup: 'Poin Loyalitas', item: [['poin', 'Ringkasan Poin', 'award', OPDIR], ['poin/papan', 'Leaderboard', 'trophy', OPDIR], ['poin/tugas', 'Tugas Poin', 'clipboard-list', OPDIR], ['poin/verifikasi', 'Verifikasi Poin', 'badge-check', OPDIR],
-      ['poin/katalog', 'Katalog Klaim', 'gift', OPDIR], ['poin/klaim', 'Klaim Masuk', 'inbox', OPDIR], ['poin/riwayat', 'Riwayat & Penyesuaian', 'arrow-up-down', OPDIR], ['poin/aturan', 'Aturan & Periode Poin', 'sliders-horizontal', OP]] },
+      ['poin/katalog', 'Katalog Klaim', 'gift', OPDIR], ['poin/klaim', 'Klaim Masuk', 'inbox', OPDIR], ['poin/riwayat', 'Riwayat & Penyesuaian', 'arrow-up-down', OPDIR], ['poin/event', 'Poin per Event', 'calendar-check', OP], ['poin/aturan', 'Aturan & Periode Poin', 'sliders-horizontal', OP]] },
     { grup: 'Laporan & Kinerja', item: [['ringkasan', 'Ringkasan', 'layout-grid', OPDIR], ['kinerja', 'Kinerja Tim', 'target', OPDIR]] },
     { grup: 'Keuangan', item: [['segera/keuangan', 'Keuangan', 'banknote', OPDIR, 1]] },
     { grup: 'Sistem', item: [['monitoring', 'Monitoring', 'gauge', OPDIR], ['log', 'Log Aktivitas', 'scroll-text', OPDIR], ['pengaturan', 'Pengaturan', 'settings', SEMUA]] }

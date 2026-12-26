@@ -127,12 +127,8 @@
       (p.akanHangus ? '<p class="pemberitahuan" style="margin-top:10px">' + ikon('clock') + '<span><b>' + angka(p.akanHangus) + ' poin</b> akan hangus mulai ' + e(tgl(p.tglHangus)) + '. Tukarkan sebelum tanggal itu.</span></p>' : '') +
       (p.tertahan ? '<p class="pemberitahuan" style="margin-top:10px">' + ikon('info') + angka(p.tertahan) + ' poin tertahan, aktif saat Anda menjadi anggota.</p>' : '');
   }
-  function daftarAgenda() {
-    var a = st.data.agenda || [];
-    return '<section class="pub-kartu"><div class="ki-kepala">' + ikon('calendar-days') + '<h3>Agenda majelis</h3></div>' + (a.length ? '<ul class="portal-daftar">' + a.map(function (x) {
-      return '<li><span class="tgl-kotak"><b>' + e(x.tanggal.slice(8, 10)) + '</b><small>' + e(B.BULAN[+x.tanggal.slice(5, 7) - 1].slice(0, 3)) + '</small></span><span class="tumbuh"><b>' + e(x.nama) + '</b><small>' + e(x.jamMulai) + (x.lokasi ? ' · ' + e(x.lokasi) : '') + '</small></span></li>';
-    }).join('') + '</ul>' : '<p class="redup">Belum ada agenda terjadwal.</p>') + '</section>';
-  }
+  function infoAgenda() { return { hari: B.hariIni(), datang: st.data.agenda || [], lalu: st.data.agendaLalu || [] }; }
+  function daftarAgenda() { return '<section class="pub-kartu" data-info-majelis><div class="ki-kepala">' + ikon('calendar-days') + '<h3>Majelis Taklim</h3></div>' + InfoMajelis.kartu(infoAgenda(), { lain: 3 }) + '</section>'; }
   function tabBeranda() {
     var d = st.data, a = d.anggota, h = '';
     if (a && a.status === 'AKTIF') {
@@ -206,6 +202,7 @@
 
   D.addEventListener('click', function (ev) {
     var n = ev.target.closest('[data-nav]'); if (n) { ke(n.getAttribute('data-nav')); return; }
+    var mj = ev.target.closest('[data-info-majelis] [data-mj]'); if (mj) { InfoMajelis.buka(infoAgenda(), mj.dataset.mj); return; }
     var b = ev.target.closest('[data-p]'); if (!b) return;
     var act = b.getAttribute('data-p');
     if (act === 'balik') { st.balik = !st.balik; b.classList.toggle('balik', st.balik); }

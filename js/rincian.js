@@ -195,7 +195,7 @@
     var pj = (L.pjProfil.get(p.id) || [])[0], menunggu = pj && pj.status === 'MENUNGGU';
     var calon = inf.label.indexOf('ALUMNI') > -1 || inf.label.indexOf('TAKLIM') > -1, agen = inf.label.indexOf('AGEN') > -1;
     var pn = L.poin.get(p.id) || { aktif: 0, tertahan: 0, list: [] }, st = L.setoran.get(p.id) || [], fu = (L.fu.get(p.id) || [])[0];
-    var hadir = (L.hadirProfil.get(p.id) || []).slice().sort(function (a, b) { return a.waktu < b.waktu ? 1 : -1; }), ak = DB.t.AkunPortal.get(p.id);
+    var ak = DB.t.AkunPortal.get(p.id);
     var h = '<div class="grid-kartu dua">';
     /* keanggotaan */
     h += '<div class="ki"><div class="ki-kepala">' + ikon('id-card') + '<h3>Keanggotaan Shahib</h3>' + (ag && !rm ? '<a class="btn kecil" style="margin-left:auto" href="#/anggota/' + e(ag.kodeIti) + '">Buka</a>' : '') + '</div>';
@@ -230,10 +230,9 @@
         '<div class="ringkas-mini"><div><small>Tabungan</small><b>' + e(U.rupiah(tot.TABUNGAN)) + '</b></div><div><small>DP</small><b>' + e(U.rupiah(tot.DP)) + '</b></div></div>' +
         (st.length ? '<a class="tautan teks-kecil" style="display:inline-block;margin-top:8px" href="#/setoran/' + e(p.id) + '">' + st.length + ' setoran · lihat riwayat</a>' : '<p class="redup teks-kecil" style="margin-top:8px">Belum ada setoran.</p>') + '</div>';
       /* kehadiran majelis */
-      var kh = {}, mulai = Data.L().mulaiMajelis[p.id], hr = B.hariIni(); hadir.forEach(function (k) { kh[k.agendaId] = k; });
-      var agk = Array.from(DB.t.Agenda.values()).filter(function (a) { return a.status !== 'BATAL' && a.tanggal <= hr && (kh[a.id] || (mulai && mulai <= a.tanggal && Majelis.agendaSelesai(a))); }).sort(function (x, y) { return x.waktu < y.waktu ? 1 : -1; });
-      h += '<div class="ki"><div class="ki-kepala">' + ikon('calendar-check') + '<h3>Kehadiran majelis</h3><span class="chip isi" style="margin-left:auto">Hadir ' + agk.filter(function (a) { return kh[a.id]; }).length + ' dari ' + agk.length + '</span></div>' +
-        (agk.length ? '<ul class="daftar-poin">' + agk.slice(0, 5).map(function (a) { var s = Majelis.kehadiran(p.id, a, kh[a.id]); return '<li><span class="tumbuh"><a href="#/majelis/' + e(a.id) + '">' + e(a.nama) + '</a><small>' + e(U.tgl(a.tanggal)) + '</small></span><span class="status ' + s[1] + '">' + e(s[0]) + '</span></li>'; }).join('') + '</ul>' : '<p class="redup teks-kecil">Belum pernah tercatat hadir.</p>') + '</div>';
+      var rh = Majelis.riwayatOrang(p.id);
+      h += '<div class="ki"><div class="ki-kepala">' + ikon('calendar-check') + '<h3>Kehadiran majelis</h3><span class="chip isi" style="margin-left:auto">Hadir ' + rh.hadir + ' dari ' + rh.daftar.length + '</span></div>' +
+        (rh.daftar.length ? '<ul class="daftar-poin">' + rh.daftar.slice(0, 5).map(function (x) { return '<li><span class="tumbuh"><a href="#/majelis/' + e(x.a.id) + '">' + e(x.a.nama) + '</a><small>' + e(U.tgl(x.a.tanggal)) + '</small></span><span class="status ' + x.warna + '">' + e(x.teks) + '</span></li>'; }).join('') + '</ul><button type="button" class="btn kecil lebar-penuh" style="margin-top:10px" data-ra="riwayat-hadir">' + ikon('history', 'kecil') + 'Lihat semua riwayat</button>' : '<p class="redup teks-kecil">Belum pernah tercatat hadir.</p>') + '</div>';
     }
     /* akun portal */
     if (op && (aktif || agen)) {
@@ -337,6 +336,7 @@
   function aksi(a, p, el, wadah, o) {
     var bagian = a.split(':'), j = bagian[0], arg = bagian.slice(1).join(':');
     switch (j) {
+      case 'riwayat-hadir': Majelis.tampilRiwayat(p.id); break;
       case 'tab': R.tab = arg; R.gambarUlangTab(wadah, p.id); break;
       case 'kembali': if (o.kembali) o.kembali(); else history.back(); break;
       case 'tutup': if (o.tutup) o.tutup(); break;

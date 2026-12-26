@@ -145,14 +145,21 @@
     }).join('') + '</ul>' + (list.length > 6 ? '<a class="btn kecil lebar-penuh" href="#/ultah" data-a="ke" data-v="ultah">Lihat ' + (list.length - 6) + ' lainnya</a>' : '') : kosong('cake', 'Tidak ada yang berulang tahun dalam 7 hari ke depan.'), '<a class="btn kecil" href="#/ultah" data-a="ke" data-v="ultah">Kalender</a>');
   }
 
-  function htmlMajelis(hari) {
-    var a = Array.from(DB.t.Agenda.values()).filter(function (x) { return x.status !== 'BATAL' && x.tanggal >= hari; }).sort(function (x, y) { return String(x.waktu) < String(y.waktu) ? -1 : 1; })[0], tunggu = 0;
-    DB.t.Kehadiran.forEach(function (k) { if (k.status === 'MENUNGGU') tunggu++; });
-    var st = a ? Majelis.statusAgenda(a) : null;
-    return kotak('majelis', 'calendar-check', 'Majelis terdekat', (a ? '<div class="brd-majelis"><div class="baris renggang"><b>' + e(a.nama) + '</b><span class="status ' + st[1] + '">' + st[0] + '</span></div>' +
-      '<small>' + ikon('calendar', 'kecil') + '<span>' + e(B.fmtTanggal(a.tanggal, 'hari')) + (String(a.waktu).length > 11 ? ' · ' + e(String(a.waktu).slice(11, 16)) + ' WIB' : '') + '</span></small><small>' + ikon('map-pin', 'kecil') + '<span>' + e(a.lokasi || 'Tempat belum diisi') + '</span></small>' +
-      (Sesi.op() ? '<button type="button" class="btn kecil" data-a="qr" data-id="' + e(a.id) + '">' + ikon('qr-code', 'kecil') + 'QR absensi</button>' : '') + '</div>' : kosong('calendar', 'Belum ada agenda majelis mendatang.')) +
-      (tunggu && Sesi.op() ? '<a class="pemberitahuan" style="margin-top:12px;color:inherit" href="#/majelis">' + ikon('user-check') + '<span><b>' + tunggu + ' kehadiran</b> menunggu dicocokkan</span></a>' : ''), '<a class="btn kecil" href="' + (a ? '#/majelis/' + e(a.id) : '#/majelis') + '">Buka</a>');
+  /* info kegiatan majelis: semua peran. RM tidak menyimpan agenda di perangkat, jadi infonya diambil dari server */
+  var infoRm = null;
+  function dataMajelis() { return Sesi.rm() ? infoRm : InfoMajelis.dariDB(); }
+  function opsiMajelis() { return Sesi.rm() ? {} : { kaki: function (a) { return '<a class="btn primer" data-tutup href="#/majelis' + (a.tanggal < B.hariIni() ? '/riwayat' : '') + '/' + e(a.id) + '">Buka agenda</a>'; } }; }
+  function isiMajelis() {
+    var d = dataMajelis(), tunggu = 0, a = d && d.datang[0]; DB.t.Kehadiran.forEach(function (k) { if (k.status === 'MENUNGGU') tunggu++; });
+    if (!d) return [80, 60, 70].map(function (x) { return '<div class="kerangka teks" style="width:' + x + '%"></div>'; }).join('');
+    return InfoMajelis.kartu(d, { aksi: a && Sesi.op() ? '<button type="button" class="btn kecil" style="margin-top:12px" data-a="qr" data-id="' + e(a.id) + '">' + ikon('qr-code', 'kecil') + 'QR absensi</button>' : '' }) +
+      (tunggu && Sesi.op() ? '<a class="pemberitahuan" style="margin-top:12px;color:inherit" href="#/majelis/riwayat">' + ikon('user-check') + '<span><b>' + tunggu + ' kehadiran</b> menunggu dicocokkan</span></a>' : '');
+  }
+  function htmlMajelis() { return kotak('majelis', 'calendar-check', 'Majelis Taklim', '<div data-info-majelis>' + isiMajelis() + '</div>', Sesi.rm() ? '' : '<a class="btn kecil" href="#/majelis">Agenda</a>'); }
+  function muatInfoRm(w) {
+    if (!w || !Sesi.rm()) return;
+    function isi(d) { infoRm = d; if (w.isConnected) w.innerHTML = isiMajelis(); }
+    API.Q('majelis.info', {}, { umur: 300000, diam: true, saatBerubah: isi }).then(isi).catch(function (er) { if (w.isConnected && !infoRm) w.innerHTML = '<p class="redup">' + e(er.message) + '</p>'; });
   }
 
   function isiAktivitas(w, d) {
@@ -203,7 +210,7 @@
       if (!ctx.arg[0]) menutup = false;
       var hari = Data.T().hari, st = ctx.st, op = Sesi.op(), rm = Sesi.rm(), dir = Sesi.dir(), ultah = ulangTahun(hari), tugas = dir ? [] : daftarTugas(hari), h = B.hijriah(hari, Data.pengaturanJson('hijriah', {}));
       var kiri = (rm ? htmlTarget(hari) : '') + htmlAngka(hari, ultah) + (dir ? htmlTim(hari) : '') + (rm ? '' : htmlBerangkat(hari)) + (dir ? '' : htmlTugas(tugas, st)) + (rm ? htmlProspek() : '');
-      var kanan = htmlUltah(ultah) + (rm ? '' : htmlMajelis(hari) + kotak('aktivitas', 'scroll-text', 'Aktivitas terakhir', '<div data-aktivitas>' + [80, 60, 70].map(function (x) { return '<div class="kerangka teks" style="width:' + x + '%"></div>'; }).join('') + '</div>', '<a class="btn kecil" href="#/log">Log</a>')) + htmlTerakhir();
+      var kanan = htmlUltah(ultah) + htmlMajelis() + (rm ? '' : kotak('aktivitas', 'scroll-text', 'Aktivitas terakhir', '<div data-aktivitas>' + [80, 60, 70].map(function (x) { return '<div class="kerangka teks" style="width:' + x + '%"></div>'; }).join('') + '</div>', '<a class="btn kecil" href="#/log">Log</a>')) + htmlTerakhir();
       ctx.el.innerHTML = '<div class="beranda"><header class="brd-salam"><div class="tumbuh"><h1>Assalamu\'alaikum, ' + e(Sesi.pengguna.nama) + '</h1><p class="redup">' + e(B.fmtTanggal(hari, 'hari')) + (h ? ' · <span class="brd-hijri" title="Kalender Hijriah Indonesia (Kemenag)">' + h + '</span>' : op ? ' · <a class="tautan" href="#/pengaturan/beranda">Lengkapi kalender Hijriah</a>' : '') + '</p>' +
         '<p class="brd-ringkas">' + (dir ? 'Berikut ringkasan tim dan keberangkatan hari ini.' : tugas.length ? 'Ada <b>' + tugas.length + ' hal</b> yang perlu ditangani hari ini.' : 'Tidak ada hal mendesak hari ini. Alhamdulillah.') + '</p></div>' +
         '<button type="button" class="tb-ikon" data-a="segar" aria-label="Muat ulang" title="Muat ulang">' + ikon('refresh-cw', 'kecil') + '</button></header>' +
@@ -219,7 +226,8 @@
         qr: function (b) { var a = DB.t.Agenda.get(b.dataset.id); if (a) Majelis.tampilQr(a); },
         segar: function (b) { MR.UI.kerja(b, function () { API.lupakan('log.daftar'); return Data.sinkron({ diam: true }); }).then(function () { MR.Router.muatUlang(); }).catch(function () { }); }
       });
-      ctx.nanti(function () { Foto.isi(ctx.el); muatAktivitas(ctx.el.querySelector('[data-aktivitas]')); if (!ctx.arg[0] || menutup) return; if (laci && laci.idProfil === ctx.arg[0]) isiLaci(ctx.arg[0], true); else bukaLaci(ctx.arg[0]); });
+      ctx.on('click', '[data-mj]', function (b) { InfoMajelis.buka(dataMajelis() || {}, b.dataset.mj, opsiMajelis()); });
+      ctx.nanti(function () { muatInfoRm(ctx.el.querySelector('[data-info-majelis]')); Foto.isi(ctx.el); muatAktivitas(ctx.el.querySelector('[data-aktivitas]')); if (!ctx.arg[0] || menutup) return; if (laci && laci.idProfil === ctx.arg[0]) isiLaci(ctx.arg[0], true); else bukaLaci(ctx.arg[0]); });
     },
     /* hanya laci yang berganti; halaman di belakangnya tetap */
     perbarui: function (ctx) {

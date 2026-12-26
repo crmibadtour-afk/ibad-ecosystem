@@ -1,0 +1,49 @@
+/* =====================================================================
+ * majelis.css — v2.4.0: info kegiatan Majelis Taklim, impor kehadiran lama,
+ * poin per event, dan riwayat hadir. Dipakai App Kantor dan Portal Anggota.
+ * Warna hanya dari token (terang & gelap ikut otomatis).
+ * ===================================================================== */
+
+/* ---------- info kegiatan ---------- */
+.mj-poster { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 10; border-radius: 14px; overflow: hidden; background: var(--isi-2); color: var(--redup); }
+.mj-poster img { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: contain; }
+.mj-poster img.buram { z-index: 0; object-fit: cover; filter: blur(18px) saturate(1.1); transform: scale(1.2); opacity: .75; }
+.mj-poster > .ik { opacity: 0; } .mj-poster.gagal > .ik { opacity: .6; }
+.mj-gambar { position: relative; flex: none; display: grid; place-items: center; width: 48px; height: 60px; border-radius: 10px; overflow: hidden; background: var(--isi-2); color: var(--redup); }
+.mj-gambar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.mj-utama { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; color: inherit; font: inherit; cursor: pointer; border-radius: 14px; }
+.mj-utama:active, .mj-kecil:active { transform: scale(.99); transition-duration: .08s; }
+.mj-isi { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; padding: 12px 2px 2px; min-width: 0; } .mj-utama > .mj-isi:first-child { padding-top: 0; }
+.mj-isi > b { font: 700 16px/1.35 var(--f-judul); overflow-wrap: anywhere; }
+.mj-chip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.mj-fakta { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; font-size: 13px; color: var(--tinta-2); }
+.mj-fakta li { display: flex; align-items: flex-start; gap: 8px; min-width: 0; } .mj-fakta .ik { flex: none; margin-top: 2px; color: var(--emas-tua); } .mj-fakta span { min-width: 0; overflow-wrap: anywhere; }
+.mj-ket { font-size: 13px; color: var(--redup); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mj-lain { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 12px; }
+.mj-kecil { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 12px 9px 9px; border: 1px solid var(--tepi-2); border-radius: 14px; background: var(--kartu); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: transform .2s var(--kurva), border-color .2s var(--kurva); min-width: 0; }
+.mj-kecil:hover { border-color: var(--merek); } .mj-kecil .tumbuh { min-width: 0; } .mj-kecil .status { flex: none; }
+.mj-kecil b { display: block; font-size: 13.5px; line-height: 1.35; overflow-wrap: anywhere; } .mj-kecil small { display: block; color: var(--redup); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mj-rincian { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; } .mj-rincian > a:first-child { display: block; } .mj-rincian h3 { margin-top: 4px; } .mj-rincian .btn { justify-self: start; max-width: 100%; } .mj-rincian .btn .potong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mj-rincian .mj-poster { aspect-ratio: 16 / 10; } .mj-desk { white-space: pre-line; overflow-wrap: anywhere; color: var(--tinta-2); }
+/* pratinjau poster di formulir */
+.mj-unggah { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; } .mj-unggah .mj-gambar { width: 60px; height: 75px; }
+/* di Meja Resepsionis */
+.rsp-pilih .mj-blok { margin: 22px 0; padding: 16px; border: 1px solid var(--tepi-2); border-radius: 18px; background: var(--kartu); } .rsp-pilih .mj-blok h2 { margin-bottom: 12px; }
+
+/* ---------- impor kehadiran lama ---------- */
+.hl-event { border: 1px solid var(--tepi-2); border-radius: 18px; background: var(--kartu); padding: 16px; min-width: 0; } .hl-event + .hl-event { margin-top: 12px; }
+.hl-event.lewat { opacity: .6; } .hl-kepala { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 12px; min-width: 0; } .hl-kepala .tumbuh { min-width: 0; } .hl-kepala b { display: block; overflow-wrap: anywhere; } .hl-kepala small { color: var(--redup); }
+.hl-contoh { font-size: 12.5px; color: var(--redup); overflow-wrap: anywhere; }
+.hl-orang { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--garis-tipis); min-width: 0; } .hl-orang:first-child { border-top: 0; }
+.hl-orang .tumbuh { min-width: 0; } .hl-orang b { display: block; overflow-wrap: anywhere; } .hl-orang small { display: block; color: var(--redup); font-size: 12.5px; overflow-wrap: anywhere; } .hl-orang .inp { width: min(330px, 46%); flex: none; }
+.hl-kaki { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 18px -4px -4px; padding: 12px 4px; background: var(--kartu); border-top: 1px solid var(--garis-tipis); } .hl-kaki .tumbuh { min-width: 0; }
+.hl-samakan { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; align-items: end; padding: 14px; border-radius: 16px; background: var(--isi-2); margin-bottom: 14px; } .hl-samakan label { display: grid; gap: 5px; font-size: 12.5px; font-weight: 600; min-width: 0; }
+.kd .mj-gambar { align-self: flex-start; } .mj-riwayat li small { white-space: normal; }
+
+@media (max-width: 860px) {
+  .hl-orang { flex-wrap: wrap; } .hl-orang .inp { width: 100%; }
+  .hl-kaki { bottom: calc(73px + env(safe-area-inset-bottom)); }          /* di atas menu bawah */
+  .hl-kaki .btn { flex: 1; } .hl-kaki .tumbuh { flex: 1 0 100%; }
+  .hl-angka .kpi b { font-size: clamp(20px, 6vw, 30px); }
+}
+@media (max-width: 420px) { .mj-kecil .status { display: none; } }
