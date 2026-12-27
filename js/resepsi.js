@@ -4,10 +4,12 @@
  * Chrome Android juga jalan). Hijau = tercatat, kuning = sudah absen, merah = tidak dikenal.
  * Tanda tampil seketika dari daftar ringkas di HP; catatannya masuk antrean yang tersimpan
  * di perangkat dan dikirim di latar, sehingga tetap jalan saat sinyal lemah.
+ * v2.5.0: selama meja dibuka, kartu NFC yang ditempel ke HP ini (tanpa menekan tombol apa pun) dicatat
+ * hadir oleh portal/k.html; agenda yang sedang dibuka ditandai lewat ibad_resepsi_aktif.
  * ===================================================================== */
 (function (W, D) {
   'use strict';
-  var B = W.Bersama, U = W.UIX, e = U.e, KUNCI = 'ibad_resepsi_antre';
+  var B = W.Bersama, U = W.UIX, e = U.e, KUNCI = 'ibad_resepsi_antre', K_MEJA = 'ibad_resepsi_aktif', K_TAP = 'ibad_resepsi_tap';
   var R = null;                                               /* keadaan layar yang sedang terbuka */
   var HURUF = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   function kid() { var a = new Uint8Array(12), s = ''; (W.crypto || W.msCrypto).getRandomValues(a); a.forEach(function (x) { s += HURUF[x % 32]; }); return s; }
@@ -21,7 +23,7 @@
     if (_kirim) return _kirim;
     var a = antre(); if (!a.length || !W.Sesi || !Sesi.token) return Promise.resolve();
     var ag = a[0].ag, bagian = a.filter(function (x) { return x.ag === ag; }).slice(0, 25);
-    _kirim = API.panggil('resepsi.catat', { agendaId: ag, items: bagian.map(function (x) { return x.it; }) }, { diam: true, batas: 45000 }).then(function (r) {
+    _kirim = API.panggil('resepsi.catat', { agendaId: ag, items: bagian.map(function (x) { return x.it; }) }, { diam: true, latar: true, batas: 45000 }).then(function (r) {
       var per = {}; r.hasil.forEach(function (h) { per[h.kid] = h; });
       simpanAntre(antre().filter(function (x) { return !per[x.it.kid]; }));
       if (R && R.ag === ag) { R.jumlah = r.jumlah; r.hasil.forEach(terima); gambarJumlah(); }
@@ -44,13 +46,13 @@
   function masuk(it, l) {
     l.kid = it.kid = it.kid || kid(); it.waktu = Date.now();          /* kid yang sudah ada dipakai lagi: bila kiriman pertama ternyata sampai, tidak tercatat dua kali */ l.jam = jam(it.waktu);
     R.log.unshift(l); R.log = R.log.slice(0, 40);
-    simpanAntre(antre().concat({ ag: R.ag, it: it })); gambarLog(); gambarJumlah(); kirim();
+    simpanAntre(antre().concat({ ag: R.ag, it: it })); gambarLog(); gambarJumlah(); if (W.Jaga) Jaga.catat(); kirim();
   }
 
   /* ---------- satu kode masuk (kamera, alat pemindai, NFC, ketik) ---------- */
   var akhir = { t: 0, k: '' };
   function kode(teks, cara) {
-    teks = String(teks || '').trim(); if (!teks || !R) return;
+    teks = String(teks || '').trim(); if (!teks || !R) return; if (W.Jaga) Jaga.catat();
     var now = Date.now(); if (teks === akhir.k && now - akhir.t < 4000) { akhir.t = now; return; }
     akhir = { t: now, k: teks };
     var k = B.bacaKode(teks), x = k && R.peta[k.kode];
@@ -97,7 +99,7 @@
     return '<header class="rsp-atas"><div class="tumbuh"><b class="potong">' + e(a.nama) + '</b><small>' + e(B.fmtTanggal(a.tanggal, 'pendek') + ' · ' + a.jamMulai + (a.lokasi ? ' · ' + a.lokasi : '')) + '</small></div><div class="rsp-jumlah"><b class="angka" data-n>0</b><small>hadir</small></div>' +
       '<button type="button" class="tb-ikon" data-r="menu" aria-label="Pilihan">' + ikon('ellipsis') + '</button></header>' +
       '<div class="rsp-isi"><section class="rsp-kamera"><video playsinline muted></video><span class="rsp-bingkai" aria-hidden="true"></span><p class="rsp-status" data-status>Menyalakan kamera…</p><div class="rsp-tanda" data-tanda role="status" aria-live="assertive"></div></section>' +
-      '<section class="rsp-panel"><div data-antre class="rsp-antre" hidden></div><div class="rsp-aksi"><button type="button" class="btn" data-r="cari">' + ikon('user-check') + 'Absen manual</button><button type="button" class="btn" data-r="tamu">' + ikon('user-plus') + 'Peserta baru</button>' + ('NDEFReader' in W ? '<button type="button" class="btn" data-r="nfc">' + ikon('nfc') + 'Tempel NFC</button>' : '') + '</div>' +
+      '<section class="rsp-panel"><div data-antre class="rsp-antre" hidden></div><div class="rsp-aksi"><button type="button" class="btn" data-r="cari">' + ikon('user-check') + 'Absen manual</button><button type="button" class="btn" data-r="tamu">' + ikon('user-plus') + 'Peserta baru</button>' + ('NDEFReader' in W ? '<button type="button" class="btn" data-r="nfc">' + ikon('nfc') + 'Tap kartu NFC</button>' : '') + '</div>' +
       '<form class="rsp-ketik" novalidate><input class="inp" name="kode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ketik kode, mis. ITI-SM-00001" aria-label="Kode anggota"><button type="submit" class="btn">Catat</button></form><div class="rsp-log" data-log></div></section></div>';
   }
   function kosong(judul, sub, aksi) { return '<div class="rsp-kosong">' + U.kosong('calendar-days', judul, sub, aksi) + '</div>'; }
@@ -111,7 +113,8 @@
       if (R !== saya) return;
       R.agenda = d.agenda.filter(function (a) { return a.id === agendaId; })[0]; if (!R.agenda) throw new Error('Agenda tidak ditemukan.');
       R.semua = d.agenda; terapkan(d);
-      el.innerHTML = html(); gambarJumlah(); gambarAntre(); gambarLog(); kamera(); kunciLayar();
+      try { localStorage.setItem(K_MEJA, JSON.stringify({ id: agendaId, nama: R.agenda.nama, hari: B.hariIni() })); } catch (x) { }
+      el.innerHTML = html(); gambarJumlah(); gambarAntre(); gambarLog(); kamera(); kunciLayar(); nfcOtomatis();
       el.onclick = klik; el.querySelector('.rsp-ketik').onsubmit = function (ev) { ev.preventDefault(); var i = this.kode, v = i.value; i.value = ''; akhir.k = ''; kode(v, 'KARTU'); };
       D.addEventListener('keydown', alat, true); W.addEventListener('online', saatSinyal); W.addEventListener('offline', gambarAntreAman);
       R.ulang = setInterval(function () { if (antre().length) kirim(); }, 12000);
@@ -153,7 +156,7 @@
     if (ev.key && ev.key.length === 1) { ketikan += ev.key; if (ketikan.length > 3) ev.stopPropagation(); }
   }
   function tutup() {
-    if (!R) return; var r = R; R = null; clearTimeout(r.tm); clearInterval(r.ulang); clearInterval(r.segar);
+    if (!R) return; var r = R; R = null; try { localStorage.removeItem(K_MEJA); } catch (x) { } clearTimeout(r.tm); clearInterval(r.ulang); clearInterval(r.segar);
     if (r.kam) r.kam.berhenti(); if (r.nfc) r.nfc.abort(); if (r.kunci) r.kunci.release().catch(function () { });
     D.removeEventListener('keydown', alat, true); W.removeEventListener('online', saatSinyal); W.removeEventListener('offline', gambarAntreAman);
   }
@@ -165,7 +168,7 @@
     else if (a === 'menu') U.menuTarik(b, [{ label: R.bisu ? 'Nyalakan suara' : 'Matikan suara', ikon: R.bisu ? 'volume-2' : 'volume-x', fn: function () { R.bisu = !R.bisu; MR.Pref.simpan('resepsi_bisu', R.bisu ? '1' : '0'); } },
       { label: 'Segarkan daftar', ikon: 'refresh-cw', fn: function () { var s = R; MR.UI.kerja(null, function () { return muat(s.ag); }).then(function (d) { if (R === s) { terapkan(d); gambarJumlah(); MR.UI.toast('Daftar diperbarui.', 'ok'); } }).catch(function () { }); } }]
       .concat(D.documentElement.requestFullscreen ? [{ label: D.fullscreenElement ? 'Keluar layar penuh' : 'Layar penuh', ikon: D.fullscreenElement ? 'minimize' : 'maximize', fn: function () { if (D.fullscreenElement) D.exitFullscreen(); else D.documentElement.requestFullscreen().catch(function () { }); } }] : [])
-      .concat([{ label: 'Info kegiatan', ikon: 'megaphone', fn: function () { MR.UI.kerja(null, function () { return API.Q('majelis.info', {}, { umur: 300000 }); }).then(function (d) { InfoMajelis.semua(d); }).catch(function () { }); } }, { label: 'Ganti agenda', ikon: 'calendar-days', fn: function () { R.o.pilih(); } }, '-', { label: R.o.labelKeluar || 'Tutup', ikon: R.o.labelKeluar ? 'log-out' : 'x', fn: function () { selesai(R.o.kembali); } }]));
+      .concat([{ label: 'Info kegiatan', ikon: 'megaphone', fn: function () { MR.UI.kerja(null, function () { return API.Q('majelis.info', {}, { umur: 300000 }); }).then(function (d) { InfoMajelis.semua(d); }).catch(function () { }); } }, { label: 'Ganti agenda', ikon: 'calendar-days', fn: function () { R.o.pilih(); } }, { label: 'Bantuan', ikon: 'circle-help', fn: function () { Bantuan.modal('resepsi'); } }, '-', { label: R.o.labelKeluar || 'Tutup', ikon: R.o.labelKeluar ? 'log-out' : 'x', fn: function () { selesai(R.o.kembali); } }]));
   }
   /* jangan sampai keluar dengan catatan yang belum terkirim tanpa sadar */
   function selesai(fn) {
@@ -221,15 +224,29 @@
     k.innerHTML = '<button type="button" class="btn" data-lain>Bukan, ini orang baru</button>'; k.querySelector('[data-lain]').onclick = function () { simpan(true); };
     w.onclick = function (ev) { var b = ev.target.closest('[data-pid]'); if (!b) return; m.tutup(); hadirkan(b.dataset.pid, b.dataset.nama, '', '', { profilId: b.dataset.pid, cara: 'MANUAL' }, ''); };
   }
-  function nfc(b) {
+  /* izin NFC sudah pernah diberikan di HP ini: pembaca langsung menyala saat meja dibuka */
+  function nfcOtomatis() {
+    if (!('NDEFReader' in W) || !navigator.permissions) return; var saya = R;
+    try { navigator.permissions.query({ name: 'nfc' }).then(function (s) { var b = R === saya && R.el.querySelector('[data-r=nfc]'); if (b && s.state === 'granted' && !R.nfc) nfc(b, true); }, function () { }); } catch (x) { }
+  }
+  function nfc(b, diam) {
     if (R.nfc) { R.nfc.abort(); R.nfc = null; b.classList.remove('primer'); MR.UI.toast('Pembaca NFC dimatikan.', 'info'); return; }
     var c = new AbortController(), r = new W.NDEFReader(), saya = R;
     r.scan({ signal: c.signal }).then(function () {
-      R.nfc = c; b.classList.add('primer'); MR.UI.toast('Tempelkan kartu ke belakang HP.', 'ok', { judul: 'NFC siap' });
+      if (R !== saya) { c.abort(); return; }
+      R.nfc = c; b.classList.add('primer'); if (!diam) MR.UI.toast('Tempelkan kartu ke belakang HP.', 'ok', { judul: 'NFC siap' });
       r.onreading = function (ev) { if (R !== saya) return; var ada = false; ev.message.records.forEach(function (x) { if (ada || (x.recordType !== 'url' && x.recordType !== 'text')) return; ada = true; akhir.k = ''; kode(new TextDecoder(x.encoding || 'utf-8').decode(x.data), 'NFC'); }); if (!ada) salah('Kartu NFC', 'Kartu masih kosong atau bukan kartu IBAD TOUR.'); };
       r.onreadingerror = function () { salah('Kartu NFC', 'Kartu tidak terbaca. Tempelkan lagi pelan-pelan.'); };
-    }).catch(function (er) { MR.UI.toast(er && er.name === 'NotAllowedError' ? 'Izin NFC ditolak.' : 'NFC mati atau tidak tersedia di HP ini.', 'warn'); });
+    }).catch(function (er) { if (!diam) MR.UI.toast(er && er.name === 'NotAllowedError' ? 'Izin NFC ditolak.' : 'NFC mati atau tidak tersedia di HP ini.', 'warn'); });
   }
+  /* kartu ditap di luar layar ini (tab baru portal/k.html): hasilnya ikut tampil di sini */
+  W.addEventListener('storage', function (ev) {
+    if (ev.key !== K_TAP || !ev.newValue || !R) return; var x = null; try { x = JSON.parse(ev.newValue); } catch (er) { } if (!x || x.ag !== R.ag || !x.h) return;
+    var h = x.h; if (x.jumlah != null) R.jumlah = x.jumlah; if (h.profilId && h.jam) R.hadir[h.profilId] = h.jam;
+    R.log.unshift({ tanda: h.tanda, nama: h.nama || 'Kartu NFC', kode: h.kode, ket: h.pesan, jam: h.jam || jam(), simpan: 1, kid: h.kid }); R.log = R.log.slice(0, 40); gambarJumlah(); gambarAntre(); gambarLog();
+  });
+  /* catatan yang belum terkirim dikirim dulu sebelum keluar otomatis (paling lama 8 detik) */
+  function kirimSisa() { return antre().length ? Promise.race([Promise.resolve(kirim()).catch(function () { }), new Promise(function (ok) { setTimeout(ok, 8000); })]) : Promise.resolve(); }
 
   /* ---------- memilih agenda ---------- */
   function pilihAgenda(el, o, otomatis) {
@@ -266,5 +283,5 @@
     perbarui: function () { tutup(); return false; }
   });
   W.addEventListener('hashchange', function () { if (!/^#\/resepsi/.test(location.hash)) { tutup(); layar(false); } });
-  W.Resepsi = { mandiri: mandiri, terbuka: function () { return !!R; }, tutup: tutup };
+  W.Resepsi = { mandiri: mandiri, terbuka: function () { return !!R; }, tutup: tutup, lepas: function () { tutup(); layar(false); }, kirimSisa: kirimSisa };
 })(window, document);

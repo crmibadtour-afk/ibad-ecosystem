@@ -5,7 +5,7 @@
 (function (W, D) {
   'use strict';
   var B = W.Bersama, U = W.UIX, e = U.e;
-  var App = { versi: '2.4.0' };
+  var App = { versi: '2.5.0' };
   var akar = function () { return D.getElementById('akar'); };
 
   /* ---------------- menu per peran ---------------- */
@@ -22,7 +22,8 @@
       ['poin/katalog', 'Katalog Klaim', 'gift', OPDIR], ['poin/klaim', 'Klaim Masuk', 'inbox', OPDIR], ['poin/riwayat', 'Riwayat & Penyesuaian', 'arrow-up-down', OPDIR], ['poin/event', 'Poin per Event', 'calendar-check', OP], ['poin/aturan', 'Aturan & Periode Poin', 'sliders-horizontal', OP]] },
     { grup: 'Laporan & Kinerja', item: [['ringkasan', 'Ringkasan', 'layout-grid', OPDIR], ['kinerja', 'Kinerja Tim', 'target', OPDIR]] },
     { grup: 'Keuangan', item: [['segera/keuangan', 'Keuangan', 'banknote', OPDIR, 1]] },
-    { grup: 'Sistem', item: [['monitoring', 'Monitoring', 'gauge', OPDIR], ['log', 'Log Aktivitas', 'scroll-text', OPDIR], ['pengaturan', 'Pengaturan', 'settings', SEMUA]] }
+    { grup: 'Sistem', item: [['monitoring', 'Monitoring', 'gauge', OPDIR], ['log', 'Log Aktivitas', 'scroll-text', OPDIR], ['pengaturan', 'Pengaturan', 'settings', SEMUA]] },
+    { grup: 'Bantuan', item: [['bantuan', 'Bantuan', 'circle-help', SEMUA]] }
   ];
   App.MENU = MENU;
   /* submenu Data Jamaah: halaman sama, saringan otomatis; satu orang bisa tampil di beberapa kelompok */
@@ -59,34 +60,55 @@
   App.hitungMenu = hitungMenu;
 
   /* ---------------- halaman masuk ---------------- */
+  var _masuk = null;                                          /* { pesan, jenis, mode } selama halaman masuk tampil */
   function tampilMasuk(pesan, jenis) {
     Data.Pengulang.berhenti();
     U.lengket(null);
     D.title = 'Masuk · ' + Tema.namaAplikasi;
+    var lg = Tema.login || {}, google = lg.clientId && lg.mode !== 'USERNAME', saja = google && lg.mode === 'GOOGLE', tanda = lg.mode + '|' + (lg.clientId || '');
+    _masuk = { pesan: pesan, jenis: jenis, tanda: tanda };
     akar().innerHTML = '<div class="layar-masuk' + (Tema.latarMasuk ? ' ada-latar' : '') + '"' + (Tema.latarMasuk ? ' style="background-image:linear-gradient(rgba(40,40,40,.55),rgba(40,40,40,.55)),url(' + Tema.latarMasuk + ')"' : '') + '>' +
       '<form class="kartu-masuk masuk" novalidate autocomplete="on"><img data-logo class="logo-masuk" src="' + e(Tema.logo) + '" alt="IBAD TOUR">' +
       '<p class="salam">Assalamu\'alaikum warahmatullahi wabarakatuh</p><p class="tagline">Perjalanan Penuh Cinta</p><h1>Masuk</h1>' +
       (pesan ? '<div class="pesan-masuk ' + (jenis || '') + '" role="alert">' + e(pesan) + '</div>' : '') +
-      '<div class="form"><div class="fld" data-k="username"><label for="m-u">Username</label><input class="inp" id="m-u" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Masukkan username Anda" required><span class="galat"></span></div>' +
+      (saja ? '<div class="g-tombol" data-google></div><p class="catatan"><button type="button" class="tautan-polos" data-pakai-username>Panitia atau akses darurat? Masuk dengan username</button></p>' : '') +
+      '<div data-username' + (saja ? ' hidden' : '') + '><div class="form"><div class="fld" data-k="username"><label for="m-u">Username</label><input class="inp" id="m-u" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Masukkan username Anda" required><span class="galat"></span></div>' +
       '<div class="fld" data-k="password"><label for="m-p">Password</label><div class="inp-sandi"><input class="inp" id="m-p" name="password" type="password" autocomplete="current-password" placeholder="Masukkan password Anda" required><button type="button" data-lihat aria-label="Tampilkan password">' + ikon('eye') + '</button></div><span class="galat"></span></div></div>' +
-      '<button type="submit" class="btn primer">Masuk</button><p class="catatan">Khusus staf kantor IBAD TOUR</p></form>' +
+      '<button type="submit" class="btn primer">Masuk</button></div>' +
+      (google && !saja ? '<div class="atau"><span>atau</span></div><div class="g-tombol" data-google></div>' : '') +
+      '<p class="catatan">Khusus staf kantor IBAD TOUR</p></form>' +
       '<button type="button" class="tb-ikon tb-tema tema-masuk" data-tema-masuk aria-label="Ganti mode terang atau gelap" title="Mode terang / gelap">' + ikon('moon', 'ik-terang') + ikon('sun', 'ik-gelap') + '</button></div>';
     Tema.pasangLogo();
     akar().querySelector('[data-tema-masuk]').onclick = function () { Tema.aturMode(Tema.gelap() ? 'terang' : 'gelap', this); };
     var f = akar().querySelector('form');
     f.querySelector('[data-lihat]').onclick = function () { var i = f.password; i.type = i.type === 'password' ? 'text' : 'password'; this.innerHTML = ikon(i.type === 'password' ? 'eye' : 'eye-off'); };
+    function diterima(r) {
+      _masuk = null;
+      var ganti = DB.pemilik && DB.pemilik !== r.pengguna.username;
+      Sesi.simpan(r);
+      (ganti ? Data.kosongkan() : Promise.resolve()).then(function () { Jaga.mulai(r.keamanan); masukBerhasil(); });
+    }
     f.onsubmit = function (ev) {
       ev.preventDefault();
       var u = f.username.value.trim(), p = f.password.value, gal = {};
       if (!u) gal.username = 'Username wajib diisi.'; if (!p) gal.password = 'Password wajib diisi.';
       if (Object.keys(gal).length) { MR.UI.tandaiGalat(f, gal); return; }
-      MR.UI.kerja(f.querySelector('.btn.primer'), function () { return API.panggil('auth.masuk', { username: u, password: p }); }).then(function (r) {
-        var ganti = DB.pemilik && DB.pemilik !== r.pengguna.username;
-        Sesi.simpan(r);
-        (ganti ? Data.kosongkan() : Promise.resolve()).then(masukBerhasil);
-      }).catch(function (er) { f.password.value = ''; f.password.focus(); void er; });
+      MR.UI.kerja(f.querySelector('.btn.primer'), function () { return API.panggil('auth.masuk', { username: u, password: p }); }).then(diterima)
+        .catch(function (er) { f.password.value = ''; f.password.focus(); void er; });
     };
-    setTimeout(function () { if (W.innerWidth > 760) f.username.focus(); }, 50);
+    var wg = f.querySelector('[data-google]'), pu = f.querySelector('[data-pakai-username]');
+    if (pu) pu.onclick = function () { f.querySelector('[data-username]').hidden = false; pu.parentNode.remove(); f.username.focus(); };
+    if (wg) MasukGoogle.pasang(wg, lg.clientId, function (idToken) {
+      if (wg.classList.contains('sibuk')) return; wg.classList.add('sibuk');
+      API.panggil('auth.google', { idToken: idToken }).then(diterima, function (er) { wg.classList.remove('sibuk'); MR.UI.galat(er); });
+    });
+    setTimeout(function () { if (W.innerWidth > 760 && !saja) f.username.focus(); }, 50);
+  }
+  /* cara masuk baru saja diubah admin: halaman masuk digambar ulang selama belum ada yang diketik */
+  function segarkanMasuk() {
+    if (!_masuk || Sesi.token) return; var lg = Tema.login || {}, f = akar().querySelector('form.kartu-masuk'); if (!f || lg.mode + '|' + (lg.clientId || '') === _masuk.tanda) return;
+    if (f.username && (f.username.value || f.password.value)) return;
+    tampilMasuk(_masuk.pesan, _masuk.jenis);
   }
   function tampilGantiSandi(wajib) {
     D.title = 'Ganti password · ' + Tema.namaAplikasi;
@@ -144,15 +166,26 @@
       }).then(function () { return Data.sinkron({ diam: true }); }).catch(function () { });
     }, 4000);
   }
+  /* setiap cara keluar melewati sini: sesi dihapus, layar kembali ke halaman masuk, data di perangkat dikosongkan */
+  function akhiri(pesan) {
+    Jaga.berhenti(); Data.Pengulang.berhenti(); MR.UI.tutupSemua(); if (W.Resepsi) Resepsi.lepas();
+    MasukGoogle.lupakan(); Sesi.hapus(); return Data.kosongkan().then(function () { tampilMasuk(pesan, 'info'); Tema.muat().then(segarkanMasuk); });
+  }
   function keluar() {
-    var akhir = function () { Sesi.hapus(); Data.kosongkan().then(function () { tampilMasuk('Anda sudah keluar. Data di perangkat ini dihapus.', 'info'); }); };
+    var akhir = function () { return akhiri('Anda sudah keluar. Data di perangkat ini dihapus.'); };
     if (Sesi.token) API.panggil('auth.keluar', {}, { diam: true, batas: 4000 }).then(akhir, akhir); else akhir();
   }
   App.keluar = keluar;
+  /* ditinggal terlalu lama: catatan hadir yang belum terkirim dikirim dulu; bila gagal tetap tersimpan sampai panitia masuk lagi */
+  App.keluarOtomatis = function (menit) {
+    var akhir = function () { return akhiri('Anda keluar otomatis karena aplikasi tidak dipakai selama ' + menit + ' menit. Data di perangkat ini sudah dihapus.'); };
+    var kirim = W.Resepsi ? Resepsi.kirimSisa() : Promise.resolve();
+    return kirim.then(function () { return API.panggil('auth.keluar', { otomatis: true }, { diam: true, batas: 4000 }); }).then(akhir, akhir);
+  };
+  App.sesiHilang = function () { return akhiri('Anda sudah keluar dari tab lain. Data di perangkat ini dihapus.'); };
   Sesi.saatBerakhir = function (kode) {
-    Data.Pengulang.berhenti(); MR.UI.tutupSemua();
-    if (kode === 'GANTI_SANDI') return tampilGantiSandi(true);
-    Sesi.hapus(); tampilMasuk('Sesi Anda berakhir. Silakan masuk kembali.', 'info');
+    if (kode === 'GANTI_SANDI') { Data.Pengulang.berhenti(); MR.UI.tutupSemua(); return tampilGantiSandi(true); }
+    akhiri('Sesi Anda berakhir. Silakan masuk kembali.');
   };
 
   /* ---------------- kerangka ---------------- */
@@ -182,7 +215,7 @@
       else if (a === 'ultah') location.hash = '#/ultah';
       else if (a === 'saring') location.hash = '#/jamaah?saring=1';
       else if (a === 'pengaturan') location.hash = '#/pengaturan';
-      else if (a === 'bantuan') bantuan();
+      else if (a === 'bantuan') location.hash = '#/bantuan';
       else if (a === 'akun') menuAkun(b);
       else if (a === 'tema') Tema.aturMode(Tema.gelap() ? 'terang' : 'gelap', b);
     });
@@ -313,7 +346,7 @@
       { label: 'Jamaah baru', ikon: 'user-plus', fn: function () { FormProfil.buka(null); } },
       { label: 'Grup keberangkatan baru', ikon: 'plane-takeoff', fn: function () { FormGrup.buka(null); } },
       { label: 'Impor Excel', ikon: 'file-up', fn: function () { location.hash = '#/impor'; } },
-      { label: 'Cocokkan nomor HP', ikon: 'contact-round', fn: function () { location.hash = '#/kontak'; } }
+      { label: 'Cocokkan nomor HP & foto', ikon: 'contact-round', fn: function () { location.hash = '#/kontak'; } }
     ]);
   }
   var _pasang = null;
@@ -329,6 +362,7 @@
       } },
       '-',
       { label: 'Ganti password', ikon: 'key-round', mati: p.darurat, fn: function () { tampilGantiSandiModal(); } },
+      { label: 'Bantuan', ikon: 'circle-help', fn: function () { location.hash = '#/bantuan'; } },
       { label: 'Muat ulang semua data', ikon: 'refresh-cw', fn: function () {
         MR.UI.kerja(null, function () { return Data.sinkron({ penuh: true, diam: false }); }).then(function () { App.saatData(); MR.Router.muatUlang(); MR.UI.toast('Semua data dimuat ulang dari server.', 'ok'); }).catch(function () { });
       } },
@@ -351,12 +385,6 @@
     };
   }
   App.gantiSandi = tampilGantiSandiModal;
-  function bantuan() {
-    MR.UI.modal({ judul: 'Bantuan', sub: Tema.namaAplikasi + ' · versi ' + App.versi, isi:
-      '<div class="tumpuk-12"><div class="pemberitahuan">' + ikon('info') + '<div>Data jamaah disalin ke perangkat ini agar daftar dan pencarian langsung tampil. Data diperbarui otomatis setiap ±20 detik saat aplikasi dibuka.</div></div>' +
-      '<dl class="bi-dua"><dt>Cari cepat</dt><dd><kbd class="petunjuk">Ctrl</kbd> <kbd class="petunjuk">K</kbd></dd><dt>Fokus ke kolom cari</dt><dd><kbd class="petunjuk">/</kbd></dd><dt>Tutup jendela</dt><dd><kbd class="petunjuk">Esc</kbd></dd></dl>' +
-      '<p class="redup teks-kecil">Butuh bantuan admin: 0811 355 567 (Admin 1) · 0811 315 446 (Admin 2)</p></div>' });
-  }
 
   /* ---------------- mulai ---------------- */
   D.addEventListener('DOMContentLoaded', function () {
@@ -373,12 +401,15 @@
       return false;
     };
     MR.Router.saatAktif = function (r) { aktifkanMenu(r); var k = D.getElementById('kerangka'); if (k) k.classList.remove('menu-buka'); };
-    var sudah = Sesi.muat();
-    Tema.muat();
+    var sudah = Sesi.muat(), ditinggal = sudah && Jaga.lewat();
+    if (ditinggal) { Sesi.hapus(); sudah = false; }
+    Tema.muat().then(segarkanMasuk);
     MR.mulai({
       sw: location.protocol === 'https:',
       siapkan: function () {
-        if (!sudah) { tampilMasuk(); return; }
+        /* sesi habis atau aplikasi lama ditinggal: salinan data dihapus sebelum halaman masuk tampil */
+        if (!sudah) return Data.kosongkan().then(function () { tampilMasuk(ditinggal ? 'Anda keluar otomatis karena aplikasi lama tidak dipakai. Data di perangkat ini sudah dihapus.' : '', 'info'); });
+        Jaga.mulai();
         if (Sesi.pengguna.wajibGanti) { tampilGantiSandi(true); return; }
         if (Sesi.pengguna.peran === 'PANITIA') { bukaPanitia(); return; }
         return Data.muatLokal(Sesi.pengguna.username).then(function (ada) {

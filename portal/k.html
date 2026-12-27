@@ -1,7 +1,96 @@
 <!DOCTYPE html>
-<!-- portal/k.html — v2.3.0: penerima alamat portal/k/<token> (magic link & kartu NFC). Diarahkan ke sini oleh vercel.json.
-     Token dipindah ke bagian setelah # supaya tidak ikut terkirim ke server saat portal dimuat, lalu portal menghapusnya dari alamat. -->
-<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer"><meta name="ibad" content="magic-link">
-<title>Portal Anggota · IBAD TOUR</title>
-<script>(function(){var m=location.pathname.match(/^(.*\/portal\/)k\/([\w-]+)\/?$/),kartu=/[?&]c=1/.test(location.search)?'/c':'';location.replace(m?m[1]+'#k/'+m[2]+kartu:'./');})();</script>
-</head><body style="background:#f1f1f1"></body></html>
+<!-- portal/k.html — penerima alamat portal/k/<token> (magic link & kartu NFC). Diarahkan ke sini oleh vercel.json.
+     - HP anggota: token dipindah ke bagian setelah # lalu portal terbuka tanpa password.
+     - v2.5.0, HP panitia yang sedang bertugas: kartu yang ditempel langsung dicatat hadir di agenda yang sedang dibuka. -->
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer"><meta name="ibad" content="magic-link">
+<title>Kartu Anggota · IBAD TOUR</title>
+<script>
+(function () {
+  var m = location.pathname.match(/^(.*\/portal\/)k\/([\w-]+)\/?$/), kartu = /[?&]c=1/.test(location.search), h = location.hash.match(/^#k\/([\w-]{20,})(\/c)?/);
+  /* bentuk cadangan bila vercel.json belum terpasang: portal/k.html#k/<token>/c */
+  if (!m && h) { m = [0, location.pathname.replace(/[^\/]*$/, ''), h[1]]; kartu = !!h[2]; }
+  function baca(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+  var s = baca('ibad_sesi'), p = s && s.token && s.exp > Date.now() ? s.pengguna || {} : null, hari = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10), meja = baca('ibad_resepsi_aktif');
+  if (meja && meja.hari !== hari) meja = null;
+  if (!m) { location.replace(p ? '../' : './'); return; }
+  /* mode hadir hanya untuk kartu (bukan tautan WhatsApp) di HP Panitia, atau Operational yang sedang membuka Meja Resepsionis */
+  if (!kartu || !p || !(p.peran === 'PANITIA' || (p.peran === 'OPERATIONAL' && meja))) { location.replace(m[1] + '#k/' + m[2] + (kartu ? '/c' : '')); return; }
+  window.TAP = { dasar: m[1], k: m[2], sesi: s, peran: p.peran, meja: meja, hari: hari };
+  history.replaceState(null, '', m[1] + 'k.html');
+})();
+</script>
+<style>
+  * { box-sizing: border-box; } html, body { height: 100%; margin: 0; } body { background: #f1f1f1; font: 400 16px/1.5 "Nunito Sans", "Avenir Next", system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 28px 20px calc(28px + env(safe-area-inset-bottom)); text-align: center; color: #fff; background: #282828; }
+  main.hijau { background: #166534; } main.kuning { background: #8a4b05; } main.merah { background: #991b1b; }
+  .bulat { width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .16); margin-bottom: 6px; } .bulat svg { width: 52px; height: 52px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .putar { animation: putar 1s linear infinite; } @keyframes putar { to { transform: rotate(360deg); } }
+  h1 { margin: 0; font-size: clamp(26px, 8vw, 40px); line-height: 1.15; font-weight: 800; overflow-wrap: anywhere; } .ket { font-size: 18px; margin: 0; } .kecil { font-size: 14px; opacity: .86; margin: 0; }
+  .aksi { display: grid; gap: 10px; width: min(360px, 100%); margin-top: 22px; } .aksi a, .aksi button { display: block; width: 100%; min-height: 50px; padding: 12px 18px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .55); background: transparent; color: #fff; font: inherit; font-size: 15px; font-weight: 700; text-decoration: none; cursor: pointer; }
+  .aksi .utama { background: #fff; color: #282828; border-color: #fff; } .aksi .polos { border: 0; text-decoration: underline; text-underline-offset: 4px; font-weight: 500; } :focus-visible { outline: 3px solid #e6d285; outline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce) { .putar { animation-duration: 3s; } }
+</style>
+</head><body>
+<main id="tap" hidden aria-live="assertive"></main>
+<script>
+(function () {
+  var T = window.TAP; if (!T) return;
+  var el = document.getElementById('tap'), HURUF = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', ag = T.meja ? { id: T.meja.id, nama: T.meja.nama } : null, selesai = false;
+  var IK = { hijau: '<path d="M20 6 9 17l-5-5"/>', kuning: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', merah: '<path d="M18 6 6 18M6 6l12 12"/>', '': '<path class="putar" style="transform-origin:12px 12px" d="M21 12a9 9 0 1 1-6.2-8.56"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>' };
+  function e(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function tulis(k, v) { try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); } catch (x) { } }
+  function antre() { try { return JSON.parse(localStorage.getItem('ibad_resepsi_antre') || '[]'); } catch (x) { return []; } }
+  var acak = new Uint8Array(12), kid = ''; crypto.getRandomValues(acak); acak.forEach(function (x) { kid += HURUF[x % 32]; });
+  var it = { kid: kid, kode: '/k/' + T.k, cara: 'NFC', waktu: Date.now() }, app = T.dasar + '../';
+  function tampil(warna, ikon, judul, ket, kecil, aksi) {
+    el.hidden = false; el.className = warna;
+    el.innerHTML = '<div class="bulat"><svg viewBox="0 0 24 24" aria-hidden="true">' + IK[ikon] + '</svg></div><h1>' + e(judul) + '</h1>' + (ket ? '<p class="ket">' + e(ket) + '</p>' : '') + (kecil ? '<p class="kecil">' + e(kecil) + '</p>' : '') + '<div class="aksi">' + (aksi || '') + '</div>';
+  }
+  var kembali = '<a class="utama" href="' + e(app + (T.peran === 'OPERATIONAL' && ag ? '#/resepsi/' + encodeURIComponent(ag.id) : '')) + '">Buka Meja Resepsionis</a>';
+  var portal = T.peran === 'OPERATIONAL' ? '<a class="polos" href="' + e(T.dasar + '#k/' + T.k) + '">Buka portal anggota ini</a>' : '';
+  function getar(ok) { try { if (!navigator.userActivation || navigator.userActivation.hasBeenActive) navigator.vibrate(ok ? 80 : [60, 60, 60]); } catch (x) { } }
+  function hasil(d) {
+    selesai = true; var h = d.hasil, w = { HIJAU: 'hijau', KUNING: 'kuning' }[h.tanda] || 'merah'; if (d.agenda) ag = d.agenda;
+    var sisa = antre().filter(function (x) { return x.it.kid !== kid; }); tulis('ibad_resepsi_antre', sisa);
+    getar(w === 'hijau');
+    tampil(w, w, h.nama || (w === 'merah' ? 'Kartu tidak dikenali' : ''), w === 'hijau' ? 'Tercatat hadir' + (h.jam ? ' pukul ' + h.jam : '') : h.pesan, (d.agenda ? d.agenda.nama : '') + (h.kode ? ' · ' + h.kode : ''), kembali + (w === 'merah' ? '' : '<p class="kecil">Kartu berikutnya boleh langsung ditempelkan.</p>') + portal);
+    /* layar Meja Resepsionis yang terbuka di tab lain ikut menampilkan */
+    tulis('ibad_resepsi_tap', { t: Date.now(), ag: ag && ag.id, h: h, jumlah: d.jumlah });
+  }
+  function kirim() {
+    var ac = window.AbortController ? new AbortController() : null, tm = setTimeout(function () { if (ac) ac.abort(); }, 25000);
+    if (!selesai) tampil('', '', 'Mencatat hadir…', ag ? ag.nama : '', '');
+    fetch(window.CONFIG.GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, redirect: 'follow', signal: ac ? ac.signal : undefined,
+      body: JSON.stringify({ action: 'resepsi.tap', payload: { k: it.kode, agendaId: ag ? ag.id : '', kid: kid, waktu: it.waktu }, token: T.sesi.token }) }).then(function (r) { return r.json(); }).then(function (r) {
+      clearTimeout(tm);
+      if (!r.ok) {
+        var x = r.error || {}; getar(false);
+        if (x.code === 'AUTH' || x.code === 'GANTI_SANDI') return tampil('merah', 'merah', 'Perlu masuk lagi', 'Sesi panitia sudah berakhir. Masuk lagi, lalu tempelkan kartunya.', '', kembali);
+        return tampil('merah', 'merah', 'Belum tercatat', x.message, '', '<button type="button" class="utama" data-lagi>Coba lagi</button>' + kembali.replace('utama', ''));
+      }
+      var d = r.data;
+      if (d.kosong) return tampil('', 'info', 'Tidak ada agenda hari ini', 'Kartu hanya dicatat hadir pada hari acara.', '', kembali + portal);
+      if (d.pilih) { tampil('', 'info', 'Pilih agenda', 'Hari ini ada ' + d.pilih.length + ' agenda. Pilihan ini diingat sampai malam.', '', d.pilih.map(function (a, i) { return '<button type="button" data-ag="' + i + '">' + e(a.nama) + ' · ' + e(a.jamMulai) + '</button>'; }).join('')); el._pilih = d.pilih; return; }
+      hasil(d);
+    }).catch(function () {
+      clearTimeout(tm); getar(false);
+      if (!ag) return tampil('merah', 'merah', 'Tidak ada sinyal', 'Dekatkan ke Wi-Fi atau tunggu sinyal, lalu coba lagi.', '', '<button type="button" class="utama" data-lagi>Coba lagi</button>');
+      if (!antre().some(function (x) { return x.it.kid === kid; })) tulis('ibad_resepsi_antre', antre().concat({ ag: ag.id, it: it }));
+      tampil('kuning', 'kuning', 'Disimpan di HP ini', 'Sinyal putus. Dikirim otomatis saat sinyal kembali.', ag.nama, '<button type="button" class="utama" data-lagi>Kirim sekarang</button>' + kembali.replace('utama', ''));
+    });
+  }
+  el.onclick = function (ev) {
+    if (ev.target.closest('[data-lagi]')) return kirim();
+    var b = ev.target.closest('[data-ag]'); if (!b) return; var a = el._pilih[+b.getAttribute('data-ag')]; ag = { id: a.id, nama: a.nama };
+    tulis('ibad_resepsi_aktif', { id: a.id, nama: a.nama, hari: T.hari }); kembali = kembali.replace(/href="[^"]*"/, 'href="' + e(app) + '"'); kirim();
+  };
+  window.addEventListener('online', function () { if (!selesai) kirim(); });
+  /* aplikasi lama ditinggal: samakan dengan aturan keluar otomatis di aplikasi kantor */
+  var akhir = 0, batas = 0; try { akhir = +localStorage.getItem('ibad_aktif') || 0; batas = +localStorage.getItem('ibad_batas') || 30; } catch (x) { }
+  if (akhir && Date.now() - akhir > batas * 60000) return tampil('merah', 'merah', 'Perlu masuk lagi', 'Aplikasi lama tidak dipakai sehingga keluar otomatis. Masuk lagi, lalu tempelkan kartunya.', '', kembali);
+  tulis('ibad_aktif', String(Date.now()));
+  tampil('', '', 'Mencatat hadir…', ag ? ag.nama : '', '');
+  var s = document.createElement('script'); s.src = T.dasar + '../js/config.js?v=2.5.0'; s.onload = kirim; s.onerror = function () { tampil('merah', 'merah', 'Belum bisa dibuka', 'Periksa koneksi, lalu tempelkan kartunya lagi.', '', kembali); }; document.head.appendChild(s);
+})();
+</script>
+</body></html>

@@ -246,8 +246,16 @@
   };
 
   /* ---------------- magic link & kartu NFC: portal/#k/<token>[/c] ---------------- */
-  function tokenAlamat() { var m = location.hash.match(/^#k\/([\w-]{20,})(\/c)?/); if (!m) return null; history.replaceState(null, '', location.pathname); return { k: m[1], c: m[2] ? 1 : 0 }; }
+  /* v2.5.0: kartu ditempel ke HP panitia yang sedang bertugas → dicatat hadir oleh k.html, bukan membuka portal */
+  function mejaBertugas() {
+    try {
+      var s = JSON.parse(localStorage.getItem('ibad_sesi') || 'null'), a = JSON.parse(localStorage.getItem('ibad_resepsi_aktif') || 'null'), p = s && s.token && s.exp > Date.now() ? s.pengguna || {} : {};
+      return p.peran === 'PANITIA' || (p.peran === 'OPERATIONAL' && !!a && a.hari === B.hariIni());
+    } catch (x) { return false; }
+  }
+  function tokenAlamat() { var m = location.hash.match(/^#k\/([\w-]{20,})(\/c)?/); if (!m) return null; if (m[2] && mejaBertugas()) { location.replace('portal/k.html' + location.hash); return { pindah: true }; } history.replaceState(null, '', location.pathname); return { k: m[1], c: m[2] ? 1 : 0 }; }
   function masukTautan(x) {
+    if (x.pindah) return Promise.resolve();
     akar().innerHTML = '<div class="portal-masuk"><div class="kartu-masuk" style="text-align:center"><img class="logo-masuk" src="assets/logo-hitam.png" data-logo alt="IBAD TOUR"><p class="tagline">Perjalanan Penuh Cinta</p><div class="cincin-muat" style="margin:18px auto"></div><p class="redup">Membuka portal Anda…</p></div></div>'; Tema.pasangLogo();
     P.token = ''; var lama = muatSesi();
     return P.panggil('portal.tautan', { k: x.k, c: x.c, perangkat: P.perangkat() }, { token: '' }).then(function (r) {

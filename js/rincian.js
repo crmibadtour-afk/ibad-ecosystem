@@ -269,7 +269,7 @@
       (aktif.LAINNYA || []).map(function (b) { return '<div class="slot-berkas"><div class="pratinjau">' + ikon('file', 'besar') + '</div><div><b>' + e(b.keterangan || 'Lainnya') + '</b><br><small>' + e(U.waktu(b.dibuat)) + '</small></div><div class="baris"><button type="button" class="btn kecil" data-ra="lihat:' + e(b.id) + '">' + ikon('eye', 'kecil') + 'Lihat</button>' + (op ? '<button type="button" class="btn kecil ikon" data-ra="nonaktif:' + e(b.id) + '" aria-label="Arsipkan berkas">' + ikon('archive', 'kecil') + '</button>' : '') + '</div></div>'; }).join('') +
       (op ? '<button type="button" class="slot-berkas kosong" data-ra="unggah:LAINNYA" style="cursor:pointer;align-items:center;justify-content:center;font:inherit">' + ikon('plus', 'besar') + '<b>Tambah berkas lain</b></button>' : '') + '</div></div>';
     if (lama.length) h += '<details class="ki" style="margin-top:16px"><summary style="cursor:pointer;font-weight:700">Versi lama (' + lama.length + ')</summary><div style="margin-top:10px">' + lama.map(function (b) {
-      return '<div class="arsip-baris"><span class="tanda-ada tidak">' + ikon('history', 'kecil') + '</span><span class="tumbuh"><b>' + e(b.nama) + '</b><br><small class="redup">' + e(U.waktu(b.dibuat)) + ' · ' + e(pengguna(b.oleh)) + '</small></span><button type="button" class="btn kecil" data-ra="lihat:' + e(b.id) + '">Lihat</button></div>';
+      return '<div class="arsip-baris"><span class="tanda-ada tidak">' + ikon('history', 'kecil') + '</span><span class="tumbuh"><b>' + e(b.nama) + '</b><br><small class="redup">' + e(U.waktu(b.dibuat)) + ' · ' + e(pengguna(b.oleh)) + '</small></span><button type="button" class="btn kecil" data-ra="lihat:' + e(b.id) + '">Lihat</button>' + (op ? '<button type="button" class="btn kecil ikon bahaya" data-ra="hapus-berkas:' + e(b.id) + '" aria-label="Hapus permanen ' + e(b.nama) + '" title="Hapus permanen">' + ikon('trash-2', 'kecil') + '</button>' : '') + '</div>';
     }).join('') + '</div></details>';
     wadah.innerHTML = h; wadah._list = list;
     Foto.isi(wadah);
@@ -357,6 +357,7 @@
       case 'unggah': case 'kamera': unggah(p, arg, j === 'kamera', wadah); break;
       case 'lihat': var list = (wadah.querySelector('[data-berkas]') || {})._list || [], b = list.filter(function (x) { return x.id === arg; })[0]; if (b) U.lihatBerkas(b); break;
       case 'nonaktif': nonaktifBerkas(p, arg, wadah); break;
+      case 'hapus-berkas': hapusBerkas(p, arg, wadah); break;
       case 'idcard': var agx = Data.T().agt.get(p.id); if (agx && agx.status === 'AKTIF') Keanggotaan.menuKartu(el, agx, p); break;
       case 'agt-aktifkan': Keanggotaan.aktifkan(p); break;
       case 'agt-ajukan': Keanggotaan.ajukan(p); break;
@@ -397,7 +398,7 @@
       .filter(function (x) { return x[0]; }).map(function (x) { return x[0] + ' ' + x[1]; });
     var anggotaAktif = ag && ag.status === 'AKTIF';
     var m = MR.UI.modal({ judul: 'Hapus profil permanen?', sempit: true,
-      isi: '<p><b>' + e(p.nama) + '</b> (' + e(p.id) + ') dan berkasnya akan dihapus dan <b>tidak bisa dikembalikan</b>.</p>' +
+      isi: '<p><b>' + e(p.nama) + '</b> (' + e(p.id) + ') dan berkasnya akan dihapus dari aplikasi, Log Aktivitas, dan Google Drive. <b>Tidak bisa dikembalikan.</b></p>' +
         (ikut.length ? '<p class="redup teks-kecil" style="margin-top:8px">Ikut terhapus: ' + e(ikut.join(', ')) + '.</p>' : '') +
         (anggotaAktif ? '<label class="baris" style="margin-top:12px;align-items:flex-start;gap:8px"><input type="checkbox" data-ikut style="margin-top:3px"><span>Saya mengerti keanggotaan aktif <b>' + e(B.kodeAnggota(ag)) + '</b> ikut terhapus.</span></label>' : '') +
         '<p class="pemberitahuan" style="margin-top:12px">' + ikon('info') + '<span>Bila hanya ingin menyembunyikannya, pakai <b>Arsipkan</b>.</span></p>',
@@ -405,8 +406,8 @@
     var cek = m.el.querySelector('[data-ikut]'), tb = m.el.querySelector('[data-ok]');
     if (cek) cek.onchange = function () { tb.disabled = !cek.checked; };
     tb.onclick = function () {
-      MR.UI.kerja(this, function () { return API.panggil('profil.hapus', { id: p.id, ikutAnggota: !!(cek && cek.checked) }); }).then(function () {
-        Data.buang('Profil', [p.id]); m.tutup(true); MR.UI.toast(p.nama + ' dihapus permanen.', 'ok'); location.hash = '#/jamaah';
+      MR.UI.kerja(this, function () { return API.panggil('profil.hapus', { id: p.id, ikutAnggota: !!(cek && cek.checked) }, { batas: 180000 }); }).then(function () {
+        Data.buang('Profil', [p.id]); API.lupakan(); Data.sinkron({ diam: true }).catch(function () { }); m.tutup(true); MR.UI.toast(p.nama + ' dihapus permanen.', 'ok'); location.hash = '#/jamaah';
       }).catch(function () { });
     };
   }
@@ -493,6 +494,13 @@
       if (!ya) return;
       MR.UI.kerja(null, function () { return T('berkas.nonaktif', { id: id }); }).then(function () { API.lupakan('berkas.daftar'); var bk = wadah.querySelector('[data-berkas]'); if (bk) muatBerkas(bk, profil(p.id), true); }).catch(function () { });
     });
+  }
+  /* satu versi lama dihapus selamanya, mis. berkas orang lain yang salah unggah */
+  function hapusBerkas(p, id, wadah) {
+    MR.UI.konfirmasi({ judul: 'Hapus berkas ini permanen?', pesan: 'Versi lama ini dihapus dari aplikasi dan Google Drive, dan tidak bisa dikembalikan. Versi yang sedang dipakai tidak berubah.', ok: 'Hapus permanen', bahaya: true }).then(function (ya) {
+      if (!ya) return;
+      return MR.UI.kerja(null, function () { return API.panggil('berkas.hapus', { id: id }, { batas: 90000 }); }).then(function () { API.lupakan('berkas.daftar'); API.lupakan('log.daftar'); MR.UI.toast('Berkas dihapus permanen.', 'ok'); var bk = wadah.querySelector('[data-berkas]'); if (bk) muatBerkas(bk, profil(p.id), true); });
+    }).catch(function () { });
   }
   function gabung(p) {
     U.pilihProfil({ judul: 'Gabungkan profil ganda', sub: 'Pilih profil GANDA yang akan digabung ke ' + p.nama + '. Riwayat, keluarga, dan berkasnya pindah ke profil ini.', kecuali: [p.id] }).then(function (g) {

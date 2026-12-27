@@ -281,15 +281,15 @@
   function hapusGrup(g) {
     var n = (Data.T().pesertaGrup.get(g.id) || []).length;
     var m = MR.UI.modal({ judul: 'Hapus grup permanen?', sempit: true,
-      isi: '<p><b>' + e(g.nama) + '</b> beserta arsip dokumennya akan dihapus dan <b>tidak bisa dikembalikan</b>. Profil jamaah tidak ikut terhapus.</p>' +
+      isi: '<p><b>' + e(g.nama) + '</b> beserta arsip dokumennya akan dihapus dari aplikasi dan Google Drive. <b>Tidak bisa dikembalikan.</b> Profil jamaah tidak ikut terhapus.</p>' +
         (n ? '<label class="baris" style="margin-top:12px;align-items:flex-start;gap:8px"><input type="checkbox" data-ikut style="margin-top:3px"><span>Saya mengerti ' + n + ' peserta akan dikeluarkan dari grup ini.</span></label>' : '') +
         '<p class="pemberitahuan" style="margin-top:12px">' + ikon('info') + '<span>Bila hanya ingin menyembunyikannya, pakai <b>Arsipkan grup</b>.</span></p>',
       kaki: '<button type="button" class="btn" data-tutup>Batal</button><button type="button" class="btn bahaya" data-ok' + (n ? ' disabled' : '') + '>' + ikon('trash-2') + 'Hapus permanen</button>' });
     var cek = m.el.querySelector('[data-ikut]'), tb = m.el.querySelector('[data-ok]');
     if (cek) cek.onchange = function () { tb.disabled = !cek.checked; };
     tb.onclick = function () {
-      MR.UI.kerja(this, function () { return API.panggil('grup.hapus', { id: g.id, ikutPeserta: !!(cek && cek.checked) }); }).then(function (r) {
-        Data.buang('Grup', [g.id]); m.tutup(true);
+      MR.UI.kerja(this, function () { return API.panggil('grup.hapus', { id: g.id, ikutPeserta: !!(cek && cek.checked) }, { batas: 180000 }); }).then(function (r) {
+        Data.buang('Grup', [g.id]); API.lupakan(); Data.sinkron({ diam: true }).catch(function () { }); m.tutup(true);
         MR.UI.toast('Grup ' + g.nama + ' dihapus' + (r.peserta ? ' beserta ' + r.peserta + ' peserta' : '') + '.', 'ok');
         location.hash = '#/grup';
       }).catch(function () { });

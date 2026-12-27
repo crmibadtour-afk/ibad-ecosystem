@@ -7,7 +7,7 @@
   var B = W.Bersama, U = W.UIX, e = U.e;
   var OP = ['OPERATIONAL'], SEMUA = ['OPERATIONAL', 'RM', 'DIREKTUR'];
   var BAGIAN = [
-    ['akun', 'Akun saya', 'user', SEMUA], ['pengguna', 'Pengguna & peran', 'users', OP], ['umum', 'Umum', 'settings', OP], ['beranda', 'Beranda & kalender', 'house', OP], ['pilihan', 'Daftar pilihan', 'list', OP],
+    ['akun', 'Akun saya', 'user', SEMUA], ['pengguna', 'Pengguna & peran', 'users', OP], ['keamanan', 'Login & keamanan', 'lock', OP], ['umum', 'Umum', 'settings', OP], ['beranda', 'Beranda & kalender', 'house', OP], ['pilihan', 'Daftar pilihan', 'list', OP],
     ['tampilan', 'Tampilan', 'palette', OP], ['peran', 'Aturan peran', 'shield', SEMUA], ['berkasgrup', 'Berkas grup', 'file-spreadsheet', OP], ['dokumen', 'Dokumen & template', 'file-text', ['OPERATIONAL', 'DIREKTUR']], ['pesan', 'Pesan & ulang tahun', 'message-circle', OP],
     ['whatsapp', 'WhatsApp otomatis', 'phone', OP], ['ultahwa', 'Ulang Tahun otomatis', 'cake', OP], ['keanggotaan', 'Keanggotaan', 'badge-check', OP], ['kartu', 'Kartu Anggota', 'id-card', OP], ['magiclink', 'Magic Link & NFC', 'nfc', OP], ['targetrm', 'Follow up & target RM', 'target', OP],
     ['poin', 'Poin loyalitas', 'award', OP], ['klaim', 'Klaim poin', 'gift', OP], ['majelis', 'Majelis & absensi', 'map-pin', OP], ['portal', 'Portal & formulir', 'globe', OP], ['monitor', 'Peringatan Monitoring', 'bell', OP], ['perangkat', 'Data di perangkat', 'download', SEMUA]
@@ -43,7 +43,7 @@
     w.innerHTML = '<a class="btn kecil kembali-hp" href="#/pengaturan" style="margin-bottom:12px">' + ikon('arrow-left') + 'Pengaturan</a><h1 style="margin-bottom:6px">' + e(b[1]) + '</h1><div data-bagian></div>';
     var isi = w.querySelector('[data-bagian]');
     ({ akun: akun, pengguna: pengguna, umum: umum, beranda: beranda, pilihan: pilihan, tampilan: tampilan, peran: peran, berkasgrup: berkasGrup, dokumen: dokumen, pesan: pesan, whatsapp: whatsapp, keanggotaan: keanggotaan, targetrm: targetRm, poin: poin, majelis: majelis, portal: portal, perangkat: perangkat,
-      kartu: Atur.kartu, ultahwa: Atur.ultahWa, magiclink: Atur.magicLink, klaim: Atur.klaim, monitor: Atur.monitor })[id](isi, ctx);
+      keamanan: Atur.keamanan, kartu: Atur.kartu, ultahwa: Atur.ultahWa, magiclink: Atur.magicLink, klaim: Atur.klaim, monitor: Atur.monitor })[id](isi, ctx);
   }
 
   /* ---------------- akun ---------------- */
@@ -58,9 +58,9 @@
   /* ---------------- pengguna ---------------- */
   function pengguna(w) {
     var list = Array.from(DB.t.Pengguna.values()).sort(function (a, b) { return a.nama < b.nama ? -1 : 1; });
-    w.innerHTML = '<div class="baris renggang bungkus" style="margin-bottom:14px"><p class="redup">Password awal dibuat di sini dan wajib diganti saat pertama kali masuk.</p><button type="button" class="btn primer" data-s="baru">' + ikon('user-plus') + 'Tambah pengguna</button></div>' +
-      '<div class="ki" style="padding:4px 18px"><div class="tabel-wadah"><table class="tabel responsif"><thead><tr><th>Nama</th><th>Username</th><th>Peran</th><th>Status</th><th>Terakhir masuk</th><th></th></tr></thead><tbody>' + list.map(function (u) {
-        return '<tr><td class="utama-m" data-l="Nama"><b>' + e(u.nama) + '</b></td><td data-l="Username">' + e(u.username) + '</td><td data-l="Peran">' + e(U.namaPeran(u.peran)) + '</td><td data-l="Status">' + (u.aktif === 'YA' ? (u.wajibGanti === 'YA' ? '<span class="status cek">Belum ganti password</span>' : '<span class="status lengkap">Aktif</span>') : '<span class="status netral">Nonaktif</span>') + '</td>' +
+    w.innerHTML = '<div class="baris renggang bungkus" style="margin-bottom:14px"><p class="redup">Password awal dibuat di sini dan wajib diganti saat pertama kali masuk. Email Google dipakai bila login Google dinyalakan di <a class="tautan" href="#/pengaturan/keamanan">Login & keamanan</a>.</p><button type="button" class="btn primer" data-s="baru">' + ikon('user-plus') + 'Tambah pengguna</button></div>' +
+      '<div class="ki" style="padding:4px 18px"><div class="tabel-wadah"><table class="tabel responsif"><thead><tr><th>Nama</th><th>Username</th><th>Email Google</th><th>Peran</th><th>Status</th><th>Terakhir masuk</th><th></th></tr></thead><tbody>' + list.map(function (u) {
+        return '<tr><td class="utama-m" data-l="Nama"><b>' + e(u.nama) + '</b></td><td data-l="Username">' + e(u.username) + '</td><td data-l="Email Google" class="putus">' + (u.email ? e(u.email) : '<span class="redup">—</span>') + '</td><td data-l="Peran">' + e(U.namaPeran(u.peran)) + '</td><td data-l="Status">' + (u.aktif === 'YA' ? (u.wajibGanti === 'YA' ? '<span class="status cek">Belum ganti password</span>' : '<span class="status lengkap">Aktif</span>') : '<span class="status netral">Nonaktif</span>') + '</td>' +
           '<td data-l="Terakhir masuk">' + e(U.waktu(u.terakhirMasuk)) + '</td><td data-l=""><button type="button" class="btn kecil ikon" data-s="menu" data-u="' + e(u.username) + '" aria-label="Tindakan">' + ikon('ellipsis', 'kecil') + '</button></td></tr>';
       }).join('') + '</tbody></table></div></div>';
     w.onclick = function (ev) {
@@ -69,7 +69,7 @@
       if (b.dataset.s === 'menu') {
         var u = DB.t.Pengguna.get(b.dataset.u);
         U.menuTarik(b, [
-          { label: 'Ubah nama & peran', ikon: 'pencil', fn: function () { formPengguna(u); } },
+          { label: 'Ubah nama, email & peran', ikon: 'pencil', fn: function () { formPengguna(u); } },
           { label: 'Reset password', ikon: 'key-round', fn: function () { resetSandi(u); } },
           { label: u.aktif === 'YA' ? 'Nonaktifkan' : 'Aktifkan', ikon: u.aktif === 'YA' ? 'lock' : 'check', mati: u.username === Sesi.pengguna.username, fn: function () {
             MR.UI.kerja(null, function () { return API.panggil('pengguna.simpan', { data: { username: u.username, nama: u.nama, peran: u.peran, aktif: u.aktif !== 'YA' } }); })
@@ -88,13 +88,14 @@
     var m = MR.UI.modal({ judul: u ? 'Ubah pengguna' : 'Tambah pengguna', sempit: true, isi: U.form([
       { k: 'username', label: 'Username', wajib: true, mati: !!u, bantu: 'Huruf kecil, angka, titik, atau garis bawah (3–24 karakter).' },
       { k: 'nama', label: 'Nama lengkap', wajib: true },
+      { k: 'email', label: 'Email Google (opsional)', jenis: 'email', ph: 'nama@gmail.com', bantu: 'Untuk masuk dengan akun Google. Isi alamat Gmail atau Google Workspace milik orangnya.' },
       { k: 'peran', label: 'Peran', jenis: 'pilih', opsi: [['OPERATIONAL', 'Operational'], ['RM', 'Relationship Manager'], ['DIREKTUR', 'Direktur'], ['PANITIA', 'Panitia (hanya Meja Resepsionis)']], kosong: false, wajib: true }], u || { peran: 'OPERATIONAL' }),
       kaki: '<button type="button" class="btn" data-tutup>Batal</button><button type="button" class="btn primer" data-ok>Simpan</button>' });
     var f = m.el.querySelector('form');
     m.el.querySelector('[data-ok]').onclick = function () {
       var d = U.bacaForm(f); if (u) d.username = u.username; else d.baru = true;
       d.username = String(d.username || '').toLowerCase(); d.aktif = u ? u.aktif === 'YA' : true;
-      var gal = {}; if (!/^[a-z0-9._]{3,24}$/.test(d.username)) gal.username = 'Format username tidak sah.'; if (!d.nama) gal.nama = 'Nama wajib diisi.';
+      var gal = {}; if (!/^[a-z0-9._]{3,24}$/.test(d.username)) gal.username = 'Format username tidak sah.'; if (!d.nama) gal.nama = 'Nama wajib diisi.'; d.email = String(d.email || '').trim().toLowerCase(); if (d.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) gal.email = 'Alamat email tidak sah.';
       if (Object.keys(gal).length) { MR.UI.tandaiGalat(f, gal); return; }
       MR.UI.kerja(this, function () { return API.panggil('pengguna.simpan', { data: d }); }, { form: f }).then(function (r) {
         m.tutup(true); return Data.sinkron({ diam: true }).then(function () { MR.Router.muatUlang(); if (r.sandiSementara) tampilSandi(r.username, r.sandiSementara); else MR.UI.toast('Pengguna disimpan.', 'ok'); });

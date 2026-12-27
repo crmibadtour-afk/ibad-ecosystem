@@ -34,11 +34,16 @@
     if (dpi < 290) throw new Error('Gambar hanya ' + dpi + ' dpi. Minimal 300 dpi (1004×638 piksel).');
     return dpi;
   }
+  /* v2.5.0: dua desain. Membership memakai isian lama (tidak berpindah), Travelpreneur disimpan di "st" */
+  var _desain = 'MEMBERSHIP', NAMA_DESAIN = { MEMBERSHIP: 'Shahib Membership', TRAVELPRENEUR: 'Shahib Travelpreneur' };
   Atur.kartu = function (w) {
-    var a = Object.assign({ posisi: {}, huruf: {} }, Data.pengaturanJson('kartuAnggota', {}) || {}), aset = Data.pengaturanJson('aset', {}) || {};
-    var pos = JSON.parse(JSON.stringify(a.posisi || {})), hf = Object.assign({ jenis: 'nunito', ukuran: 80, warna: '#FFFFFF', jarak: 2, rata: 'tengah' }, a.huruf || {}), img = {}, qr = null;
-    var SISI = [['depan', 'Depan', 'kartuDepan'], ['belakang', 'Belakang', 'kartuBelakang']], NM = { nomor: 'Nomor', qr: 'QR' };
-    w.innerHTML = '<p class="redup" style="margin-bottom:14px">Kartu 85×54 mm dari desain Anda. Nomor anggota dan QR ditempel otomatis di posisi yang ditandai. Bila belum lengkap, kartu memakai desain bawaan.</p>' +
+    var st = _desain === 'TRAVELPRENEUR', semua = Data.pengaturanJson('kartuAnggota', {}) || {}, contoh = st ? 'ITI-ST-00001' : 'ITI-SM-00001', akh = st ? 'St' : '';
+    var a = Object.assign({ posisi: {}, huruf: {} }, st ? semua.st || {} : semua), aset = Data.pengaturanJson('aset', {}) || {};
+    var pos = JSON.parse(JSON.stringify(a.posisi || {})), hf = Object.assign({ jenis: 'nunito', ukuran: 80, warna: '#FFFFFF', jarak: 2, rata: 'tengah' }, a.huruf || {}), img = {}, qr = null, awal = JSON.stringify([pos, hf]);
+    var SISI = [['depan', 'Depan', 'kartuDepan' + akh], ['belakang', 'Belakang', 'kartuBelakang' + akh]], NM = { nomor: 'Nomor', qr: 'QR' };
+    w.innerHTML = '<p class="redup" style="margin-bottom:12px">Kartu 85×54 mm dari desain Anda. Nomor anggota dan QR ditempel otomatis di posisi yang ditandai. Tiap jenis anggota punya desain sendiri.</p>' +
+      Bar.html('desain-kartu', 'seg', ['MEMBERSHIP', 'TRAVELPRENEUR'].map(function (j) { return '<button type="button" data-s="desain" data-v="' + j + '" class="' + (j === _desain ? 'aktif' : '') + '" aria-pressed="' + (j === _desain) + '">' + NAMA_DESAIN[j] + '</button>'; }).join(''), { atr: 'role="group" aria-label="Desain kartu"' }) +
+      '<p class="pemberitahuan ' + (Kartu.adaTemplate(_desain) ? 'ok' : '') + '" style="margin:12px 0 14px">' + ikon(Kartu.adaTemplate(_desain) ? 'circle-check' : 'info') + '<span>' + (Kartu.adaTemplate(_desain) ? 'Desain <b>' + NAMA_DESAIN[_desain] + '</b> lengkap dan dipakai di kartunya.' : 'Desain <b>' + NAMA_DESAIN[_desain] + '</b> belum lengkap. Sementara kartunya memakai ' + (st && Kartu.adaTemplate('MEMBERSHIP') ? 'desain Shahib Membership' : 'desain bawaan') + '.') + '</span></p>' +
       '<div class="ki"><div class="ki-kepala">' + ikon('images') + '<h3>1. Unggah desain</h3></div><p class="redup teks-kecil" style="margin-bottom:12px">Tiap sisi butuh dua gambar (PNG/JPG, minimal 300 dpi): versi <b>bertanda</b> dengan kotak magenta <code>#FF00FF</code> untuk nomor dan cyan <code>#00FFFF</code> untuk QR, dan versi <b>bersih</b> tanpa kotak itu. Versi bertanda hanya dibaca posisinya dan tidak disimpan.</p><div class="grid g2" data-unggah></div></div>' +
       '<div class="ki" style="margin-top:14px"><div class="ki-kepala">' + ikon('move') + '<h3>2. Posisi</h3></div><p class="redup teks-kecil" style="margin-bottom:12px">Geser kotak untuk memindahkan, tarik sudut kanan bawah untuk mengubah ukuran. Keyboard: panah untuk menggeser.</p><div class="grid g2" data-editor></div></div>' +
       '<div class="ki" style="margin-top:14px"><div class="ki-kepala">' + ikon('palette') + '<h3>3. Huruf nomor</h3></div>' + U.form([
@@ -46,7 +51,7 @@
         { k: 'ukuran', label: 'Ukuran (%)', jenis: 'angka', nilai: hf.ukuran, lebar: 'l2' }, { k: 'jarak', label: 'Jarak antarhuruf', jenis: 'angka', nilai: hf.jarak, lebar: 'l2' },
         { k: 'rata', label: 'Perataan', jenis: 'pilih', kosong: false, opsi: [['tengah', 'Tengah'], ['kiri', 'Kiri'], ['kanan', 'Kanan']], nilai: hf.rata, lebar: 'l2' },
         { k: 'warna', label: 'Warna nomor', jenis: 'html', html: '<div class="baris"><input type="color" name="warna" value="' + e(hf.warna) + '" style="width:52px;height:38px;border:0;background:none"><span class="angka" data-hex>' + e(hf.warna) + '</span></div>', lebar: 'l2' }]) + '</div>' +
-      '<div class="baris bungkus" style="margin-top:14px"><button type="button" class="btn primer" data-s="simpan">' + ikon('save') + 'Simpan posisi & huruf</button><button type="button" class="btn" data-s="uji">' + ikon('file-down') + 'Unduh contoh PDF</button>' + (aset.kartuDepan || aset.kartuBelakang ? '<button type="button" class="btn bahaya" data-s="hapus">Kembali ke desain bawaan</button>' : '') + '</div>';
+      '<div class="baris bungkus" style="margin-top:14px"><button type="button" class="btn primer" data-s="simpan">' + ikon('save') + 'Simpan posisi & huruf</button><button type="button" class="btn" data-s="uji">' + ikon('file-down') + 'Unduh contoh PDF</button>' + (aset[SISI[0][2]] || aset[SISI[1][2]] ? '<button type="button" class="btn bahaya" data-s="hapus">Hapus desain ini</button>' : '') + (st && Kartu.adaTemplate('MEMBERSHIP') && !Object.keys(pos).length ? '<button type="button" class="btn" data-s="tiru">' + ikon('copy') + 'Tiru posisi dari Membership</button>' : '') + '</div>';
     var wu = w.querySelector('[data-unggah]'), we = w.querySelector('[data-editor]'), f = w.querySelector('form');
     function gambarUnggah() {
       aset = Data.pengaturanJson('aset', {}) || {};
@@ -65,11 +70,11 @@
     }
     function lukis(sisi) {
       if (!img[sisi]) return; var el = we.querySelector('[data-sisi=' + sisi + '] .ek-gambar'); if (!el) return;
-      var c = Kartu.sisiTemplate(img[sisi], sisi, { kodeIti: 'ITI-SM-00001' }, { posisi: pos, huruf: hf }, qr), lama = el.querySelector('canvas'); if (lama) lama.replaceWith(c); else el.insertBefore(c, el.firstChild); el.style.aspectRatio = c.width + ' / ' + c.height;
+      var c = Kartu.sisiTemplate(img[sisi], sisi, { kodeIti: contoh }, { posisi: pos, huruf: hf }, qr), lama = el.querySelector('canvas'); if (lama) lama.replaceWith(c); else el.insertBefore(c, el.firstChild); el.style.aspectRatio = c.width + ' / ' + c.height;
     }
     var lukisNanti = MR.U.debounce(function () { SISI.forEach(function (s) { lukis(s[0]); }); }, 90);
     gambarUnggah(); gambarEditor();
-    Kartu.buatQr('ITI-SM-00001-AB12').then(function (q) { qr = q; lukisNanti(); }).catch(function () { });
+    Kartu.buatQr(contoh + '-AB12').then(function (q) { qr = q; lukisNanti(); }).catch(function () { });
     SISI.forEach(function (s) { if (aset[s[2]]) Kartu.sumber.ambil(s[2]).then(function (u) { var i = new Image(); i.onload = function () { img[s[0]] = i; if (w.isConnected) gambarEditor(); }; i.src = u; }).catch(function () { }); });
     /* geser & ubah ukuran kotak */
     var tarik = null;
@@ -91,6 +96,12 @@
     f.addEventListener('input', function () { hf = { jenis: f.jenis.value, ukuran: +f.ukuran.value || 80, jarak: +f.jarak.value || 0, rata: f.rata.value, warna: f.warna.value.toUpperCase() }; w.querySelector('[data-hex]').textContent = hf.warna; lukisNanti(); });
     w.onclick = function (ev) {
       var b = ev.target.closest('[data-s]'); if (!b) return; var s = b.dataset.s, sisi = b.dataset.v;
+      if (s === 'desain') {
+        if (sisi === _desain) return; var pindah = function () { _desain = sisi; Atur.kartu(w); };
+        if (JSON.stringify([pos, hf]) === awal) return pindah();
+        MR.UI.konfirmasi({ judul: 'Perubahan belum disimpan', pesan: 'Posisi atau huruf desain ' + NAMA_DESAIN[_desain] + ' belum disimpan. Tetap pindah?', ok: 'Pindah tanpa menyimpan' }).then(function (y) { if (y) pindah(); }); return;
+      }
+      if (s === 'tiru') { pos = JSON.parse(JSON.stringify(semua.posisi || {})); hf = Object.assign({}, hf, semua.huruf || {}); ['jenis', 'ukuran', 'jarak', 'rata', 'warna'].forEach(function (k) { f[k].value = hf[k]; }); w.querySelector('[data-hex]').textContent = hf.warna; b.remove(); gambarUnggah(); gambarEditor(); MR.UI.toast('Posisi disalin dari desain Membership. Periksa lalu simpan.', 'ok'); return; }
       if (s === 'tanda') U.pilihBerkas({ accept: 'image/png,image/jpeg' }).then(function (fl) { return fl && gambarDari(fl); }).then(function (i) {
         if (!i) return; periksaUkuran(i); var h = cariTanda(i), dapat = Object.keys(h);
         if (!dapat.length) throw new Error('Kotak magenta #FF00FF atau cyan #00FFFF tidak ditemukan. Pakai warna polos tanpa transparansi, lalu ekspor sebagai PNG.');
@@ -102,15 +113,15 @@
           periksaUkuran(i); if (Object.keys(cariTanda(i)).length) throw new Error('Gambar ini masih berisi kotak penanda magenta atau cyan. Unggah versi bersih.');
           /* dikecilkan ke ±600 dpi supaya ringan dibuka, tetap tajam saat dicetak */
           var tegak = i.height > i.width, l = Math.min(i.width, tegak ? 1276 : 2008), c = D.createElement('canvas'); c.width = l; c.height = Math.round(l * i.height / i.width); var g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(i, 0, 0, c.width, c.height);
-          return MR.UI.kerja(b, function () { return T('aset.unggah', { jenis: sisi === 'depan' ? 'kartuDepan' : 'kartuBelakang', mime: 'image/jpeg', data: c.toDataURL('image/jpeg', 0.93).split(',')[1], nama: fl.name.replace(/\.[a-z]+$/i, '') + '.jpg' }); }).then(function () { return Data.sinkron({ diam: true }); }).then(function () { img[sisi] = i; API.lupakan('aset.ambil'); gambarUnggah(); gambarEditor(); MR.UI.toast('Template ' + sisi + ' tersimpan.', 'ok'); });
+          return MR.UI.kerja(b, function () { return T('aset.unggah', { jenis: (sisi === 'depan' ? 'kartuDepan' : 'kartuBelakang') + akh, mime: 'image/jpeg', data: c.toDataURL('image/jpeg', 0.93).split(',')[1], nama: fl.name.replace(/\.[a-z]+$/i, '') + '.jpg' }); }).then(function () { return Data.sinkron({ diam: true }); }).then(function () { img[sisi] = i; API.lupakan('aset.ambil'); gambarUnggah(); gambarEditor(); MR.UI.toast('Template ' + sisi + ' tersimpan.', 'ok'); });
         });
       }).catch(function (er) { if (er && !er.code) MR.UI.galat(er); });
       else if (s === 'taruh') { pos[b.dataset.k] = b.dataset.k === 'qr' ? { sisi: sisi, x: 38, y: 30, w: 24, h: 38 } : { sisi: sisi, x: 25, y: 70, w: 50, h: 12 }; gambarUnggah(); gambarEditor(); }
-      else if (s === 'simpan') simpan(b, { kartuAnggota: { posisi: pos, huruf: hf } }, f, 'Kartu Anggota disimpan.').catch(function () { });
+      else if (s === 'simpan') simpan(b, { kartuAnggota: st ? Object.assign({}, semua, { st: { posisi: pos, huruf: hf } }) : Object.assign({}, semua, { posisi: pos, huruf: hf }) }, f, 'Desain ' + NAMA_DESAIN[_desain] + ' disimpan.').then(function () { if (w.isConnected) Atur.kartu(w); }).catch(function () { });
       else if (s === 'uji') {
         if (!img.depan || !img.belakang || !pos.nomor || !pos.qr) { MR.UI.toast('Lengkapi dulu versi bersih depan & belakang serta posisi nomor dan QR.', 'warn'); return; }
-        MR.UI.kerja(b, function () { var at = { posisi: pos, huruf: hf }, d = { kodeIti: 'ITI-SM-00001' }; return Promise.resolve(U.unduh(Kartu.pdf([Kartu.sisiTemplate(img.depan, 'depan', d, at, qr), Kartu.sisiTemplate(img.belakang, 'belakang', d, at, qr)]), 'Contoh kartu anggota.pdf')); }).catch(function () { });
-      } else if (s === 'hapus') MR.UI.konfirmasi({ judul: 'Kembali ke desain bawaan?', pesan: 'Template depan dan belakang dihapus. Posisi dan huruf tetap tersimpan.', ok: 'Hapus template', bahaya: true }).then(function (y) { if (!y) return; return MR.UI.kerja(b, function () { return T('aset.unggah', { jenis: 'kartuDepan', hapus: true }).then(function () { return T('aset.unggah', { jenis: 'kartuBelakang', hapus: true }); }).then(function () { return Data.sinkron({ diam: true }); }); }).then(function () { MR.Router.muatUlang(); }); }).catch(function () { });
+        MR.UI.kerja(b, function () { var at = { posisi: pos, huruf: hf }, d = { kodeIti: contoh }; return Promise.resolve(U.unduh(Kartu.pdf([Kartu.sisiTemplate(img.depan, 'depan', d, at, qr), Kartu.sisiTemplate(img.belakang, 'belakang', d, at, qr)]), 'Contoh kartu ' + NAMA_DESAIN[_desain] + '.pdf')); }).catch(function () { });
+      } else if (s === 'hapus') MR.UI.konfirmasi({ judul: 'Hapus desain ' + NAMA_DESAIN[_desain] + '?', pesan: 'Gambar depan dan belakangnya dihapus. Posisi dan huruf tetap tersimpan. Kartu ' + (st ? 'Travelpreneur kembali memakai desain Membership.' : 'kembali memakai desain bawaan.'), ok: 'Hapus desain', bahaya: true }).then(function (y) { if (!y) return; return MR.UI.kerja(b, function () { return T('aset.unggah', { jenis: 'kartuDepan' + akh, hapus: true }).then(function () { return T('aset.unggah', { jenis: 'kartuBelakang' + akh, hapus: true }); }).then(function () { return Data.sinkron({ diam: true }); }); }).then(function () { MR.Router.muatUlang(); }); }).catch(function () { });
     };
   };
 

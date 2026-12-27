@@ -2,6 +2,8 @@
  * kartu.js — ID Card Shahib (dua sisi, tanpa foto) dengan QR atau barcode Code 128.
  * v2.3.0: memakai template 85 × 54 mm dari pemilik (Pengaturan → Kartu Anggota); nomor dan QR
  * ditempel di posisi yang diatur. Selama template belum ada, dipakai desain bawaan (tegak 54 × 85,6 mm).
+ * v2.5.0: dua desain, Shahib Membership dan Shahib Travelpreneur. Selama desain Travelpreneur belum
+ * lengkap, kartunya memakai desain Membership.
  * Digambar di perangkat (canvas), lalu diunduh sebagai PDF/PNG atau dicetak. Dipakai App Kantor & Portal.
  * Isi QR = kode anggota + akhiran acak (mis. ITI-SM-00001-7K3Q), untuk absensi majelis.
  * ===================================================================== */
@@ -145,12 +147,14 @@
   }
 
   /* ---------------- template pemilik (85 × 54 mm) ----------------
-   * Kartu.sumber: { aturan() → {posisi, huruf}, aset() → {kartuDepan, kartuBelakang}, ambil(jenis) → Promise<dataURL> } */
+   * Kartu.sumber: { aturan() → {posisi, huruf, st: {posisi, huruf}}, aset() → {kartuDepan, kartuBelakang, kartuDepanSt, kartuBelakangSt}, ambil(jenis) → Promise<dataURL> } */
+  var DESAIN = { MEMBERSHIP: ['kartuDepan', 'kartuBelakang'], TRAVELPRENEUR: ['kartuDepanSt', 'kartuBelakangSt'] };
   var FONT_NOMOR = { nunito: HURUF, arial: 'Arial, Helvetica, sans-serif', georgia: 'Georgia, "Times New Roman", serif', mesin: '"Courier New", Courier, monospace' };
-  function aturanTemplate() {
-    var s = Kartu.sumber, a = (s && s.aturan()) || {}, as = (s && s.aset()) || {}, p = a.posisi || {};
-    return p.nomor && p.qr && as.kartuDepan && as.kartuBelakang ? { posisi: p, huruf: Object.assign({ jenis: 'nunito', ukuran: 80, warna: '#FFFFFF', jarak: 2, rata: 'tengah' }, a.huruf || {}), kunci: as.kartuDepan.id + as.kartuBelakang.id } : null;
+  function satuDesain(jenis) {
+    var s = Kartu.sumber, semua = (s && s.aturan()) || {}, a = jenis === 'TRAVELPRENEUR' ? semua.st || {} : semua, as = (s && s.aset()) || {}, p = a.posisi || {}, k = DESAIN[jenis];
+    return p.nomor && p.qr && as[k[0]] && as[k[1]] ? { posisi: p, huruf: Object.assign({ jenis: 'nunito', ukuran: 80, warna: '#FFFFFF', jarak: 2, rata: 'tengah' }, a.huruf || {}), berkas: k } : null;
   }
+  function aturanTemplate(jenis) { return (jenis === 'TRAVELPRENEUR' && satuDesain('TRAVELPRENEUR')) || satuDesain('MEMBERSHIP'); }
   /* img + pengaturan → kanvas satu sisi. Dipakai juga oleh pratinjau di Pengaturan. */
   function sisiTemplate(img, sisi, d, at, qr) {
     var tegak = img.height > img.width, w = Math.max(tegak ? 638 : 1004, Math.min(tegak ? 1276 : 2008, img.width)), h = Math.round(w * (tegak ? 85 / 54 : 54 / 85));
@@ -175,7 +179,7 @@
   }
   function buatQr(isi) { return muatQr().then(function (qrcode) { var q = qrcode(0, 'M'); q.addData(isi); q.make(); return q; }); }
   function gambarTemplate(d, at) {
-    return Promise.all([siapHuruf(), Kartu.sumber.ambil('kartuDepan').then(muatGambar), Kartu.sumber.ambil('kartuBelakang').then(muatGambar), buatQr(d.isiQr || d.kodeIti || 'ITI-SM-00000')]).then(function (h) {
+    return Promise.all([siapHuruf(), Kartu.sumber.ambil(at.berkas[0]).then(muatGambar), Kartu.sumber.ambil(at.berkas[1]).then(muatGambar), buatQr(d.isiQr || d.kodeIti || 'ITI-SM-00000')]).then(function (h) {
       if (!h[1] || !h[2]) throw new Error('Template kartu gagal dimuat.');
       return { depan: sisiTemplate(h[1], 'depan', d, at, h[3]), belakang: sisiTemplate(h[2], 'belakang', d, at, h[3]) };
     });
@@ -183,7 +187,7 @@
 
   /* ---------------- API ---------------- */
   function gambar(d) {
-    var at = d.bawaan ? null : aturanTemplate();
+    var at = d.bawaan ? null : aturanTemplate(d.jenis);
     if (at) return gambarTemplate(d, at).catch(function (er) { if (W.console) console.warn('Template kartu: ' + er.message); return gambarBawaan(d); });
     return gambarBawaan(d);
   }
@@ -237,7 +241,8 @@
     function buang() { if (!dep.length && !bel.length) return; if (sisi !== 'belakang') hal.push(lembar(dep, u, false)); if (sisi !== 'depan') hal.push(lembar(bel, u, sisi === 'dua')); dep = []; bel = []; }
     return list.reduce(function (pr, d, i) {
       return pr.then(function () { return gambar(d); }).then(function (k) {
-        u = u || ukuranMm(k.depan); if (sisi !== 'belakang') dep.push(keJpg(k.depan)); if (sisi !== 'depan') bel.push(keJpg(k.belakang));
+        /* desain Membership dan Travelpreneur bisa berbeda arah (mendatar/tegak): mulai lembar baru */
+        var uk = ukuranMm(k.depan); if (u && (uk[0] !== u[0] || uk[1] !== u[1])) buang(); u = uk; if (sisi !== 'belakang') dep.push(keJpg(k.depan)); if (sisi !== 'depan') bel.push(keJpg(k.belakang));
         if (Math.max(dep.length, bel.length) >= Math.floor(190 / u[0]) * Math.floor(280 / u[1])) buang();
         if (maju) maju(i + 1);
         return new Promise(function (r) { setTimeout(r, 0); });
@@ -249,7 +254,7 @@
     setTimeout(function () { URL.revokeObjectURL(u); }, 30000);
   }
   var Kartu = {
-    basis: '', sumber: null, code128: code128, gambar: gambar, sisiTemplate: sisiTemplate, buatQr: buatQr, pdf: pdf, pdfMassal: pdfMassal, adaTemplate: function () { return !!aturanTemplate(); },
+    basis: '', sumber: null, code128: code128, gambar: gambar, sisiTemplate: sisiTemplate, buatQr: buatQr, pdf: pdf, pdfMassal: pdfMassal, adaTemplate: function (jenis) { return jenis ? !!satuDesain(jenis) : !!aturanTemplate('MEMBERSHIP') || !!satuDesain('TRAVELPRENEUR'); },
     /* pratinjau: isi elemen dengan dua gambar kartu */
     pratinjau: function (el, d) {
       if (!el) return Promise.resolve();

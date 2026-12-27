@@ -40,9 +40,10 @@
   function galat(kode, pesan, fields) { var e = new Error(pesan); e.code = kode; if (fields) e.fields = fields; return e; }
   function panggil(action, payload, o) {
     o = o || {};
-    var tulis = !/^(sync\.|berkas\.daftar|berkas\.ambil|berkas\.terbaru|foto\.|log\.|kontak\.muat|aset\.ambil|dokumen\.template|rahasia\.status|auth\.saya|poin\.papan|majelis\.mangkir|resepsi\.(data|cari)|ultahWa\.info|wa\.riwayat|kode\.pratinjau|aktivitas\.|monitor\.status|media\.ambil)/.test(action);
+    var tulis = !/^(sync\.|berkas\.daftar|berkas\.ambil|berkas\.terbaru|foto\.|log\.|kontak\.muat|aset\.ambil|dokumen\.template|rahasia\.status|auth\.saya|poin\.papan|majelis\.mangkir|resepsi\.(data|cari)|ultahWa\.info|wa\.riwayat|kode\.pratinjau|bersih\.periksa|login\.status|aktivitas\.|monitor\.status|media\.ambil)/.test(action);
     var kunci = !tulis ? action + '|' + JSON.stringify(payload || {}) : '';
     if (kunci && _jalan[kunci]) return _jalan[kunci];
+    if (tulis && !o.latar && W.Jaga && action.indexOf('auth.') !== 0) Jaga.catat();          /* impor atau penyimpanan yang masih berjalan dihitung sedang dipakai; kirim ulang antrean (latar) tidak */
     if (!konfigSiap()) return Promise.reject(galat('KONFIG', 'Konfigurasi belum lengkap: alamat server di js/config.js belum diisi URL /exec dari Apps Script.'));
     if (!o.diam && W.MR) MR.Muat.mulai();
     var batas = o.batas || 60000, ac = W.AbortController ? new AbortController() : null;
@@ -65,7 +66,7 @@
       if (!res || res.ok !== true) {
         var e = (res && res.error) || {};
         var er = galat(e.code || 'SERVER', e.message || 'Terjadi kesalahan.', e.fields);
-        if ((e.code === 'AUTH' || e.code === 'GANTI_SANDI') && action !== 'auth.masuk' && Sesi.saatBerakhir) Sesi.saatBerakhir(e.code);
+        if ((e.code === 'AUTH' || e.code === 'GANTI_SANDI') && action !== 'auth.masuk' && action !== 'auth.google' && Sesi.token && Sesi.saatBerakhir) Sesi.saatBerakhir(e.code);
         throw er;
       }
       return res.data;
@@ -148,8 +149,8 @@
   }
   function kosongkanLokal() {
     TABEL.forEach(function (t) { DB.t[t] = new Map(); });
-    DB.rev = {}; DB.sejak = {}; DB.versi++; DB.siap = false; DB.pemilik = ''; _turunan = null;
-    lupakanSimpanan();
+    DB.rev = {}; DB.sejak = {}; DB.versi++; DB.siap = false; DB.pemilik = ''; _turunan = null; _layanan = null; Foto.mem = {};
+    lupakanSimpanan(); if (W.MR) MR.Router.lupakan(); if (W.Jaga) Jaga.bersih();
     return idb().then(function (d) {
       if (!d) return;
       return Promise.all([idbOp('replika', 'readwrite', function (st) { return st.clear(); }), idbOp('foto', 'readwrite', function (st) { return st.clear(); })]);
@@ -204,6 +205,7 @@
     if (o.penuh) { kirimRev = {}; }
     _sinkron = panggil('sync.tarik', { rev: kirimRev, sejak: o.penuh ? {} : DB.sejak }, { diam: o.diam !== false, batas: 120000 }).then(function (res) {
       _sinkron = null;
+      if (!Sesi.token) return false;          /* sudah keluar saat jawaban datang: jangan simpan lagi di perangkat */
       DB.waktuSinkron = Date.now();
       if (res.sama) { DB.siap = true; return false; }
       Object.keys(res.tabel).forEach(function (t) {

@@ -123,10 +123,10 @@
   function muat() {
     var simpan = null;
     try { simpan = JSON.parse(localStorage.getItem('ibad_tampilan') || 'null'); } catch (e) { }
-    if (simpan) { terapkan(simpan.tampilan, simpan.aset); if (simpan.namaAplikasi) Tema.namaAplikasi = simpan.namaAplikasi; }
+    if (simpan) { terapkan(simpan.tampilan, simpan.aset); if (simpan.namaAplikasi) Tema.namaAplikasi = simpan.namaAplikasi; Tema.login = simpan.login || Tema.login; }
     else terapkan(null, null);
     return API.get('publik.tampilan').then(function (d) {
-      Tema.namaAplikasi = d.namaAplikasi || 'IBAD TOUR Ecosystem';
+      Tema.namaAplikasi = d.namaAplikasi || 'IBAD TOUR Ecosystem'; Tema.login = d.login || { mode: 'USERNAME', clientId: '' };
       var beda = !simpan || simpan.rev !== d.rev;
       try { localStorage.setItem('ibad_tampilan', JSON.stringify(d)); } catch (e) { }
       if (beda) terapkan(d.tampilan, d.aset);
@@ -144,7 +144,7 @@
   }
 
   var Tema = { BRAND: BRAND, HURUF: HURUF, terapkan: terapkan, periksa: periksa, kontras: kontras, teksDiAtas: teksDiAtas, muat: muat, muatFont: muatFont, pasangFontUnggahan: pasangFontUnggahan,
-    logoKustom: '', latarMasuk: '', namaAplikasi: 'IBAD TOUR Ecosystem', aktif: BRAND, mode: mode, gelap: gelap, aturMode: aturMode, pasangLogo: pasangLogo };
+    logoKustom: '', latarMasuk: '', namaAplikasi: 'IBAD TOUR Ecosystem', login: { mode: 'USERNAME', clientId: '' }, aktif: BRAND, mode: mode, gelap: gelap, aturMode: aturMode, pasangLogo: pasangLogo };
   Object.defineProperty(Tema, 'logo', { get: logoSrc });
   pasangTema(inginGelap(mode()));
   W.Tema = Tema;

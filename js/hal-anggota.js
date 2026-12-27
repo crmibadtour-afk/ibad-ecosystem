@@ -176,6 +176,7 @@
           U.menuTarik(b, [{ label: 'Unduh daftar (Excel)', ikon: 'download', fn: function () { unduhExcel(list, KELOMPOK[kel]); } }].concat(op ? [
             { label: 'Aktivasi massal dari Excel…', ikon: 'file-up', fn: function () { AnggotaMassal.impor(); } },
             { label: 'Buat magic link untuk semua…', ikon: 'link', mati: kel === 'nonaktif' || !list.length, fn: function () { Tautan.massal(list, KELOMPOK[kel]); } },
+            { label: 'Isi kartu NFC berurutan…', ikon: 'nfc', mati: kel === 'nonaktif' || !list.length, fn: function () { Tautan.isiBerurutan(list.slice().reverse(), KELOMPOK[kel]); } },
             { label: 'Cetak kartu massal (A4)…', ikon: 'printer', mati: kel === 'nonaktif' || !list.length, fn: function () { AnggotaMassal.cetakKartu(list, KELOMPOK[kel]); } }] : []));
         }
       });
