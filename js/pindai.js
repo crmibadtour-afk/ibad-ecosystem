@@ -115,7 +115,7 @@
       return video.play().then(buatPembaca).then(function (baca) {
         (function ulang() { if (mati) return; baca(video).then(function (t) { if (t && !mati) saatKode(t); }).catch(function () { }).then(function () { setTimeout(ulang, 160); }); })();
         return api;
-      });
+      }).catch(function (er) { api.berhenti(); throw er; });
     }, function (er) { throw new Error(er && er.name === 'NotAllowedError' ? 'Izin kamera ditolak. Izinkan kamera di pengaturan peramban.' : 'Kamera tidak dapat dibuka.'); });
   }
   W.Pindai = { buka: buka, kamera: kamera, bunyi: bunyi };

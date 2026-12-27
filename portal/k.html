@@ -90,7 +90,7 @@
   if (akhir && Date.now() - akhir > batas * 60000) return tampil('merah', 'merah', 'Perlu masuk lagi', 'Aplikasi lama tidak dipakai sehingga keluar otomatis. Masuk lagi, lalu tempelkan kartunya.', '', kembali);
   tulis('ibad_aktif', String(Date.now()));
   tampil('', '', 'Mencatat hadir…', ag ? ag.nama : '', '');
-  var s = document.createElement('script'); s.src = T.dasar + '../js/config.js?v=2.5.0'; s.onload = kirim; s.onerror = function () { tampil('merah', 'merah', 'Belum bisa dibuka', 'Periksa koneksi, lalu tempelkan kartunya lagi.', '', kembali); }; document.head.appendChild(s);
+  var s = document.createElement('script'); s.src = T.dasar + '../js/config.js?v=2.5.1'; s.onload = kirim; s.onerror = function () { tampil('merah', 'merah', 'Belum bisa dibuka', 'Periksa koneksi, lalu tempelkan kartunya lagi.', '', kembali); }; document.head.appendChild(s);
 })();
 </script>
 </body></html>

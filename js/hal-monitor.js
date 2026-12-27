@@ -45,7 +45,7 @@
   });
 
   function halaman(d, st) {
-    var op = Sesi.pengguna.peran === 'OPERATIONAL', k = d.kuota, f = App.versi, sama = d.versi.backend === f && d.versi.skema === d.versi.backend, kini = d.waktu;
+    var op = Sesi.pengguna.peran === 'OPERATIONAL', k = d.kuota, f = App.versi, seri = function (v) { return String(v || '').split('.').slice(0, 2).join('.'); }, sama = seri(d.versi.backend) === seri(f) && d.versi.skema === d.versi.backend, kini = d.waktu;
     var n = 0, tot = 0; d.aksi.forEach(function (x) { if (x.aksi.indexOf('pemicu ') !== 0) { n += x.jumlah; tot += x.rata * x.jumlah; } });
     var aktif = d.staf.filter(function (s) { return kini - s.terakhir < 15 * 60000; });
     var surel = Math.max(k.email, k.batas.email - k.sisaEmail);

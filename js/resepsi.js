@@ -6,6 +6,8 @@
  * di perangkat dan dikirim di latar, sehingga tetap jalan saat sinyal lemah.
  * v2.5.0: selama meja dibuka, kartu NFC yang ditempel ke HP ini (tanpa menekan tombol apa pun) dicatat
  * hadir oleh portal/k.html; agenda yang sedang dibuka ditandai lewat ibad_resepsi_aktif.
+ * v2.5.1: dua mode, Pindai QR dan Tap kartu NFC. Banyak HP Android mematikan pembaca NFC selama kamera
+ * menyala, jadi mode tap mematikan kamera. Pilihannya diingat di HP itu.
  * ===================================================================== */
 (function (W, D) {
   'use strict';
@@ -98,8 +100,8 @@
     var a = R.agenda;
     return '<header class="rsp-atas"><div class="tumbuh"><b class="potong">' + e(a.nama) + '</b><small>' + e(B.fmtTanggal(a.tanggal, 'pendek') + ' · ' + a.jamMulai + (a.lokasi ? ' · ' + a.lokasi : '')) + '</small></div><div class="rsp-jumlah"><b class="angka" data-n>0</b><small>hadir</small></div>' +
       '<button type="button" class="tb-ikon" data-r="menu" aria-label="Pilihan">' + ikon('ellipsis') + '</button></header>' +
-      '<div class="rsp-isi"><section class="rsp-kamera"><video playsinline muted></video><span class="rsp-bingkai" aria-hidden="true"></span><p class="rsp-status" data-status>Menyalakan kamera…</p><div class="rsp-tanda" data-tanda role="status" aria-live="assertive"></div></section>' +
-      '<section class="rsp-panel"><div data-antre class="rsp-antre" hidden></div><div class="rsp-aksi"><button type="button" class="btn" data-r="cari">' + ikon('user-check') + 'Absen manual</button><button type="button" class="btn" data-r="tamu">' + ikon('user-plus') + 'Peserta baru</button>' + ('NDEFReader' in W ? '<button type="button" class="btn" data-r="nfc">' + ikon('nfc') + 'Tap kartu NFC</button>' : '') + '</div>' +
+      '<div class="rsp-isi"><section class="rsp-kamera"><video playsinline muted></video><span class="rsp-bingkai" aria-hidden="true"></span><p class="rsp-status" data-status>Menyalakan kamera…</p><div class="rsp-tap" data-tap hidden></div><div class="rsp-tanda" data-tanda role="status" aria-live="assertive"></div></section>' +
+      '<section class="rsp-panel"><div data-antre class="rsp-antre" hidden></div><div class="rsp-aksi"><button type="button" class="btn" data-r="cari">' + ikon('user-check') + 'Absen manual</button><button type="button" class="btn" data-r="tamu">' + ikon('user-plus') + 'Peserta baru</button>' + (bisaTap() ? '<button type="button" class="btn" data-r="nfc">' + ikon('nfc') + 'Tap kartu NFC</button>' : '') + '</div>' +
       '<form class="rsp-ketik" novalidate><input class="inp" name="kode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ketik kode, mis. ITI-SM-00001" aria-label="Kode anggota"><button type="submit" class="btn">Catat</button></form><div class="rsp-log" data-log></div></section></div>';
   }
   function kosong(judul, sub, aksi) { return '<div class="rsp-kosong">' + U.kosong('calendar-days', judul, sub, aksi) + '</div>'; }
@@ -107,14 +109,14 @@
   /* ---------- buka satu agenda ---------- */
   function buka(el, agendaId, o) {
     tutup();
-    R = { el: el, o: o || {}, hadir: {}, peta: {}, log: [], jumlah: 0, ag: agendaId, bisu: MR.Pref.ambil('resepsi_bisu', '0') === '1' };
+    R = { el: el, o: o || {}, hadir: {}, peta: {}, log: [], jumlah: 0, ag: agendaId, mode: 'qr', noKam: 0, bisu: MR.Pref.ambil('resepsi_bisu', '0') === '1' };
     var saya = R; el.className = 'rsp'; el.innerHTML = '<div class="rsp-kosong">' + MR.htmlPemuat('Menyiapkan daftar anggota…') + '</div>';
     return muat(agendaId).then(function (d) {
       if (R !== saya) return;
       R.agenda = d.agenda.filter(function (a) { return a.id === agendaId; })[0]; if (!R.agenda) throw new Error('Agenda tidak ditemukan.');
       R.semua = d.agenda; terapkan(d);
       try { localStorage.setItem(K_MEJA, JSON.stringify({ id: agendaId, nama: R.agenda.nama, hari: B.hariIni() })); } catch (x) { }
-      el.innerHTML = html(); gambarJumlah(); gambarAntre(); gambarLog(); kamera(); kunciLayar(); nfcOtomatis();
+      el.innerHTML = html(); gambarJumlah(); gambarAntre(); gambarLog(); kunciLayar(); if (bisaTap() && MR.Pref.ambil('resepsi_mode', 'qr') === 'tap') modeTap(); else { kamera(); nfcOtomatis(); }
       el.onclick = klik; el.querySelector('.rsp-ketik').onsubmit = function (ev) { ev.preventDefault(); var i = this.kode, v = i.value; i.value = ''; akhir.k = ''; kode(v, 'KARTU'); };
       D.addEventListener('keydown', alat, true); W.addEventListener('online', saatSinyal); W.addEventListener('offline', gambarAntreAman);
       R.ulang = setInterval(function () { if (antre().length) kirim(); }, 12000);
@@ -139,10 +141,12 @@
     R.hadir = h; R.jumlah = Object.keys(h).length + tamu;
   }
   function kamera() {
-    var v = R.el.querySelector('video'), st = R.el.querySelector('[data-status]'), saya = R;
-    Pindai.kamera(v, function (t) { if (R === saya && !MR.UI.adaLapis()) kode(t, 'KARTU'); }).then(function (k) { if (R !== saya) { k.berhenti(); return; } R.kam = k; st.textContent = 'Arahkan kamera ke QR kartu'; R.el.querySelector('.rsp-kamera').classList.add('siap'); })
-      .catch(function (er) { if (R !== saya) return; st.textContent = er.message + ' Alat pemindai, NFC, dan absen manual tetap bisa dipakai.'; R.el.querySelector('.rsp-kamera').classList.add('mati'); });
+    var v = R.el.querySelector('video'), st = R.el.querySelector('[data-status]'), wk = R.el.querySelector('.rsp-kamera'), saya = R, no = ++R.noKam;
+    wk.classList.remove('mati', 'siap'); st.textContent = 'Menyalakan kamera…';
+    R.tungguKam = Pindai.kamera(v, function (t) { if (R === saya && !MR.UI.adaLapis()) kode(t, 'KARTU'); }).then(function (k) { if (R !== saya || saya.noKam !== no) { k.berhenti(); return; } R.kam = k; st.textContent = 'Arahkan kamera ke QR kartu'; wk.classList.add('siap'); })
+      .catch(function (er) { if (R !== saya || saya.noKam !== no) return; st.textContent = er.message + ' Alat pemindai, NFC, dan absen manual tetap bisa dipakai.'; wk.classList.add('mati'); });
   }
+  function matikanKamera() { R.noKam++; if (R.kam) R.kam.berhenti(); R.kam = null; R.el.querySelector('video').srcObject = null; R.el.querySelector('.rsp-kamera').classList.remove('mati', 'siap'); }
   function kunciLayar() { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (l) { if (R) R.kunci = l; else l.release(); }).catch(function () { }); }
   function saatSinyal() { if (R) { gambarAntre(); kirim(); } }
   function gambarAntreAman() { if (R) gambarAntre(); }
@@ -156,7 +160,7 @@
     if (ev.key && ev.key.length === 1) { ketikan += ev.key; if (ketikan.length > 3) ev.stopPropagation(); }
   }
   function tutup() {
-    if (!R) return; var r = R; R = null; try { localStorage.removeItem(K_MEJA); } catch (x) { } clearTimeout(r.tm); clearInterval(r.ulang); clearInterval(r.segar);
+    if (!R) return; var r = R; R = null; try { localStorage.removeItem(K_MEJA); } catch (x) { } clearTimeout(r.tm); clearTimeout(r.tmTap); clearInterval(r.ulang); clearInterval(r.segar);
     if (r.kam) r.kam.berhenti(); if (r.nfc) r.nfc.abort(); if (r.kunci) r.kunci.release().catch(function () { });
     D.removeEventListener('keydown', alat, true); W.removeEventListener('online', saatSinyal); W.removeEventListener('offline', gambarAntreAman);
   }
@@ -164,7 +168,7 @@
   /* ---------- tindakan ---------- */
   function klik(ev) {
     var b = ev.target.closest('[data-r]'); if (!b || !R) return; var a = b.getAttribute('data-r');
-    if (a === 'cari') cari(); else if (a === 'tamu') tamu(''); else if (a === 'nfc') nfc(b); else if (a === 'ulang') buka(R.el, R.ag, R.o); else if (a === 'keluar') R.o.kembali();
+    if (a === 'cari') cari(); else if (a === 'tamu') tamu(''); else if (a === 'nfc') { if (R.mode === 'tap') modeQr(); else modeTap(); } else if (a === 'nyala') modeTap(); else if (a === 'ulang') buka(R.el, R.ag, R.o); else if (a === 'keluar') R.o.kembali();
     else if (a === 'menu') U.menuTarik(b, [{ label: R.bisu ? 'Nyalakan suara' : 'Matikan suara', ikon: R.bisu ? 'volume-2' : 'volume-x', fn: function () { R.bisu = !R.bisu; MR.Pref.simpan('resepsi_bisu', R.bisu ? '1' : '0'); } },
       { label: 'Segarkan daftar', ikon: 'refresh-cw', fn: function () { var s = R; MR.UI.kerja(null, function () { return muat(s.ag); }).then(function (d) { if (R === s) { terapkan(d); gambarJumlah(); MR.UI.toast('Daftar diperbarui.', 'ok'); } }).catch(function () { }); } }]
       .concat(D.documentElement.requestFullscreen ? [{ label: D.fullscreenElement ? 'Keluar layar penuh' : 'Layar penuh', ikon: D.fullscreenElement ? 'minimize' : 'maximize', fn: function () { if (D.fullscreenElement) D.exitFullscreen(); else D.documentElement.requestFullscreen().catch(function () { }); } }] : [])
@@ -224,21 +228,56 @@
     k.innerHTML = '<button type="button" class="btn" data-lain>Bukan, ini orang baru</button>'; k.querySelector('[data-lain]').onclick = function () { simpan(true); };
     w.onclick = function (ev) { var b = ev.target.closest('[data-pid]'); if (!b) return; m.tutup(); hadirkan(b.dataset.pid, b.dataset.nama, '', '', { profilId: b.dataset.pid, cara: 'MANUAL' }, ''); };
   }
-  /* izin NFC sudah pernah diberikan di HP ini: pembaca langsung menyala saat meja dibuka */
+  /* ---------- tap kartu NFC ---------- */
+  /* Chrome Android membaca kartu di layar ini. HP lain (Samsung Internet lama, iPhone) membuka tautan kartunya di portal/k.html */
+  function bisaTap() { return 'NDEFReader' in W || /Android|iPhone/i.test(navigator.userAgent); }
+  /* mode QR di HP yang NFC-nya tetap jalan selama kamera menyala: bila izinnya sudah ada, dua-duanya aktif */
   function nfcOtomatis() {
     if (!('NDEFReader' in W) || !navigator.permissions) return; var saya = R;
-    try { navigator.permissions.query({ name: 'nfc' }).then(function (s) { var b = R === saya && R.el.querySelector('[data-r=nfc]'); if (b && s.state === 'granted' && !R.nfc) nfc(b, true); }, function () { }); } catch (x) { }
+    try { navigator.permissions.query({ name: 'nfc' }).then(function (s) { if (R === saya && s.state === 'granted' && saya.mode === 'qr' && !saya.nfc) bacaNfc().catch(function () { }); }, function () { }); } catch (x) { }
   }
-  function nfc(b, diam) {
-    if (R.nfc) { R.nfc.abort(); R.nfc = null; b.classList.remove('primer'); MR.UI.toast('Pembaca NFC dimatikan.', 'info'); return; }
-    var c = new AbortController(), r = new W.NDEFReader(), saya = R;
-    r.scan({ signal: c.signal }).then(function () {
-      if (R !== saya) { c.abort(); return; }
-      R.nfc = c; b.classList.add('primer'); if (!diam) MR.UI.toast('Tempelkan kartu ke belakang HP.', 'ok', { judul: 'NFC siap' });
-      r.onreading = function (ev) { if (R !== saya) return; var ada = false; ev.message.records.forEach(function (x) { if (ada || (x.recordType !== 'url' && x.recordType !== 'text')) return; ada = true; akhir.k = ''; kode(new TextDecoder(x.encoding || 'utf-8').decode(x.data), 'NFC'); }); if (!ada) salah('Kartu NFC', 'Kartu masih kosong atau bukan kartu IBAD TOUR.'); };
-      r.onreadingerror = function () { salah('Kartu NFC', 'Kartu tidak terbaca. Tempelkan lagi pelan-pelan.'); };
-    }).catch(function (er) { if (!diam) MR.UI.toast(er && er.name === 'NotAllowedError' ? 'Izin NFC ditolak.' : 'NFC mati atau tidak tersedia di HP ini.', 'warn'); });
+  function lepasNfc() { if (R.nfc) R.nfc.abort(); R.nfc = null; }
+  function bacaNfc() {
+    var c = new AbortController(), r = new W.NDEFReader(), saya = R; R.nfc = c;
+    r.onreading = function (ev) {
+      if (R !== saya || c.signal.aborted) return; var ada = false; terbaca();
+      ev.message.records.forEach(function (x) { if (ada || (x.recordType !== 'url' && x.recordType !== 'text')) return; ada = true; akhir.k = ''; kode(new TextDecoder(x.encoding || 'utf-8').decode(x.data), 'NFC'); });
+      if (!ada) salah('Kartu NFC', 'Kartu masih kosong atau bukan kartu IBAD TOUR.');
+    };
+    r.onreadingerror = function () { if (R !== saya || c.signal.aborted) return; terbaca(); salah('Kartu tidak terbaca', 'Tempelkan sekali lagi. Bila tetap sama, HP ini tidak mendukung jenis kartunya: pakai Pindai QR atau Absen manual.'); };
+    return r.scan({ signal: c.signal }).catch(function (er) { if (saya.nfc === c) saya.nfc = null; throw er; });
   }
+  function terbaca() { clearTimeout(R.tmTap); var x = R.el.querySelector('[data-lama]'); if (x) x.hidden = true; }
+  function gambarMode() {
+    var tap = R.mode === 'tap', b = R.el.querySelector('[data-r=nfc]'); R.el.querySelector('.rsp-kamera').classList.toggle('tap', tap); R.el.querySelector('[data-tap]').hidden = !tap;
+    if (b) b.innerHTML = tap ? ikon('scan-line') + 'Pindai QR' : ikon('nfc') + 'Tap kartu NFC';
+  }
+  var TAP = {
+    mulai: ['Menyalakan pembaca kartu…', 'Kamera dimatikan dulu supaya NFC bisa membaca.'],
+    nyala: ['Tempelkan kartu ke belakang HP', 'Pembaca menyala. Tahan 1–2 detik sampai namanya muncul.'],
+    tautan: ['Tempelkan kartu ke belakang HP', 'HP membuka halaman baru yang langsung mencatat hadir. Bila muncul tautan atau notifikasi, ketuk.'],
+    izin: ['Pembaca belum menyala', 'Tekan tombol di bawah, lalu pilih Izinkan. Bila tidak ada pertanyaan, ketuk ikon di sebelah kiri alamat situs → Izin → NFC → Izinkan.', 'Nyalakan pembaca'],
+    mati: ['NFC di HP ini mati', 'Nyalakan NFC di Pengaturan HP, lalu tekan tombol di bawah.', 'Coba lagi'],
+    tidakAda: ['HP ini tidak punya NFC', 'Pakai Pindai QR atau Absen manual, atau pindah ke HP lain.', 'Coba lagi']
+  };
+  function gambarTap(k) {
+    var el = R.el.querySelector('[data-tap]'), t = TAP[k], hidup = k === 'nyala' || k === 'tautan'; clearTimeout(R.tmTap);
+    el.className = 'rsp-tap' + (hidup ? ' jalan' : ''); el.setAttribute('data-tap', k);
+    el.innerHTML = '<span class="nfc-ikon">' + ikon(t[2] ? 'triangle-alert' : 'nfc') + '</span><b>' + t[0] + '</b><p>' + t[1] + '</p>' + (t[2] ? '<button type="button" class="btn primer" data-r="nyala">' + t[2] + '</button>' : '') +
+      (hidup ? '<p class="rsp-lama" data-lama hidden>Belum terbaca? Geser kartu pelan-pelan dari tengah ke dekat kamera belakang, dan lepas casing yang tebal. Bila tetap tidak terbaca, pakai Pindai QR atau Absen manual.</p>' : '');
+    if (hidup) R.tmTap = setTimeout(function () { var x = el.querySelector('[data-lama]'); if (x) x.hidden = false; }, 15000);
+  }
+  function modeTap() {
+    var saya = R, no; R.mode = 'tap'; MR.Pref.simpan('resepsi_mode', 'tap'); var kam = !!R.kam || !!R.tungguKam; matikanKamera(); no = R.noKam; lepasNfc(); gambarMode();
+    if (!('NDEFReader' in W)) return gambarTap('tautan');
+    gambarTap('mulai'); var jeda = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+    /* pembaca dinyalakan sesudah kamera benar-benar dilepas */
+    Promise.race([Promise.resolve(R.tungguKam), jeda(1500)]).then(function () { return jeda(kam ? 500 : 0); }).then(function () {
+      if (R !== saya || saya.noKam !== no) return; saya.tungguKam = null;
+      return bacaNfc().then(function () { if (R === saya && saya.noKam === no) gambarTap('nyala'); }, function (er) { if (R !== saya || saya.noKam !== no) return; var n = er && er.name; if (n !== 'AbortError') gambarTap(n === 'NotAllowedError' ? 'izin' : n === 'NotReadableError' ? 'mati' : 'tidakAda'); });
+    });
+  }
+  function modeQr() { R.mode = 'qr'; MR.Pref.simpan('resepsi_mode', 'qr'); clearTimeout(R.tmTap); gambarMode(); kamera(); }
   /* kartu ditap di luar layar ini (tab baru portal/k.html): hasilnya ikut tampil di sini */
   W.addEventListener('storage', function (ev) {
     if (ev.key !== K_TAP || !ev.newValue || !R) return; var x = null; try { x = JSON.parse(ev.newValue); } catch (er) { } if (!x || x.ag !== R.ag || !x.h) return;
