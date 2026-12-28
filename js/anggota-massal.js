@@ -122,24 +122,5 @@
     };
   }
 
-  /* ---------- cetak kartu massal ---------- */
-  function cetakKartu(list, judul) {
-    if (!Kartu.adaTemplate()) { MR.UI.konfirmasi({ judul: 'Template kartu belum ada', pesan: 'Kartu akan dicetak dengan desain lama (tegak). Unggah template 85×54 mm di Pengaturan → Kartu Anggota agar memakai desain baru.', ok: 'Tetap cetak' }).then(function (y) { if (y) pilih(); }); return; }
-    pilih();
-    function pilih() {
-      var m = MR.UI.modal({ judul: 'Cetak kartu massal', sub: judul + ' · ' + list.length + ' anggota', sempit: true, isi: U.form([
-        { k: 'sisi', label: 'Sisi kartu', jenis: 'pilih', kosong: false, opsi: [['dua', 'Depan dan belakang (halaman berselang, siap cetak bolak-balik)'], ['depan', 'Depan saja'], ['belakang', 'Belakang saja']] },
-        { k: 'dari', label: 'Dari urutan ke-', jenis: 'angka', nilai: 1, lebar: 'l3' }, { k: 'sampai', label: 'sampai ke-', jenis: 'angka', nilai: Math.min(100, list.length), lebar: 'l3' }]) +
-        '<p class="redup teks-kecil" style="margin-top:10px">PDF A4 berisi 10 kartu per halaman (85×54 mm) lengkap dengan tanda potong. Cetak pada ukuran 100%, jangan "sesuaikan halaman". Paling banyak 100 kartu sekali buat.</p>',
-        kaki: '<button type="button" class="btn" data-tutup>Batal</button><button type="button" class="btn primer" data-ok>' + ikon('file-down') + 'Buat PDF</button>' });
-      m.el.querySelector('[data-ok]').onclick = function () {
-        var d = U.bacaForm(m.el.querySelector('form')), a = Math.max(1, +d.dari || 1), z = Math.min(list.length, +d.sampai || list.length, a + 99), kena = list.slice().reverse().slice(a - 1, z);
-        if (!kena.length) { MR.UI.toast('Rentang urutan tidak sah.', 'warn'); return; }
-        m.tutup(); var pg = U.progres('Menyiapkan ' + kena.length + ' kartu');
-        Kartu.pdfMassal(kena.map(function (x) { return Keanggotaan.kartuData(x, DB.t.Profil.get(x.profilId)); }), d.sisi, function (n) { pg.atur(n, kena.length); })
-          .then(function (b) { pg.tutup(); U.unduh(b, 'Kartu ' + judul + ' ' + a + '-' + z + ' ' + B.hariIni() + '.pdf'); }).catch(function (er) { pg.tutup(); MR.UI.galat(er); });
-      };
-    }
-  }
-  W.AnggotaMassal = { susunKode: susunKode, impor: impor, cetakKartu: cetakKartu };
+  W.AnggotaMassal = { susunKode: susunKode, impor: impor };
 })(window, document);

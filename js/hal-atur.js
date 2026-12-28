@@ -44,7 +44,7 @@
     w.innerHTML = '<p class="redup" style="margin-bottom:12px">Kartu 85×54 mm dari desain Anda. Nomor anggota dan QR ditempel otomatis di posisi yang ditandai. Tiap jenis anggota punya desain sendiri.</p>' +
       Bar.html('desain-kartu', 'seg', ['MEMBERSHIP', 'TRAVELPRENEUR'].map(function (j) { return '<button type="button" data-s="desain" data-v="' + j + '" class="' + (j === _desain ? 'aktif' : '') + '" aria-pressed="' + (j === _desain) + '">' + NAMA_DESAIN[j] + '</button>'; }).join(''), { atr: 'role="group" aria-label="Desain kartu"' }) +
       '<p class="pemberitahuan ' + (Kartu.adaTemplate(_desain) ? 'ok' : '') + '" style="margin:12px 0 14px">' + ikon(Kartu.adaTemplate(_desain) ? 'circle-check' : 'info') + '<span>' + (Kartu.adaTemplate(_desain) ? 'Desain <b>' + NAMA_DESAIN[_desain] + '</b> lengkap dan dipakai di kartunya.' : 'Desain <b>' + NAMA_DESAIN[_desain] + '</b> belum lengkap. Sementara kartunya memakai ' + (st && Kartu.adaTemplate('MEMBERSHIP') ? 'desain Shahib Membership' : 'desain bawaan') + '.') + '</span></p>' +
-      '<div class="ki"><div class="ki-kepala">' + ikon('images') + '<h3>1. Unggah desain</h3></div><p class="redup teks-kecil" style="margin-bottom:12px">Tiap sisi butuh dua gambar (PNG/JPG, minimal 300 dpi): versi <b>bertanda</b> dengan kotak magenta <code>#FF00FF</code> untuk nomor dan cyan <code>#00FFFF</code> untuk QR, dan versi <b>bersih</b> tanpa kotak itu. Versi bertanda hanya dibaca posisinya dan tidak disimpan.</p><div class="grid g2" data-unggah></div></div>' +
+      '<div class="ki"><div class="ki-kepala">' + ikon('images') + '<h3>1. Unggah desain</h3></div><p class="redup teks-kecil" style="margin-bottom:12px">Tiap sisi butuh dua gambar (PNG/JPG, minimal 300 dpi): versi <b>bertanda</b> dengan kotak magenta <code>#FF00FF</code> untuk nomor dan cyan <code>#00FFFF</code> untuk QR (minimal 18×18 mm), dan versi <b>bersih</b> tanpa kotak itu. Versi bertanda hanya dibaca posisinya dan tidak disimpan.</p><div class="grid g2" data-unggah></div></div>' +
       '<div class="ki" style="margin-top:14px"><div class="ki-kepala">' + ikon('move') + '<h3>2. Posisi</h3></div><p class="redup teks-kecil" style="margin-bottom:12px">Geser kotak untuk memindahkan, tarik sudut kanan bawah untuk mengubah ukuran. Keyboard: panah untuk menggeser.</p><div class="grid g2" data-editor></div></div>' +
       '<div class="ki" style="margin-top:14px"><div class="ki-kepala">' + ikon('palette') + '<h3>3. Huruf nomor</h3></div>' + U.form([
         { k: 'jenis', label: 'Jenis huruf', jenis: 'pilih', kosong: false, opsi: [['nunito', 'Nunito Sans (brand)'], ['arial', 'Arial'], ['georgia', 'Georgia'], ['mesin', 'Courier (lebar sama)']], nilai: hf.jenis, lebar: 'l2' },
@@ -74,7 +74,7 @@
     }
     var lukisNanti = MR.U.debounce(function () { SISI.forEach(function (s) { lukis(s[0]); }); }, 90);
     gambarUnggah(); gambarEditor();
-    Kartu.buatQr(contoh + '-AB12').then(function (q) { qr = q; lukisNanti(); }).catch(function () { });
+    Kartu.buatQr(Kartu.isiKartu({ isiQr: contoh + '-AB12' })).then(function (q) { qr = q; lukisNanti(); }).catch(function () { });
     SISI.forEach(function (s) { if (aset[s[2]]) Kartu.sumber.ambil(s[2]).then(function (u) { var i = new Image(); i.onload = function () { img[s[0]] = i; if (w.isConnected) gambarEditor(); }; i.src = u; }).catch(function () { }); });
     /* geser & ubah ukuran kotak */
     var tarik = null;

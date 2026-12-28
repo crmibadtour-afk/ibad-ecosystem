@@ -1,21 +1,23 @@
 <!DOCTYPE html>
 <!-- portal/k.html — penerima alamat portal/k/<token> (magic link & kartu NFC). Diarahkan ke sini oleh vercel.json.
      - HP anggota: token dipindah ke bagian setelah # lalu portal terbuka tanpa password.
-     - v2.5.0, HP panitia yang sedang bertugas: kartu yang ditempel langsung dicatat hadir di agenda yang sedang dibuka. -->
+     - v2.5.0, HP panitia yang sedang bertugas: kartu yang ditempel langsung dicatat hadir di agenda yang sedang dibuka.
+     - v2.7.0, QR kartu dipindai kamera bawaan HP panitia: portal/#a/<kode> diteruskan ke sini (k.html#a/<kode>). -->
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer"><meta name="ibad" content="magic-link">
 <title>Kartu Anggota · IBAD TOUR</title>
 <script>
 (function () {
-  var m = location.pathname.match(/^(.*\/portal\/)k\/([\w-]+)\/?$/), kartu = /[?&]c=1/.test(location.search), h = location.hash.match(/^#k\/([\w-]{20,})(\/c)?/);
+  var m = location.pathname.match(/^(.*\/portal\/)k\/([\w-]+)\/?$/), kartu = /[?&]c=1/.test(location.search), h = location.hash.match(/^#k\/([\w-]{20,})(\/c)?/), q = m ? null : location.hash.match(/^#a\/([\w-]{8,30})$/);
   /* bentuk cadangan bila vercel.json belum terpasang: portal/k.html#k/<token>/c */
   if (!m && h) { m = [0, location.pathname.replace(/[^\/]*$/, ''), h[1]]; kartu = !!h[2]; }
+  if (q) { m = [0, location.pathname.replace(/[^\/]*$/, ''), '']; kartu = true; }
   function baca(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
   var s = baca('ibad_sesi'), p = s && s.token && s.exp > Date.now() ? s.pengguna || {} : null, hari = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10), meja = baca('ibad_resepsi_aktif');
   if (meja && meja.hari !== hari) meja = null;
   if (!m) { location.replace(p ? '../' : './'); return; }
   /* mode hadir hanya untuk kartu (bukan tautan WhatsApp) di HP Panitia, atau Operational yang sedang membuka Meja Resepsionis */
-  if (!kartu || !p || !(p.peran === 'PANITIA' || (p.peran === 'OPERATIONAL' && meja))) { location.replace(m[1] + '#k/' + m[2] + (kartu ? '/c' : '')); return; }
-  window.TAP = { dasar: m[1], k: m[2], sesi: s, peran: p.peran, meja: meja, hari: hari };
+  if (!kartu || !p || !(p.peran === 'PANITIA' || (p.peran === 'OPERATIONAL' && meja))) { location.replace(m[1] + (q ? q[0] : '#k/' + m[2] + (kartu ? '/c' : ''))); return; }
+  window.TAP = { dasar: m[1], k: m[2], q: q ? q[1].toUpperCase() : '', sesi: s, peran: p.peran, meja: meja, hari: hari };
   history.replaceState(null, '', m[1] + 'k.html');
 })();
 </script>
@@ -41,19 +43,19 @@
   function tulis(k, v) { try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); } catch (x) { } }
   function antre() { try { return JSON.parse(localStorage.getItem('ibad_resepsi_antre') || '[]'); } catch (x) { return []; } }
   var acak = new Uint8Array(12), kid = ''; crypto.getRandomValues(acak); acak.forEach(function (x) { kid += HURUF[x % 32]; });
-  var it = { kid: kid, kode: '/k/' + T.k, cara: 'NFC', waktu: Date.now() }, app = T.dasar + '../';
+  var it = { kid: kid, kode: T.q || '/k/' + T.k, cara: T.q ? 'KARTU' : 'NFC', waktu: Date.now() }, app = T.dasar + '../', lagi = T.q ? 'pindai kartunya lagi' : 'tempelkan kartunya';
   function tampil(warna, ikon, judul, ket, kecil, aksi) {
     el.hidden = false; el.className = warna;
     el.innerHTML = '<div class="bulat"><svg viewBox="0 0 24 24" aria-hidden="true">' + IK[ikon] + '</svg></div><h1>' + e(judul) + '</h1>' + (ket ? '<p class="ket">' + e(ket) + '</p>' : '') + (kecil ? '<p class="kecil">' + e(kecil) + '</p>' : '') + '<div class="aksi">' + (aksi || '') + '</div>';
   }
   var kembali = '<a class="utama" href="' + e(app + (T.peran === 'OPERATIONAL' && ag ? '#/resepsi/' + encodeURIComponent(ag.id) : '')) + '">Buka Meja Resepsionis</a>';
-  var portal = T.peran === 'OPERATIONAL' ? '<a class="polos" href="' + e(T.dasar + '#k/' + T.k) + '">Buka portal anggota ini</a>' : '';
+  var portal = T.peran === 'OPERATIONAL' && !T.q ? '<a class="polos" href="' + e(T.dasar + '#k/' + T.k) + '">Buka portal anggota ini</a>' : '';
   function getar(ok) { try { if (!navigator.userActivation || navigator.userActivation.hasBeenActive) navigator.vibrate(ok ? 80 : [60, 60, 60]); } catch (x) { } }
   function hasil(d) {
     selesai = true; var h = d.hasil, w = { HIJAU: 'hijau', KUNING: 'kuning' }[h.tanda] || 'merah'; if (d.agenda) ag = d.agenda;
     var sisa = antre().filter(function (x) { return x.it.kid !== kid; }); tulis('ibad_resepsi_antre', sisa);
     getar(w === 'hijau');
-    tampil(w, w, h.nama || (w === 'merah' ? 'Kartu tidak dikenali' : ''), w === 'hijau' ? 'Tercatat hadir' + (h.jam ? ' pukul ' + h.jam : '') : h.pesan, (d.agenda ? d.agenda.nama : '') + (h.kode ? ' · ' + h.kode : ''), kembali + (w === 'merah' ? '' : '<p class="kecil">Kartu berikutnya boleh langsung ditempelkan.</p>') + portal);
+    tampil(w, w, h.nama || (w === 'merah' ? 'Kartu tidak dikenali' : ''), w === 'hijau' ? 'Tercatat hadir' + (h.jam ? ' pukul ' + h.jam : '') : h.pesan, (d.agenda ? d.agenda.nama : '') + (h.kode ? ' · ' + h.kode : ''), kembali + (w === 'merah' ? '' : '<p class="kecil">Kartu berikutnya boleh langsung ' + (T.q ? 'dipindai' : 'ditempelkan') + '.</p>') + portal);
     /* layar Meja Resepsionis yang terbuka di tab lain ikut menampilkan */
     tulis('ibad_resepsi_tap', { t: Date.now(), ag: ag && ag.id, h: h, jumlah: d.jumlah });
   }
@@ -65,7 +67,7 @@
       clearTimeout(tm);
       if (!r.ok) {
         var x = r.error || {}; getar(false);
-        if (x.code === 'AUTH' || x.code === 'GANTI_SANDI') return tampil('merah', 'merah', 'Perlu masuk lagi', 'Sesi panitia sudah berakhir. Masuk lagi, lalu tempelkan kartunya.', '', kembali);
+        if (x.code === 'AUTH' || x.code === 'GANTI_SANDI') return tampil('merah', 'merah', 'Perlu masuk lagi', 'Sesi panitia sudah berakhir. Masuk lagi, lalu ' + lagi + '.', '', kembali);
         return tampil('merah', 'merah', 'Belum tercatat', x.message, '', '<button type="button" class="utama" data-lagi>Coba lagi</button>' + kembali.replace('utama', ''));
       }
       var d = r.data;
@@ -87,10 +89,10 @@
   window.addEventListener('online', function () { if (!selesai) kirim(); });
   /* aplikasi lama ditinggal: samakan dengan aturan keluar otomatis di aplikasi kantor */
   var akhir = 0, batas = 0; try { akhir = +localStorage.getItem('ibad_aktif') || 0; batas = +localStorage.getItem('ibad_batas') || 30; } catch (x) { }
-  if (akhir && Date.now() - akhir > batas * 60000) return tampil('merah', 'merah', 'Perlu masuk lagi', 'Aplikasi lama tidak dipakai sehingga keluar otomatis. Masuk lagi, lalu tempelkan kartunya.', '', kembali);
+  if (akhir && Date.now() - akhir > batas * 60000) return tampil('merah', 'merah', 'Perlu masuk lagi', 'Aplikasi lama tidak dipakai sehingga keluar otomatis. Masuk lagi, lalu ' + lagi + '.', '', kembali);
   tulis('ibad_aktif', String(Date.now()));
   tampil('', '', 'Mencatat hadir…', ag ? ag.nama : '', '');
-  var s = document.createElement('script'); s.src = T.dasar + '../js/config.js?v=2.6.0'; s.onload = kirim; s.onerror = function () { tampil('merah', 'merah', 'Belum bisa dibuka', 'Periksa koneksi, lalu tempelkan kartunya lagi.', '', kembali); }; document.head.appendChild(s);
+  var s = document.createElement('script'); s.src = T.dasar + '../js/config.js?v=2.7.0'; s.onload = kirim; s.onerror = function () { tampil('merah', 'merah', 'Belum bisa dibuka', 'Periksa koneksi, lalu ' + (T.q ? lagi : 'tempelkan kartunya lagi') + '.', '', kembali); }; document.head.appendChild(s);
 })();
 </script>
 </body></html>

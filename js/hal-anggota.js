@@ -177,7 +177,7 @@
             { label: 'Aktivasi massal dari Excel…', ikon: 'file-up', fn: function () { AnggotaMassal.impor(); } },
             { label: 'Buat magic link untuk semua…', ikon: 'link', mati: kel === 'nonaktif' || !list.length, fn: function () { Tautan.massal(list, KELOMPOK[kel]); } },
             { label: 'Isi kartu NFC berurutan…', ikon: 'nfc', mati: kel === 'nonaktif' || !list.length, fn: function () { Tautan.isiBerurutan(list.slice().reverse(), KELOMPOK[kel]); } },
-            { label: 'Cetak kartu massal (A4)…', ikon: 'printer', mati: kel === 'nonaktif' || !list.length, fn: function () { AnggotaMassal.cetakKartu(list, KELOMPOK[kel]); } }] : []));
+            { label: 'Cetak kartu…', ikon: 'printer', mati: kel === 'nonaktif' || !list.length, fn: function () { location.hash = '#/cetak-kartu?jenis=' + (kel === 'travelpreneur' ? 'TRAVELPRENEUR' : 'MEMBERSHIP'); } }] : []));
         }
       });
       ctx.nanti(function () { Foto.isi(ctx.el); gambarAnggota(ctx, pilih); });
@@ -211,7 +211,7 @@
       '<div class="kartu-id" data-kartu></div>' +
       '<div class="info-grup" style="margin:6px 0 18px"><div><small>Bergabung</small><b>' + e(U.tgl(a.tanggalAktif)) + '</b></div><div><small>' + (pn.beku ? 'Poin dibekukan' : 'Poin aktif') + '</small><b><a href="#/poin/riwayat/' + e(p.id) + '">' + U.angka(pn.beku || pn.aktif) + '</a></b></div><div><small>Poin tertahan</small><b>' + U.angka(pn.tertahan) + '</b></div>' +
       (a.kodeLama || a.nomorLama ? '<div><small>Kode/nomor lama</small><b>' + e([a.kodeLama.split(',').join(', '), a.nomorLama].filter(Boolean).join(' · ')) + '</b></div>' : '') +
-      '<div><small>Rekening BSI</small><b>' + U.nilai(a.rekeningBsi, 'Belum diisi') + '</b></div><div><small>Nomor HP</small><b>' + U.nilai(p.hp ? B.fmtHp(p.hp) : '') + '</b></div>' +
+      '<div><small>Kartu dicetak</small><b>' + (CetakKartu.terakhir(a) ? e(CetakKartu.terakhir(a)) : '<span class="redup">Belum</span>') + '</b></div><div><small>Rekening BSI</small><b>' + U.nilai(a.rekeningBsi, 'Belum diisi') + '</b></div><div><small>Nomor HP</small><b>' + U.nilai(p.hp ? B.fmtHp(p.hp) : '') + '</b></div>' +
       '<div><small>Akun portal</small><b>' + (ak ? (ak.aktif === 'YA' ? (ak.terakhirMasuk ? 'Aktif · masuk ' + e(U.waktu(ak.terakhirMasuk)) : 'Aktif · belum pernah masuk') : 'Nonaktif') : '<span class="redup">Belum dibuat</span>') + '</b></div></div>' +
       (Sesi.op() ? '<div class="baris bungkus" style="margin-bottom:18px">' + (a.status === 'AKTIF' && a.jenis === 'MEMBERSHIP' ? '<button type="button" class="btn kecil" data-k="jenis">' + ikon('repeat', 'kecil') + 'Ubah ke Travelpreneur</button>' : '') +
         '<button type="button" class="btn kecil" data-k="data">' + ikon('pencil', 'kecil') + 'Tanggal & nomor lama</button><button type="button" class="btn kecil" data-k="rekening">' + ikon('landmark', 'kecil') + 'Rekening BSI</button>' +

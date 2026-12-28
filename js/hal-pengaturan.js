@@ -543,7 +543,7 @@
         { k: 'daftarLuarAktif', jenis: 'saklar', label: 'Formulir pendaftar luar', teks: 'Formulir Shahib Travelpreneur dibuka untuk umum', nilai: a.daftarLuarAktif !== false ? 'YA' : '' }
       ]).replace('<form', '<form data-bagian-form="biaya"') + '</div>' +
       '<div class="ki" style="margin-top:14px"><div class="ki-kepala">' + ikon('id-card') + '<h3>ID Card desain bawaan</h3></div><p class="redup teks-kecil" style="margin-bottom:10px">Dipakai selama template 85×54 mm di <a class="tautan" href="#/pengaturan/kartu">Kartu Anggota</a> belum diunggah.</p><div class="atur-kartu"><div>' + U.form([
-        { k: 'kode', label: 'Kode di sisi belakang', jenis: 'pilih', kosong: false, opsi: [['QR', 'QR code'], ['BARCODE', 'Barcode (Code 128)']], nilai: a.kartu.kode, bantu: 'Dipindai petugas untuk absensi Majelis Taklim Ibadurrahman. Keduanya bisa dibaca kamera HP; barcode juga cocok untuk alat pemindai.' },
+        { k: 'kode', label: 'Kode di sisi belakang', jenis: 'pilih', kosong: false, opsi: [['QR', 'QR code'], ['BARCODE', 'Barcode (Code 128)']], nilai: a.kartu.kode, bantu: 'Dipindai petugas untuk absensi Majelis Taklim Ibadurrahman. QR juga membuka halaman masuk portal bila dipindai HP anggota; barcode hanya untuk absen.' },
         { k: 'catatan', label: 'Catatan di sisi belakang', jenis: 'area', baris: 3, maks: 220, nilai: a.kartu.catatan }
       ]).replace('<form', '<form data-bagian-form="kartu"') + '</div><div class="kartu-id mini" data-contoh></div></div></div>' +
       '<button type="button" class="btn primer" style="margin-top:14px" data-s="simpan">' + ikon('save') + 'Simpan aturan keanggotaan</button>';

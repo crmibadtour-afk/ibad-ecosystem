@@ -257,7 +257,11 @@
       return p.peran === 'PANITIA' || (p.peran === 'OPERATIONAL' && !!a && a.hari === B.hariIni());
     } catch (x) { return false; }
   }
-  function tokenAlamat() { var m = location.hash.match(/^#k\/([\w-]{20,})(\/c)?/); if (!m) return null; if (m[2] && mejaBertugas()) { location.replace('portal/k.html' + location.hash); return { pindah: true }; } history.replaceState(null, '', location.pathname); return { k: m[1], c: m[2] ? 1 : 0 }; }
+  function tokenAlamat() {
+    /* v2.7.0: QR di kartu (#a/<kode>). HP panitia yang bertugas: catat hadir; HP lain: halaman masuk, atau langsung portal bila sudah masuk */
+    if (/^#a\/[\w-]+$/.test(location.hash)) { if (mejaBertugas()) { location.replace('portal/k.html' + location.hash); return { pindah: true }; } history.replaceState(null, '', location.pathname); return null; }
+    var m = location.hash.match(/^#k\/([\w-]{20,})(\/c)?/); if (!m) return null; if (m[2] && mejaBertugas()) { location.replace('portal/k.html' + location.hash); return { pindah: true }; } history.replaceState(null, '', location.pathname); return { k: m[1], c: m[2] ? 1 : 0 };
+  }
   function masukTautan(x) {
     if (x.pindah) return Promise.resolve();
     akar().innerHTML = '<div class="portal-masuk"><div class="kartu-masuk" style="text-align:center"><img class="logo-masuk" src="assets/logo-hitam.png" data-logo alt="IBAD TOUR"><p class="tagline">Perjalanan Penuh Cinta</p><div class="cincin-muat" style="margin:18px auto"></div><p class="redup">Membuka portal Anda…</p></div></div>'; Tema.pasangLogo();
@@ -272,7 +276,7 @@
       tampilMasuk(er.message);
     });
   }
-  W.Portal = { st: st, tab: tabLain, tgl: tgl, angka: angka, jenis: jenis, ke: ke, lapor: lapor, muatData: muatData, gambarTab: gambarTab };
+  W.Portal = { st: st, tab: tabLain, kunciSandi: kunciSandi, tgl: tgl, angka: angka, jenis: jenis, ke: ke, lapor: lapor, muatData: muatData, gambarTab: gambarTab };
   D.addEventListener('keydown', function (ev) { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('[data-kartu-portal]')) { ev.preventDefault(); ev.target.click(); } });
   D.addEventListener('visibilitychange', function () { if (D.visibilityState === 'visible' && st.sesi && st.data) muatData(false).catch(function () { }); });
 

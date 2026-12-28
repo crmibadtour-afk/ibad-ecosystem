@@ -34,17 +34,16 @@
     return muatZxing().then(function (Z) {
       var hint = new Map(); hint.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.QR_CODE, Z.BarcodeFormat.CODE_128]); hint.set(Z.DecodeHintType.TRY_HARDER, true);
       /* pembaca dipanggil langsung: MultiFormatReader.decode() mengabaikan batas format, mencoba belasan jenis kode, dan memenuhi konsol */
-      var pembaca = [new Z.QRCodeReader(), new Z.MultiFormatOneDReader(hint)];
-      var c = D.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+      var qr = new Z.QRCodeReader(), garis = new Z.MultiFormatOneDReader(hint), c = D.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), t = D.createElement('canvas'), gt = t.getContext('2d', { willReadFrequently: true });
+      function baca(pembaca, kanvas, Pemisah) { try { return pembaca.decode(new Z.BinaryBitmap(new Pemisah(new Z.HTMLCanvasElementLuminanceSource(kanvas))), hint).getText(); } catch (x) { return null; } }
       return function (video) {
         var w = video.videoWidth, h = video.videoHeight; if (!w || !h) return Promise.resolve(null);
         var s = Math.min(1, 960 / Math.max(w, h)); c.width = Math.round(w * s); c.height = Math.round(h * s);
         g.drawImage(video, 0, 0, c.width, c.height);
-        try {
-          var bmp = new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(c)));
-          for (var i = 0; i < pembaca.length; i++) { try { return Promise.resolve(pembaca[i].decode(bmp, hint).getText()); } catch (x) { } }
-        } catch (x) { }
-        return Promise.resolve(null);
+        /* v2.7.0: kartu berdesain gelap sering tidak terbaca dengan cara pertama saja, jadi dicoba juga ambang seluruh gambar lalu bagian tengahnya */
+        var hasil = baca(qr, c, Z.HybridBinarizer) || baca(qr, c, Z.GlobalHistogramBinarizer) || baca(garis, c, Z.HybridBinarizer);
+        if (!hasil) { var k = Math.round(Math.min(c.width, c.height) * 0.7); t.width = t.height = k; gt.drawImage(c, Math.round((c.width - k) / 2), Math.round((c.height - k) / 2), k, k, 0, 0, k, k); hasil = baca(qr, t, Z.HybridBinarizer); }
+        return Promise.resolve(hasil);
       };
     });
   }
@@ -76,7 +75,7 @@
       while (hasil.children.length > 6) hasil.lastChild.remove();
     }
     function proses(kode) {
-      kode = String(kode || '').trim(); if (!kode || sibuk) return;
+      kode = W.Bersama.kodeDariQr(kode); if (!kode || sibuk) return;
       var now = Date.now(); if (kode === terakhir.k && now - terakhir.t < 3500) return;
       terakhir = { k: kode, t: now }; sibuk = true;
       Promise.resolve(o.saatKode(kode)).then(function (r) {

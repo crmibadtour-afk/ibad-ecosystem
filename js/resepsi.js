@@ -54,7 +54,7 @@
   /* ---------- satu kode masuk (kamera, alat pemindai, NFC, ketik) ---------- */
   var akhir = { t: 0, k: '' };
   function kode(teks, cara) {
-    teks = String(teks || '').trim(); if (!teks || !R) return; if (W.Jaga) Jaga.catat();
+    teks = B.kodeDariQr(teks); if (!teks || !R) return; if (W.Jaga) Jaga.catat();
     var now = Date.now(); if (teks === akhir.k && now - akhir.t < 4000) { akhir.t = now; return; }
     akhir = { t: now, k: teks };
     var k = B.bacaKode(teks), x = k && R.peta[k.kode];

@@ -177,9 +177,11 @@
     }
     return c;
   }
+  /* isi QR kartu: alamat masuk portal di situs ini + kode anggota */
+  function isiKartu(d) { return Bersama.alamatQr(new URL('portal/', D.baseURI).href, d.isiQr || d.kodeIti || 'ITI-SM-00000'); }
   function buatQr(isi) { return muatQr().then(function (qrcode) { var q = qrcode(0, 'M'); q.addData(isi); q.make(); return q; }); }
   function gambarTemplate(d, at) {
-    return Promise.all([siapHuruf(), Kartu.sumber.ambil(at.berkas[0]).then(muatGambar), Kartu.sumber.ambil(at.berkas[1]).then(muatGambar), buatQr(d.isiQr || d.kodeIti || 'ITI-SM-00000')]).then(function (h) {
+    return Promise.all([siapHuruf(), Kartu.sumber.ambil(at.berkas[0]).then(muatGambar), Kartu.sumber.ambil(at.berkas[1]).then(muatGambar), buatQr(isiKartu(d))]).then(function (h) {
       if (!h[1] || !h[2]) throw new Error('Template kartu gagal dimuat.');
       return { depan: sisiTemplate(h[1], 'depan', d, at, h[3]), belakang: sisiTemplate(h[2], 'belakang', d, at, h[3]) };
     });
@@ -194,7 +196,7 @@
   function gambarBawaan(d) {
     var b = Kartu.basis || '';
     return Promise.all([siapHuruf(), muatGambar(b + 'assets/logo-emas.png'), muatGambar(b + 'assets/lengkung-emas.webp'), muatGambar(b + 'assets/ikon-emas.png'),
-      d.kode === 'BARCODE' ? Promise.resolve(null) : buatQr(d.isiQr || d.kodeIti || 'ITI-SM-00000')]).then(function (h) {
+      d.kode === 'BARCODE' ? Promise.resolve(null) : buatQr(isiKartu(d))]).then(function (h) {
       var aset = { logo: h[1], foil: h[2], ikon: h[3], qr: h[4] };
       return { depan: depan(d, aset), belakang: belakang(d, aset) };
     });
@@ -202,7 +204,7 @@
   function namaBerkas(d, akhir) { return 'ID Card ' + (d.kodeIti || '') + ' ' + String(d.nama || '').replace(/[^\w\s-]+/g, '').trim() + akhir; }
   function keBlob(c, mime, mutu) { return new Promise(function (ok) { if (c.toBlob) c.toBlob(ok, mime, mutu); else ok(UIX.blobDari(c.toDataURL(mime, mutu).split(',')[1], mime)); }); }
   function ukuranMm(c) { return c.width === LEBAR && c.height === TINGGI ? [54, 85.6] : c.height > c.width ? [54, 85] : [85, 54]; }
-  function keJpg(c) { var bin = atob(c.toDataURL('image/jpeg', 0.93).split(',')[1]), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return { u: u, w: c.width, h: c.height }; }
+  function keJpg(c, mutu) { var bin = atob(c.toDataURL('image/jpeg', mutu || 0.93).split(',')[1]), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return { u: u, w: c.width, h: c.height }; }
   /* halaman: [{ w, h (mm), gambar: [{ jpg, x, y, w, h (mm, dari kiri atas) }], garis: [[x1,y1,x2,y2]] }] → Blob PDF */
   function buatPdf(halaman) {
     var P = 72 / 25.4, enc = new TextEncoder(), bagian = [], panjang = 0, ofs = [], no = 2, tulisObj = [], kids = [], f = function (x) { return (Math.round(x * P * 100) / 100).toString(); };
@@ -249,12 +251,28 @@
       });
     }, Promise.resolve()).then(function () { buang(); return buatPdf(hal); });
   }
+  function putar(list, tiap, maju) { return list.reduce(function (pr, d, i) { return pr.then(function () { return gambar(d); }).then(function (k) { tiap(k, d); if (maju) maju(i + 1); return new Promise(function (r) { setTimeout(r, 0); }); }); }, Promise.resolve()); }
+  function sisiDari(sisi) { return sisi === 'dua' ? ['depan', 'belakang'] : [sisi]; }
+  /* v2.7.0: satu PDF, satu sisi kartu per halaman seukuran kartu */
+  function pdfHalaman(list, sisi, maju) {
+    var hal = []; return putar(list, function (k) { sisiDari(sisi).forEach(function (s) { var u = ukuranMm(k[s]); hal.push({ w: u[0], h: u[1], gambar: [{ jpg: keJpg(k[s], 0.95), x: 0, y: 0, w: u[0], h: u[1] }] }); }); }, maju).then(function () { return buatPdf(hal); });
+  }
+  /* v2.7.0: satu file JPG per sisi kartu → [{ nama, isi }]. Resolusi ditulis di berkas supaya terbuka 85×54 mm di program percetakan. */
+  function berkasGambar(list, sisi, maju) {
+    var f = []; return putar(list, function (k, d) {
+      sisiDari(sisi).forEach(function (s) {
+        var j = keJpg(k[s], 0.95).u, dpi = Math.round(k[s].width / ukuranMm(k[s])[0] * 25.4);
+        if (j[6] === 0x4A && j[7] === 0x46) { j[13] = 1; j[14] = j[16] = dpi >> 8; j[15] = j[17] = dpi & 255; }
+        f.push({ nama: (sisi === 'dua' ? (s === 'depan' ? 'Depan/' : 'Belakang/') : '') + namaBerkas(d, ' ' + s + '.jpg').replace('ID Card ', ''), isi: j });
+      });
+    }, maju).then(function () { return f; });
+  }
   function unduh(blob, nama) {
     var u = URL.createObjectURL(blob), a = D.createElement('a'); a.href = u; a.download = nama; D.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(u); }, 30000);
   }
   var Kartu = {
-    basis: '', sumber: null, code128: code128, gambar: gambar, sisiTemplate: sisiTemplate, buatQr: buatQr, pdf: pdf, pdfMassal: pdfMassal, adaTemplate: function (jenis) { return jenis ? !!satuDesain(jenis) : !!aturanTemplate('MEMBERSHIP') || !!satuDesain('TRAVELPRENEUR'); },
+    basis: '', sumber: null, code128: code128, gambar: gambar, sisiTemplate: sisiTemplate, buatQr: buatQr, isiKartu: isiKartu, pdf: pdf, pdfMassal: pdfMassal, pdfHalaman: pdfHalaman, berkasGambar: berkasGambar, namaBerkas: namaBerkas, adaTemplate: function (jenis) { return jenis ? !!satuDesain(jenis) : !!aturanTemplate('MEMBERSHIP') || !!satuDesain('TRAVELPRENEUR'); },
     /* pratinjau: isi elemen dengan dua gambar kartu */
     pratinjau: function (el, d) {
       if (!el) return Promise.resolve();

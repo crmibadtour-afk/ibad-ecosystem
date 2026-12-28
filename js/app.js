@@ -5,7 +5,7 @@
 (function (W, D) {
   'use strict';
   var B = W.Bersama, U = W.UIX, e = U.e;
-  var App = { versi: '2.6.0' };
+  var App = { versi: '2.7.0' };
   var akar = function () { return D.getElementById('akar'); };
 
   /* ---------------- menu per peran ---------------- */
@@ -15,7 +15,7 @@
     { grup: 'Menu Utama', item: [['beranda', 'Beranda', 'house', SEMUA], ['terakhir', 'Terakhir dibuka', 'history', SEMUA], ['sematan', 'Disematkan', 'pin', SEMUA]] },
     { grup: 'Manajemen Jamaah', item: [['jamaah', 'Data Jamaah', 'users', SEMUA], ['grup', 'Grup Keberangkatan', 'plane-takeoff', OPDIR], ['cek', 'Perlu Dicek', 'list-checks', OPDIR], ['kontak', 'Cocokkan Kontak', 'contact-round', OPRM], ['impor', 'Impor Data', 'file-up', OP]] },
     { grup: 'Relationship (CRM)', item: [['followup', 'Follow Up', 'phone-call', SEMUA], ['prospek', 'Cold Prospek', 'user-search', OPRM], ['ultah', 'Ulang Tahun', 'cake', SEMUA]] },
-    { grup: 'Keanggotaan Shahib', item: [['anggota/membership', 'Shahib Membership', 'id-card', OPDIR], ['anggota/travelpreneur', 'Shahib Travelpreneur', 'briefcase', OPDIR], ['anggota/nonaktif', 'Nonaktif', 'user-x', OPDIR],
+    { grup: 'Keanggotaan Shahib', item: [['anggota/membership', 'Shahib Membership', 'id-card', OPDIR], ['anggota/travelpreneur', 'Shahib Travelpreneur', 'briefcase', OPDIR], ['anggota/nonaktif', 'Nonaktif', 'user-x', OPDIR], ['cetak-kartu', 'Cetak Kartu', 'printer', OPDIR],
       ['verifikasi', 'Verifikasi', 'shield-check', OP], ['setoran', 'Setoran', 'wallet', OPDIR], ['materi', 'Pustaka Materi', 'images', OPDIR], ['banner', 'Banner Portal', 'image', OPDIR], ['aktivitas', 'Aktivitas Anggota', 'activity', OPDIR]] },
     { grup: 'Majelis Taklim', item: [['majelis', 'Agenda', 'calendar-days', OPDIR], ['resepsi', 'Meja Resepsionis', 'scan-line', OP], ['majelis/riwayat', 'Riwayat Agenda', 'calendar-check', OPDIR], ['majelis/laporan', 'Laporan Kehadiran', 'file-text', OPDIR], ['majelis/analitik', 'Analitik', 'chart-line', OPDIR], ['majelis/impor', 'Impor Kehadiran Lama', 'file-up', OP]] },
     { grup: 'Poin Loyalitas', item: [['poin', 'Ringkasan Poin', 'award', OPDIR], ['poin/papan', 'Leaderboard', 'trophy', OPDIR], ['poin/tugas', 'Tugas Poin', 'clipboard-list', OPDIR], ['poin/verifikasi', 'Verifikasi Poin', 'badge-check', OPDIR],

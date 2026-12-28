@@ -441,6 +441,10 @@ var Bersama = (function () {
   var AWALAN_KODE = { MEMBERSHIP: 'ITI-SM-', TRAVELPRENEUR: 'ITI-ST-' };
   function kodeAnggota(a) { return a ? s(a.kode) || s(a.kodeIti) : ''; }
   function isiQr(a) { return kodeAnggota(a) + (s(a && a.kodeQr) ? '-' + s(a.kodeQr) : ''); }
+  /* v2.7.0: QR di kartu = halaman masuk portal + kode anggota (…/portal/#a/ITI-SM-00001-7K3Q). Kamera HP biasa membuka halaman masuk,
+   * pemindai kantor hanya mengambil kodenya. Kartu lama yang QR-nya hanya kode tetap terbaca. */
+  function alamatQr(portal, isi) { return portal + '#a/' + isi; }
+  function kodeDariQr(teks) { var m = s(teks).trim().match(/#a\/([\w-]+)$/); return m ? m[1].toUpperCase() : s(teks).trim(); }
   /* teks dari pemindai → { kode, akhiran } (kode baru, kode lama ITI00001, atau ID profil) */
   function bacaKode(teks) {
     var t = s(teks).toUpperCase().replace(/\s+/g, ''), m = t.match(/ITI-S[MT]-\d{5}/);
@@ -699,7 +703,7 @@ var Bersama = (function () {
     iso: iso, parseTanggal: parseTanggal, hariIni: hariIni, keDate: keDate, tambahBulan: tambahBulan, tambahHari: tambahHari, selisihHari: selisihHari,
     fmtTanggal: fmtTanggal, usia: usia, kabisat: kabisat, tglUltah: tglUltah, hijriah: hijriah, daftarHijri: daftarHijri, cekHijri: cekHijri, namaBulanHijri: namaBulanHijri, bulanHijriSesudah: bulanHijriSesudah, wilayah: wilayah,
     hitungSkor: hitungSkor, daftarKurang: daftarKurang, statusData: statusData, berkasAda: berkasAda, berkasTanda: berkasTanda, petugasGrup: petugasGrup, validasiProfil: validasiProfil,
-    adalahAlumni: adalahAlumni, labelProfil: labelProfil, labelAnggota: labelAnggota, kebutuhan: kebutuhan, KEBUTUHAN: KEBUTUHAN, AWALAN_KODE: AWALAN_KODE, kodeAnggota: kodeAnggota, isiQr: isiQr, bacaKode: bacaKode,
+    adalahAlumni: adalahAlumni, labelProfil: labelProfil, labelAnggota: labelAnggota, kebutuhan: kebutuhan, KEBUTUHAN: KEBUTUHAN, AWALAN_KODE: AWALAN_KODE, kodeAnggota: kodeAnggota, isiQr: isiQr, alamatQr: alamatQr, kodeDariQr: kodeDariQr, bacaKode: bacaKode,
     namaSingkat: namaSingkat, SUMBER_POIN: SUMBER_POIN, sisaPoin: sisaPoin, ringkasPoin: ringkasPoin, leaderboard: leaderboard, periodePoin: periodePoin, tanggalBerulang: tanggalBerulang, tidakHadirBeruntun: tidakHadirBeruntun, pesertaMajelis: pesertaMajelis, agendaSelesai: agendaSelesai, tahapan: tahapan, cekPaspor: cekPaspor, kebalikan: kebalikan, ringkasFollowUp: ringkasFollowUp, hitungKelipatan: hitungKelipatan,
     normJudul: normJudul, tebakKolom: tebakKolom, tebakIsi: tebakIsi, cariBarisJudul: cariBarisJudul, tebakPeriode: tebakPeriode,
     bacaRelasi: bacaRelasi, bacaLabelBerangkat: bacaLabelBerangkat, sapaan: sapaan, isiTemplate: isiTemplate

@@ -9,7 +9,7 @@
   var CRC = (function () { var t = [], c; for (var n = 0; n < 256; n++) { c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
   function crc32(u8) { var c = 0xFFFFFFFF; for (var i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
   var enc = new TextEncoder();
-  function zip(files) {
+  function zip(files, mime) {
     var lokal = [], pusat = [], off = 0;
     files.forEach(function (f) {
       var nama = enc.encode(f.nama), data = typeof f.isi === 'string' ? enc.encode(f.isi) : f.isi, crc = crc32(data);
@@ -27,7 +27,7 @@
     });
     var ukPusat = pusat.reduce(function (s, x) { return s + x.length; }, 0), e = new DataView(new ArrayBuffer(22));
     e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, ukPusat, true); e.setUint32(16, off, true);
-    return new Blob(lokal.concat(pusat, [new Uint8Array(e.buffer)]), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    return new Blob(lokal.concat(pusat, [new Uint8Array(e.buffer)]), { type: mime || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   }
   function x(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ''); }
   function kolHuruf(i) { var s = ''; i++; while (i > 0) { var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
@@ -95,5 +95,5 @@
       { nama: 'xl/styles.xml', isi: STYLES }
     ].concat(daftar.map(function (l, i) { return { nama: 'xl/worksheets/sheet' + (i + 1) + '.xml', isi: l.xml }; })));
   }
-  W.XlsxTulis = { buat: buat };
+  W.XlsxTulis = { buat: buat, zip: zip };       /* zip: [{ nama, isi: teks|Uint8Array }] → Blob (dipakai Cetak Kartu) */
 })(window);
