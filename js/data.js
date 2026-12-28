@@ -10,7 +10,7 @@
   var AW = 'ibad_';
   var KUNCI = { Profil: 'id', Grup: 'id', Peserta: 'id', Hubungan: 'id', PerluDicek: 'id', Pengguna: 'username', Pengaturan: 'kunci', TugasSelesai: 'kunci', Impor: 'id',
     Anggota: 'kodeIti', Pengajuan: 'id', Setoran: 'id', FollowUp: 'id', Agenda: 'id', Kehadiran: 'id', Poin: 'id', AkunPortal: 'profilId', Prospek: 'id',
-    TautanPortal: 'profilId', Tugas: 'id', TugasKirim: 'id', Materi: 'id', Hadiah: 'id', Klaim: 'id' };
+    TautanPortal: 'profilId', Tugas: 'id', TugasKirim: 'id', Materi: 'id', Hadiah: 'id', Klaim: 'id', Banner: 'id' };
   var TABEL = Object.keys(KUNCI);
 
   /* ---------------- sesi ---------------- */
@@ -192,6 +192,7 @@
     if (d.materi) terapkan('Materi', d.materi);
     if (d.hadiah) terapkan('Hadiah', d.hadiah);
     if (d.klaim) terapkan('Klaim', d.klaim);
+    if (d.banner) terapkan('Banner', d.banner);
     return d;
   }
 

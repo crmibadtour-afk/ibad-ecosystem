@@ -3,7 +3,8 @@
  * Masuk dengan nomor HP + password dari kantor (wajib diganti saat pertama),
  * atau lewat magic link / kartu NFC (portal/k/<token>). Sesi dari tautan bisa
  * melihat dan melakukan aksi ringan; data pribadi terbuka setelah memasukkan password.
- * Tab Tugas, Materi, Tukar Poin, dan Leaderboard ada di portal-fitur.js.
+ * Tab Tugas, Materi, Tukar Poin, dan Leaderboard ada di portal-fitur.js;
+ * banner, paket, berita, video, dan halaman Kabar IBAD TOUR di portal-kabar.js.
  * ===================================================================== */
 (function (W, D) {
   'use strict';
@@ -19,7 +20,7 @@
   function muatSesi() { try { var s = JSON.parse(localStorage.getItem(KUNCI) || 'null'); if (s && s.token && s.exp > Date.now()) return s; } catch (x) { } return null; }
   function simpanSesi(r) { st.simpanan = {}; st.sesi = { token: r.token, pengguna: r.pengguna, exp: Date.now() + 6.9 * 24 * 3600e3 }; P.token = r.token; try { localStorage.setItem(KUNCI, JSON.stringify(st.sesi)); } catch (x) { } }
   function keluar(pesan) {
-    st.sesi = null; st.data = null; st.simpanan = {}; P.token = '';
+    st.sesi = null; st.data = null; st.simpanan = {}; P.token = ''; if (W.Portal.kabar) W.Portal.kabar.lupa();
     try { localStorage.removeItem(KUNCI); localStorage.removeItem(KUNCI_DATA); } catch (x) { }
     tampilMasuk(pesan);
   }
@@ -89,7 +90,7 @@
   /* ---------------- aplikasi ---------------- */
   function anggotaAktif() { var a = (st.data || {}).anggota; return !!(a && a.status === 'AKTIF'); }
   function nav() { return anggotaAktif() ? [['beranda', 'Beranda', 'house'], ['tugas', 'Tugas', 'clipboard-list'], ['tukar', 'Tukar Poin', 'gift'], ['materi', 'Materi', 'images'], ['saya', 'Saya', 'user']] : [['beranda', 'Beranda', 'house'], ['saya', 'Saya', 'user']]; }
-  function aktifNav() { return st.tab === 'papan' ? 'beranda' : st.tab; }
+  function aktifNav() { return st.tab === 'papan' || st.tab === 'kabar' ? 'beranda' : st.tab; }
   function gambarApp() {
     var d = st.data; if (!d) return;
     D.title = 'Portal Anggota · IBAD TOUR';
@@ -106,7 +107,7 @@
   }
   function gambarTab() {
     var w = D.querySelector('[data-tab-isi]'); if (!w) return;
-    if (!anggotaAktif() && st.tab !== 'saya') st.tab = 'beranda';
+    if (!anggotaAktif() && st.tab !== 'saya' && st.tab !== 'kabar') st.tab = 'beranda';
     D.querySelectorAll('[data-nav]').forEach(function (b) { b.classList.toggle('aktif', b.getAttribute('data-nav') === aktifNav()); });
     if (tabLain[st.tab]) { tabLain[st.tab](w); W.scrollTo(0, 0); return; }
     w.innerHTML = st.tab === 'saya' ? tabSaya() : tabBeranda();
@@ -130,19 +131,22 @@
   function infoAgenda() { return { hari: B.hariIni(), datang: st.data.agenda || [], lalu: st.data.agendaLalu || [] }; }
   function daftarAgenda() { return '<section class="pub-kartu" data-info-majelis><div class="ki-kepala">' + ikon('calendar-days') + '<h3>Majelis Taklim</h3></div>' + InfoMajelis.kartu(infoAgenda(), { lain: 3 }) + '</section>'; }
   function tabBeranda() {
-    var d = st.data, a = d.anggota, h = '';
-    if (a && a.status === 'AKTIF') {
+    var d = st.data, a = d.anggota, aktif = !!a && a.status === 'AKTIF', h = '';
+    if (aktif) {
       h += '<section><div class="kartu-portal' + (st.balik ? ' balik' : '') + '" data-kartu-portal data-p="balik" role="button" tabindex="0" aria-label="Balik ID Card"><div class="kartu-id-muat kerangka" style="border-radius:18px;aspect-ratio:54/85.6"></div></div>' +
         '<p class="petunjuk-balik">Ketuk kartu untuk melihat sisi belakang · tunjukkan saat absensi majelis</p>' +
         '<div class="baris bungkus" style="justify-content:center;margin-top:10px"><button type="button" class="btn kecil" data-p="pdf">' + ikon('file-down', 'kecil') + 'Unduh PDF</button><button type="button" class="btn kecil" data-p="png">' + ikon('image', 'kecil') + 'Simpan gambar</button></div></section>';
-      h += '<section class="pub-kartu"><div class="ki-kepala">' + ikon('award') + '<h3>' + e(jenis(a.jenis)) + '</h3><span class="chip shahib">' + e(a.kodeIti) + '</span></div>' + kartuPoin() + '</section><div data-pintas></div>';
     } else if (a && a.status !== 'AKTIF') {
       h += '<section class="pub-kartu"><div class="kosong"><span class="bulat-ikon">' + ikon('id-card') + '</span><b>Keanggotaan sedang nonaktif</b><p>Hubungi admin IBAD TOUR untuk mengaktifkan kembali keanggotaan ' + e(a.kodeIti) + '.</p></div></section>';
     }
     if (d.agen && !(a && a.status === 'AKTIF' && a.jenis === 'TRAVELPRENEUR')) h += kartuPengajuan();
-    if (!a || a.status !== 'AKTIF') h += '<section class="pub-kartu"><div class="ki-kepala">' + ikon('award') + '<h3>Poin loyalitas</h3></div>' + kartuPoin() + '</section>';
-    h += daftarAgenda();
-    return h;
+    /* v2.6.0: sesudah kartu, urutan bagian mengikuti Pengaturan → Portal & Media (bawaan: banner, poin & tugas, paket, berita, video, majelis, leaderboard) */
+    var bagian = {
+      ringkas: aktif ? '<section class="pub-kartu"><div class="ki-kepala">' + ikon('award') + '<h3>' + e(jenis(a.jenis)) + '</h3><span class="chip shahib">' + e(a.kodeIti) + '</span></div>' + kartuPoin() + '<div data-tugas-ringkas></div></section>' :
+        '<section class="pub-kartu"><div class="ki-kepala">' + ikon('award') + '<h3>Poin loyalitas</h3></div>' + kartuPoin() + '</section>',
+      papan: aktif ? '<div data-pintas></div>' : '', majelis: daftarAgenda()
+    };
+    return h + '<div data-kabar="siaran"></div>' + W.Portal.kabar.urutan().map(function (id) { return bagian[id] !== undefined ? bagian[id] : '<div data-kabar="' + id + '"></div>'; }).join('');
   }
   function kartuPengajuan() {
     if (st.data.terbatas) return '<section class="pub-kartu"><div class="ki-kepala">' + ikon('badge-check') + '<h3>Aktivasi Shahib Travelpreneur</h3></div>' + kunciSandi('Masukkan password untuk mengajukan aktivasi.') + '</section>';

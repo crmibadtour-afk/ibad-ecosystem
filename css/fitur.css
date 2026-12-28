@@ -210,3 +210,8 @@ body.ada-resepsi { overflow: hidden; }
 /* Cocokkan Kontak: apa yang akan diisi */
 .isi-kontak { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; } .isi-kontak > span { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: var(--ok-bg); color: var(--ok); font-size: 11.5px; font-weight: 600; } .isi-kontak .ik { width: 12px; height: 12px; }
 @media (max-width: 380px) { .info-grup { column-gap: 12px; } .info-grup .status { padding: 0 8px; font-size: 11px; } }
+
+/* ---------- v2.6.0: Banner Portal, Portal & Media ---------- */
+.bn-pratinjau { margin-bottom: 10px; border-radius: 14px; overflow: hidden; background: var(--isi-2); } .bn-pratinjau img { width: 100%; max-height: 260px; object-fit: contain; }
+.md-bagian b { display: block; font: 700 14px/1.35 var(--f-isi); } .md-bagian small { display: block; color: var(--redup); font-size: 12.5px; } .md-bagian .saklar input:disabled { cursor: default; } .md-bagian .saklar input:disabled + i { opacity: .55; }
+.md-daftar { list-style: none; margin: 0; padding: 0; } .md-daftar li { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--garis-tipis); } .md-daftar li:first-child { border-top: 0; padding-top: 0; } .md-daftar .tumbuh { min-width: 0; } .md-daftar b { display: block; font-size: 14px; } .md-daftar small { display: block; color: var(--redup); font-size: 12.5px; overflow-wrap: anywhere; } .md-daftar small.mtr-pesan { color: var(--bahaya); margin-top: 2px; } .md-daftar .status { flex: none; }

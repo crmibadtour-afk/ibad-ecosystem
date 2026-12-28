@@ -19,8 +19,9 @@
 
   /* ================= Beranda: pintasan & leaderboard ringkas ================= */
   O.tab._beranda = function (w) {
+    O.kabar.isi(w);
     var el = w.querySelector('[data-pintas]'); if (!el) return;
-    P.panggil('portal.papan', {}, { diam: true }).then(function (d) { st.simpanan['papan_' + d.periode.id] = d; st.papan = st.papan || d.periode.id; if (el.isConnected) isi(d); }).catch(function () { });
+    O.sekaligus('portal.papan').then(function (d) { st.simpanan['papan_' + d.periode.id] = d; st.papan = st.papan || d.periode.id; if (el.isConnected) isi(d); }).catch(function () { });
     if (st.simpanan['papan_' + st.papan]) isi(st.simpanan['papan_' + st.papan]);
     function isi(d) {
       el.innerHTML = '<section class="pub-kartu"><div class="ki-kepala">' + ikon('trophy') + '<h3>Leaderboard, ' + e(d.periode.nama) + '</h3></div>' + (d.saya ? '<p class="pt-saya">Peringkat Anda <b>' + d.saya.peringkat + '</b> dari ' + angka(d.jumlah) + ' anggota · ' + angka(d.saya.poin) + ' poin</p>' : '<p class="redup">Anda belum mengumpulkan poin' + (d.periode.dari ? ' pada periode ini' : '') + '. Hadiri majelis atau kerjakan tugas untuk masuk peringkat.</p>') + (d.daftar.length ? baris(d.daftar.slice(0, 3)) : '') + '<button type="button" class="btn lebar-penuh" style="margin-top:12px" data-p="ke" data-v="papan">Lihat 10 besar</button></section>';

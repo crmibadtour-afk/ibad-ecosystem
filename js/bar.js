@@ -68,7 +68,7 @@
 
     /* roda vertikal dialihkan ke samping; di ujung bar, halaman kembali yang bergulir. Ctrl+roda = zoom browser, dibiarkan */
     el.addEventListener('wheel', function (ev) {
-      if (ev.ctrlKey || !el.classList.contains('geser')) return;
+      if (ev.ctrlKey || !el.classList.contains('geser') || rel.hasAttribute('data-roda-bebas')) return;      /* deretan kartu tinggi: roda tetap menggulir halaman */
       s.manual = true;
       if (Math.abs(ev.deltaX) >= Math.abs(ev.deltaY)) { berhenti(s); return; }
       var d = ev.deltaY * (ev.deltaMode === 1 ? 20 : ev.deltaMode === 2 ? rel.clientWidth : 1), x = posisi(s), maks = batas(s);

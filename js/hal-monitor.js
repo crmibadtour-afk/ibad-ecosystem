@@ -60,7 +60,7 @@
       '<div class="grid g2" style="margin-top:16px">' +
       kartu('gauge', 'Kuota Apps Script hari ini', '<div class="mtr-tumpuk">' +
         meter('Email', U.angka(surel), U.angka(k.batas.email), persen(surel, k.batas.email), d.aturan.persen, 'Sisa ' + U.angka(k.sisaEmail) + ' menurut Google.') +
-        meter('Panggilan ke layanan luar', U.angka(k.url), U.angka(k.batas.url), persen(k.url, k.batas.url), d.aturan.persen, 'WhatsApp Fonnte dan unduh foto kontak.') +
+        meter('Panggilan ke layanan luar', U.angka(k.url), U.angka(k.batas.url), persen(k.url, k.batas.url), d.aturan.persen, 'WhatsApp Fonnte, foto kontak, YouTube, dan website.') +
         meter('Waktu tugas terjadwal', menit(k.pemicuMs), U.angka(k.batas.pemicuMenit) + ' menit', persen(k.pemicuMs / 60000, k.batas.pemicuMenit), d.aturan.persen, 'Semua tugas otomatis hari ini.') +
         '</div><p class="redup mtr-kaki">Perkiraan yang dihitung aplikasi. Batas untuk akun ' + (k.akun === 'GMAIL' ? 'Gmail biasa' : 'Google Workspace') + '.</p>') +
       kartu('hard-drive', 'Penyimpanan', penyimpanan(d)) + '</div>' +
@@ -70,6 +70,7 @@
       '<h3 class="mtr-judul">Tugas terjadwal</h3>' + MajelisLaporan.tabel(['Tugas', 'Terakhir jalan', 'Lama', 'Status'], d.pemicu.map(function (p) {
         return [['<b>' + e(p.nama) + '</b><small class="redup" style="display:block">' + e(p.jadwal) + '</small>' + (p.pesan ? '<small class="mtr-pesan">' + e(p.pesan) + '</small>' : '')], p.t ? e(stempel(p.t)) : '<span class="redup">Belum pernah</span>', p.t ? detik(p.ms) : '', status(p.status)];
       })) +
+      (d.media ? '<h3 class="mtr-judul">Konten portal</h3><section class="ki">' + W.MediaStatus.daftar(d.media) + (op ? '<p class="redup mtr-kaki">Sumbernya diatur di <a href="#/pengaturan/media">Pengaturan, Portal & Media</a>.</p>' : '') + '</section>' : '') +
       '<div class="mtr-baris"><h3>Kecepatan tiap aksi</h3>' + seg('urut', 'Urutkan', URUT, st.urut) + '</div><div data-aksi>' + tabelAksi(d, st) + '</div>' +
       '<h3 class="mtr-judul">Galat terbaru</h3>' + (d.galat.length ? MajelisLaporan.tabel(['Pesan', 'Aksi', 'Waktu', 'Peran'], d.galat.slice(0, 30).map(function (g) { return [['<span class="mtr-galat">' + e(g.pesan) + '</span>'], '<code class="mtr-kode">' + e(g.aksi) + '</code>', e(U.waktu(g.waktu)), g.peran === 'PEMICU' ? 'Tugas terjadwal' : g.peran === 'ANGGOTA' ? 'Anggota' : e(U.namaPeran(g.peran) || 'Tanpa login')]; })) : '<p class="redup">Belum ada galat sistem. Salah isi atau salah password tidak dihitung sebagai galat.</p>') +
       '<h3 class="mtr-judul">Ukuran tiap sheet</h3><section class="ki" data-sheet>' + daftarSheet(d.ukuran, st.sheet) + '</section>' +

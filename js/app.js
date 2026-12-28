@@ -5,7 +5,7 @@
 (function (W, D) {
   'use strict';
   var B = W.Bersama, U = W.UIX, e = U.e;
-  var App = { versi: '2.5.1' };
+  var App = { versi: '2.6.0' };
   var akar = function () { return D.getElementById('akar'); };
 
   /* ---------------- menu per peran ---------------- */
@@ -16,7 +16,7 @@
     { grup: 'Manajemen Jamaah', item: [['jamaah', 'Data Jamaah', 'users', SEMUA], ['grup', 'Grup Keberangkatan', 'plane-takeoff', OPDIR], ['cek', 'Perlu Dicek', 'list-checks', OPDIR], ['kontak', 'Cocokkan Kontak', 'contact-round', OPRM], ['impor', 'Impor Data', 'file-up', OP]] },
     { grup: 'Relationship (CRM)', item: [['followup', 'Follow Up', 'phone-call', SEMUA], ['prospek', 'Cold Prospek', 'user-search', OPRM], ['ultah', 'Ulang Tahun', 'cake', SEMUA]] },
     { grup: 'Keanggotaan Shahib', item: [['anggota/membership', 'Shahib Membership', 'id-card', OPDIR], ['anggota/travelpreneur', 'Shahib Travelpreneur', 'briefcase', OPDIR], ['anggota/nonaktif', 'Nonaktif', 'user-x', OPDIR],
-      ['verifikasi', 'Verifikasi', 'shield-check', OP], ['setoran', 'Setoran', 'wallet', OPDIR], ['materi', 'Pustaka Materi', 'images', OPDIR], ['aktivitas', 'Aktivitas Anggota', 'activity', OPDIR]] },
+      ['verifikasi', 'Verifikasi', 'shield-check', OP], ['setoran', 'Setoran', 'wallet', OPDIR], ['materi', 'Pustaka Materi', 'images', OPDIR], ['banner', 'Banner Portal', 'image', OPDIR], ['aktivitas', 'Aktivitas Anggota', 'activity', OPDIR]] },
     { grup: 'Majelis Taklim', item: [['majelis', 'Agenda', 'calendar-days', OPDIR], ['resepsi', 'Meja Resepsionis', 'scan-line', OP], ['majelis/riwayat', 'Riwayat Agenda', 'calendar-check', OPDIR], ['majelis/laporan', 'Laporan Kehadiran', 'file-text', OPDIR], ['majelis/analitik', 'Analitik', 'chart-line', OPDIR], ['majelis/impor', 'Impor Kehadiran Lama', 'file-up', OP]] },
     { grup: 'Poin Loyalitas', item: [['poin', 'Ringkasan Poin', 'award', OPDIR], ['poin/papan', 'Leaderboard', 'trophy', OPDIR], ['poin/tugas', 'Tugas Poin', 'clipboard-list', OPDIR], ['poin/verifikasi', 'Verifikasi Poin', 'badge-check', OPDIR],
       ['poin/katalog', 'Katalog Klaim', 'gift', OPDIR], ['poin/klaim', 'Klaim Masuk', 'inbox', OPDIR], ['poin/riwayat', 'Riwayat & Penyesuaian', 'arrow-up-down', OPDIR], ['poin/event', 'Poin per Event', 'calendar-check', OP], ['poin/aturan', 'Aturan & Periode Poin', 'sliders-horizontal', OP]] },
@@ -420,6 +420,6 @@
     });
   });
   App.izinHalaman = { ringkasan: OPDIR, grup: OPDIR, kontak: OPRM, impor: OP, cek: OPDIR, log: OPDIR, kinerja: OPDIR, anggota: OPDIR, verifikasi: OP, setoran: OPDIR, majelis: OPDIR, prospek: OPRM,
-    resepsi: OP, poin: OPDIR, materi: OPDIR, aktivitas: OPDIR, monitoring: OPDIR };
+    resepsi: OP, poin: OPDIR, materi: OPDIR, banner: OPDIR, aktivitas: OPDIR, monitoring: OPDIR };
   W.App = App;
 })(window, document);

@@ -10,7 +10,7 @@
     ['akun', 'Akun saya', 'user', SEMUA], ['pengguna', 'Pengguna & peran', 'users', OP], ['keamanan', 'Login & keamanan', 'lock', OP], ['umum', 'Umum', 'settings', OP], ['beranda', 'Beranda & kalender', 'house', OP], ['pilihan', 'Daftar pilihan', 'list', OP],
     ['tampilan', 'Tampilan', 'palette', OP], ['peran', 'Aturan peran', 'shield', SEMUA], ['berkasgrup', 'Berkas grup', 'file-spreadsheet', OP], ['dokumen', 'Dokumen & template', 'file-text', ['OPERATIONAL', 'DIREKTUR']], ['pesan', 'Pesan & ulang tahun', 'message-circle', OP],
     ['whatsapp', 'WhatsApp otomatis', 'phone', OP], ['ultahwa', 'Ulang Tahun otomatis', 'cake', OP], ['keanggotaan', 'Keanggotaan', 'badge-check', OP], ['kartu', 'Kartu Anggota', 'id-card', OP], ['magiclink', 'Magic Link & NFC', 'nfc', OP], ['targetrm', 'Follow up & target RM', 'target', OP],
-    ['poin', 'Poin loyalitas', 'award', OP], ['klaim', 'Klaim poin', 'gift', OP], ['majelis', 'Majelis & absensi', 'map-pin', OP], ['portal', 'Portal & formulir', 'globe', OP], ['monitor', 'Peringatan Monitoring', 'bell', OP], ['perangkat', 'Data di perangkat', 'download', SEMUA]
+    ['poin', 'Poin loyalitas', 'award', OP], ['klaim', 'Klaim poin', 'gift', OP], ['majelis', 'Majelis & absensi', 'map-pin', OP], ['portal', 'Portal & formulir', 'globe', OP], ['media', 'Portal & Media', 'images', OP], ['monitor', 'Peringatan Monitoring', 'bell', OP], ['perangkat', 'Data di perangkat', 'download', SEMUA]
   ];
   function boleh(b) { return b[3].indexOf(Sesi.peran()) > -1; }
   function simpanPengaturan(btn, data, form, pesan) {
@@ -43,7 +43,7 @@
     w.innerHTML = '<a class="btn kecil kembali-hp" href="#/pengaturan" style="margin-bottom:12px">' + ikon('arrow-left') + 'Pengaturan</a><h1 style="margin-bottom:6px">' + e(b[1]) + '</h1><div data-bagian></div>';
     var isi = w.querySelector('[data-bagian]');
     ({ akun: akun, pengguna: pengguna, umum: umum, beranda: beranda, pilihan: pilihan, tampilan: tampilan, peran: peran, berkasgrup: berkasGrup, dokumen: dokumen, pesan: pesan, whatsapp: whatsapp, keanggotaan: keanggotaan, targetrm: targetRm, poin: poin, majelis: majelis, portal: portal, perangkat: perangkat,
-      keamanan: Atur.keamanan, kartu: Atur.kartu, ultahwa: Atur.ultahWa, magiclink: Atur.magicLink, klaim: Atur.klaim, monitor: Atur.monitor })[id](isi, ctx);
+      keamanan: Atur.keamanan, kartu: Atur.kartu, ultahwa: Atur.ultahWa, magiclink: Atur.magicLink, klaim: Atur.klaim, monitor: Atur.monitor, media: Atur.media })[id](isi, ctx);
   }
 
   /* ---------------- akun ---------------- */
