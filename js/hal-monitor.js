@@ -94,7 +94,7 @@
   }
   function penyimpanan(d) {
     var u = d.ukuran, dr = u.drive || {}, c = u.cadangan || {}, amb = d.aturan.persen;
-    return '<div class="mtr-tumpuk">' + meter('Database (sel terpakai)', U.angka(u.sel), '10 juta', persen(u.sel, u.batasSel), amb, tpersen(persen(u.sel, u.batasSel)) + ' dari batas satu spreadsheet.') +
+    return '<div class="mtr-tumpuk">' + meter('Database (sel terpakai)', U.angka(u.sel), U.angka(u.batasSel / 1e6) + ' juta', persen(u.sel, u.batasSel), amb, tpersen(persen(u.sel, u.batasSel)) + ' dari batas satu spreadsheet.') +
       (dr.galat ? '<p class="redup">Ruang Drive tidak terbaca: ' + e(dr.galat) + '</p>' : dr.batas > 0 ? meter('Google Drive', ukuran(dr.pakai), ukuran(dr.batas), persen(dr.pakai, dr.batas), amb, tpersen(persen(dr.pakai, dr.batas)) + ' terpakai.') : '<p class="redup">Google Drive terpakai ' + ukuran(dr.pakai || 0) + ', tanpa batas tercatat.</p>') + '</div>' +
       baris([['Cadangan terakhir', c.terakhir ? e(stempel(c.terakhir.t)) + ' <small class="redup">(' + U.angka(c.jumlah) + ' tersimpan)</small>' : c.galat ? e(c.galat) : 'Belum ada. Dibuat tiap malam sekitar 02.00.']]);
   }

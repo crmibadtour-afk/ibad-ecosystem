@@ -110,7 +110,8 @@
           '<div class="bi"><small>Nomor HP / WhatsApp</small><div class="nilai fleks">' + (p.hp ? '<span class="tumbuh angka">' + e(B.fmtHp(p.hp)) + '</span><a class="ikon-aksi" href="tel:' + e(B.normHp(p.hp)) + '" aria-label="Telepon">' + ikon('phone', 'kecil') + '</a><button type="button" class="ikon-aksi emas" data-ra="wa" aria-label="WhatsApp">' + ikon('message-circle', 'kecil') + '</button>' : '<span class="redup">Belum ada</span>') + '</div></div>' +
           '<div class="bi"><small>NIK</small><div class="nilai fleks">' + (p.nik ? '<span class="angka tumbuh">' + nik + '</span><button type="button" class="ikon-aksi" data-ra="nik" aria-label="' + (R.nikTerbuka ? 'Samarkan' : 'Tampilkan') + ' NIK">' + ikon(R.nikTerbuka ? 'eye-off' : 'eye', 'kecil') + '</button>' : '<span class="redup">Belum ada</span>') + '</div></div>' +
           '<div class="bi"><small>Tempat & tanggal lahir</small><div class="nilai">' + (p.tglLahir || p.tempatLahir ? e((p.tempatLahir ? B.judul(p.tempatLahir) + ', ' : '') + (p.tglLahir ? B.fmtTanggal(p.tglLahir) : '')) + (p.tglLahir ? ' <span class="redup">(' + B.usia(p.tglLahir) + ' th)</span>' : '') : '<span class="redup">Belum ada</span>') + '</div></div>' +
-          '<div class="bi"><small>Alamat</small><div class="nilai">' + (p.alamat ? e(U.alamat(p.alamat)) + (p.kabupaten && U.alamat(p.alamat).toUpperCase().indexOf(p.kabupaten.replace(/^(Kab\.|Kota) /, '').toUpperCase()) < 0 ? ', ' + e(p.kabupaten) : '') : '<span class="redup">Belum ada</span>') + '</div></div></div>';
+          '<div class="bi"><small>Alamat</small><div class="nilai">' + (p.alamat ? e(U.alamat(p.alamat)) + (p.kabupaten && U.alamat(p.alamat).toUpperCase().indexOf(p.kabupaten.replace(/^(Kab\.|Kota) /, '').toUpperCase()) < 0 ? ', ' + e(p.kabupaten) : '') : '<span class="redup">Belum ada</span>') + '</div></div>' +
+          (Sesi.op() ? '<div class="bi"><small>Google Kontak</small><div class="nilai fleks"><span class="tumbuh">' + (p.kontakId ? e(TautanKontak.nama(p.kontakId) || 'Tertaut') : '<span class="redup">Belum tertaut</span>') + '</span><button type="button" class="btn kecil" data-ra="tautan">' + ikon(p.kontakId ? 'pencil' : 'link-2', 'kecil') + (p.kontakId ? 'Ubah tautan' : 'Tautkan') + '</button></div></div>' : '') + '</div>';
       },
       langkah: function () {
         var L = langkah(p, inf);
@@ -368,6 +369,7 @@
       case 'portal-status': var akx = DB.t.AkunPortal.get(p.id); Keanggotaan.akunStatus(p, !(akx && akx.aktif === 'YA')); break;
       case 'setoran-baru': Layanan.catatSetoran(p); break;
       case 'tanda-catatan': if (Sesi.op()) U.tandaBerkas({ pemilik: 'PROFIL', pemilikId: p.id, jenis: arg, label: B.BERKAS_PROFIL[arg], tanda: B.berkasTanda(p)[arg], ada: true }).then(function (r) { if (r) MR.Router.segarkanDiam(); }); break;
+      case 'tautan': TautanKontak.buka(p); break;
       case 'lain': menuLain(p, el); break;
     }
   }

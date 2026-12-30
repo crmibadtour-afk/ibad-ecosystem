@@ -234,7 +234,11 @@
         clearTimeout(tSkel); if (seq !== self.seq) return;
         isi.classList.remove('memuat-ulang');
         if (!o.diam || o.bingkai) wadah.classList.add(o.bingkai ? 'pudar' : 'masuk');
+        /* [perluasan IBAD TOUR] v2.8.0: kolom cari yang sedang diketik tetap aktif, dan huruf yang baru masuk tidak hilang, walau halamannya digambar ulang diam-diam */
+        var ketik = o.diam && D.activeElement && isi.contains(D.activeElement) && D.activeElement.matches('input[data-f]') ? D.activeElement : null, tik = ketik && { v: ketik.value, a: ketik.selectionStart, z: ketik.selectionEnd };
         isi.innerHTML = ''; isi.appendChild(wadah);
+        var lanjut = ketik && wadah.querySelector('input[data-f="' + ketik.dataset.f + '"]');
+        if (lanjut) { lanjut.focus({ preventScroll: true }); var beda = lanjut.value !== tik.v; if (beda) lanjut.value = tik.v; try { lanjut.setSelectionRange(tik.a, tik.z); } catch (x) { } if (beda) lanjut.dispatchEvent(new Event('input', { bubbles: true })); }
         if (o.diam) gulirKe(gulir); else if (pindah) gulirKe(0);
         if (def.setelah) def.setelah(ctx);
         ctx._nanti.forEach(function (fn) { try { fn(); } catch (x) { if (W.console) console.error(x); } });

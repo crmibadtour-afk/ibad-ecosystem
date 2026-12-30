@@ -257,22 +257,56 @@
   function pdfHalaman(list, sisi, maju) {
     var hal = []; return putar(list, function (k) { sisiDari(sisi).forEach(function (s) { var u = ukuranMm(k[s]); hal.push({ w: u[0], h: u[1], gambar: [{ jpg: keJpg(k[s], 0.95), x: 0, y: 0, w: u[0], h: u[1] }] }); }); }, maju).then(function () { return buatPdf(hal); });
   }
+  function denganDpi(j, dpi) { dpi = Math.round(dpi); if (j[6] === 0x4A && j[7] === 0x46) { j[13] = 1; j[14] = j[16] = dpi >> 8; j[15] = j[17] = dpi & 255; } return j; }
   /* v2.7.0: satu file JPG per sisi kartu → [{ nama, isi }]. Resolusi ditulis di berkas supaya terbuka 85×54 mm di program percetakan. */
   function berkasGambar(list, sisi, maju) {
     var f = []; return putar(list, function (k, d) {
       sisiDari(sisi).forEach(function (s) {
-        var j = keJpg(k[s], 0.95).u, dpi = Math.round(k[s].width / ukuranMm(k[s])[0] * 25.4);
-        if (j[6] === 0x4A && j[7] === 0x46) { j[13] = 1; j[14] = j[16] = dpi >> 8; j[15] = j[17] = dpi & 255; }
+        var j = denganDpi(keJpg(k[s], 0.95).u, k[s].width / ukuranMm(k[s])[0] * 25.4);
         f.push({ nama: (sisi === 'dua' ? (s === 'depan' ? 'Depan/' : 'Belakang/') : '') + namaBerkas(d, ' ' + s + '.jpg').replace('ID Card ', ''), isi: j });
       });
     }, maju).then(function () { return f; });
+  }
+  /* ---------------- v2.8.0: stiker QR ----------------
+   * o: { mm = sisi kotak QR, tulis = kode anggota ikut di stiker }. Isi QR sama persis dengan QR di kartu. Tepi putih 4 modul ada di dalam kotak,
+   * jadi stiker tetap terbaca di atas kartu gelap. Tiap modul bulat piksel dan minimal 600 dpi supaya tajam. */
+  var KODE_MM = 4, KET_MM = 6.5, SELA_MM = 3;
+  function pasTeks(g, teks, tebal, tinggi, lebar) { var u = tinggi; do { g.font = tebal + ' ' + u + 'px ' + HURUF; u *= .94; } while (g.measureText(teks).width > lebar && u > tinggi * .45); while (g.measureText(teks).width > lebar && teks.length > 4) teks = teks.replace(/.…?$/, '…'); return teks; }
+  function stiker(d, o, ket) {
+    return Promise.all([buatQr(isiKartu(d)), siapHuruf()]).then(function (h) {
+      var q = h[0], n = q.getModuleCount(), sel = Math.ceil(o.mm / 25.4 * 600 / (n + 8)), w = sel * (n + 8), px = w / o.mm, c = D.createElement('canvas'), g = c.getContext('2d');
+      c.width = w; c.height = Math.round(w + ((o.tulis ? KODE_MM : 0) + (ket ? KET_MM : 0)) * px); g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, w, c.height); g.fillStyle = '#000000';
+      for (var r = 0; r < n; r++) for (var i = 0; i < n; i++) if (q.isDark(r, i)) g.fillRect((i + 4) * sel, (r + 4) * sel, sel, sel);
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      if (o.tulis) g.fillText(pasTeks(g, d.kodeIti || '', 800, 3 * px, w - 2 * px), w / 2, w + 1.2 * px);
+      if (ket) { var y = w + (o.tulis ? KODE_MM : 0) * px; g.fillStyle = '#444444'; g.fillText(pasTeks(g, d.kodeIti || '', 800, 2.3 * px, w), w / 2, y + 2.2 * px); g.fillText(pasTeks(g, Bersama.judul(d.nama || ''), 600, 2.1 * px, w), w / 2, y + 4.7 * px); }
+      return c;
+    });
+  }
+  function lembarStiker(o) { var h = o.mm + (o.tulis ? KODE_MM : 0) + KET_MM; return { w: o.mm, h: h, kol: Math.max(1, Math.floor((190 + SELA_MM) / (o.mm + SELA_MM))), brs: Math.max(1, Math.floor((277 + SELA_MM) / (h + SELA_MM))) }; }
+  function putarStiker(list, o, ket, tiap, maju) { return list.reduce(function (pr, d, i) { return pr.then(function () { return stiker(d, o, ket); }).then(function (c) { tiap(c, d, i); if (maju) maju(i + 1); return new Promise(function (r) { setTimeout(r, 0); }); }); }, Promise.resolve()); }
+  /* A4 dengan garis potong; nama & kode tertulis di luar garis supaya stiker tidak tertukar */
+  function stikerA4(list, o, maju) {
+    var L = lembarStiker(o), hal = [], x0 = (210 - L.kol * L.w - (L.kol - 1) * SELA_MM) / 2, y0 = 10, tinggi = o.mm + (o.tulis ? KODE_MM : 0);
+    return putarStiker(list, o, true, function (c, d, i) {
+      var k = i % (L.kol * L.brs); if (!k) hal.push({ w: 210, h: 297, gambar: [], garis: [] });
+      var h = hal[hal.length - 1], x = x0 + (k % L.kol) * (L.w + SELA_MM), y = y0 + Math.floor(k / L.kol) * (L.h + SELA_MM), x2 = x + L.w, y2 = y + tinggi;
+      h.gambar.push({ jpg: keJpg(c, 0.95), x: x, y: y, w: L.w, h: L.h }); h.garis.push([x, y, x2, y], [x2, y, x2, y2], [x2, y2, x, y2], [x, y2, x, y]);
+    }, maju).then(function () { return buatPdf(hal); });
+  }
+  function stikerHalaman(list, o, maju) { var hal = [], h = o.mm + (o.tulis ? KODE_MM : 0); return putarStiker(list, o, false, function (c) { hal.push({ w: o.mm, h: h, gambar: [{ jpg: keJpg(c, 0.95), x: 0, y: 0, w: o.mm, h: h }] }); }, maju).then(function () { return buatPdf(hal); }); }
+  function stikerBerkas(list, o, maju) { var f = []; return putarStiker(list, o, false, function (c, d) { f.push({ nama: namaBerkas(d, ' QR.jpg').replace('ID Card ', ''), isi: denganDpi(keJpg(c, 0.95).u, c.width / o.mm * 25.4) }); }, maju).then(function () { return f; }); }
+  /* sisi kotak QR (mm) pada desain kartu yang diunggah; 0 = memakai desain bawaan */
+  function kotakQr(jenis) {
+    var at = aturanTemplate(jenis); if (!at || !at.posisi.qr) return Promise.resolve(0);
+    var p = at.posisi.qr; return Kartu.sumber.ambil(at.berkas[p.sisi === 'belakang' ? 1 : 0]).then(muatGambar).then(function (g) { if (!g) return 0; var t = g.height > g.width; return Math.floor(Math.min(p.w / 100 * (t ? 54 : 85), p.h / 100 * (t ? 85 : 54))); }, function () { return 0; });
   }
   function unduh(blob, nama) {
     var u = URL.createObjectURL(blob), a = D.createElement('a'); a.href = u; a.download = nama; D.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(u); }, 30000);
   }
   var Kartu = {
-    basis: '', sumber: null, code128: code128, gambar: gambar, sisiTemplate: sisiTemplate, buatQr: buatQr, isiKartu: isiKartu, pdf: pdf, pdfMassal: pdfMassal, pdfHalaman: pdfHalaman, berkasGambar: berkasGambar, namaBerkas: namaBerkas, adaTemplate: function (jenis) { return jenis ? !!satuDesain(jenis) : !!aturanTemplate('MEMBERSHIP') || !!satuDesain('TRAVELPRENEUR'); },
+    basis: '', sumber: null, code128: code128, gambar: gambar, sisiTemplate: sisiTemplate, buatQr: buatQr, isiKartu: isiKartu, pdf: pdf, pdfMassal: pdfMassal, pdfHalaman: pdfHalaman, berkasGambar: berkasGambar, stiker: stiker, stikerA4: stikerA4, stikerHalaman: stikerHalaman, stikerBerkas: stikerBerkas, lembarStiker: lembarStiker, kotakQr: kotakQr, namaBerkas: namaBerkas, adaTemplate: function (jenis) { return jenis ? !!satuDesain(jenis) : !!aturanTemplate('MEMBERSHIP') || !!satuDesain('TRAVELPRENEUR'); },
     /* pratinjau: isi elemen dengan dua gambar kartu */
     pratinjau: function (el, d) {
       if (!el) return Promise.resolve();
