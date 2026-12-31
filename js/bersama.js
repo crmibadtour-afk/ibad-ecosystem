@@ -288,13 +288,16 @@ var Bersama = (function () {
     return null;
   }
   /* '' bila tanggal di luar tabel (tidak ditebak) */
-  function hijriah(isoStr, ubahan) {
+  function cariHijri(isoStr, ubahan) {
     var a = daftarHijri(ubahan), i = a.length - 1;
     while (i >= 0 && a[i].mulai > isoStr) i--;
-    if (i < 0) return '';
+    if (i < 0) return null;
     var h = selisihHari(a[i].mulai, isoStr) + 1;
-    return h > (a[i + 1] ? 30 : 29) ? '' : h + ' ' + namaBulanHijri(a[i].kunci);
+    return h > (a[i + 1] ? 30 : 29) ? null : { hari: h, kunci: a[i].kunci };
   }
+  function hijriah(isoStr, ubahan) { var h = cariHijri(isoStr, ubahan); return h ? h.hari + ' ' + namaBulanHijri(h.kunci) : ''; }
+  /* { hari, bulan 1–12 } untuk gambar musim, atau null bila di luar tabel */
+  function hijriBagian(isoStr, ubahan) { var h = cariHijri(isoStr, ubahan); return h ? { hari: h.hari, bulan: +String(h.kunci).split('-')[1] } : null; }
 
   /* ---------------- Wilayah dari NIK (Jawa Timur, kode BPS) ---------------- */
   var KAB_JATIM = { '3501': 'Kab. Pacitan', '3502': 'Kab. Ponorogo', '3503': 'Kab. Trenggalek', '3504': 'Kab. Tulungagung', '3505': 'Kab. Blitar', '3506': 'Kab. Kediri', '3507': 'Kab. Malang', '3508': 'Kab. Lumajang', '3509': 'Kab. Jember', '3510': 'Kab. Banyuwangi', '3511': 'Kab. Bondowoso', '3512': 'Kab. Situbondo', '3513': 'Kab. Probolinggo', '3514': 'Kab. Pasuruan', '3515': 'Kab. Sidoarjo', '3516': 'Kab. Mojokerto', '3517': 'Kab. Jombang', '3518': 'Kab. Nganjuk', '3519': 'Kab. Madiun', '3520': 'Kab. Magetan', '3521': 'Kab. Ngawi', '3522': 'Kab. Bojonegoro', '3523': 'Kab. Tuban', '3524': 'Kab. Lamongan', '3525': 'Kab. Gresik', '3526': 'Kab. Bangkalan', '3527': 'Kab. Sampang', '3528': 'Kab. Pamekasan', '3529': 'Kab. Sumenep', '3571': 'Kota Kediri', '3572': 'Kota Blitar', '3573': 'Kota Malang', '3574': 'Kota Probolinggo', '3575': 'Kota Pasuruan', '3576': 'Kota Mojokerto', '3577': 'Kota Madiun', '3578': 'Kota Surabaya', '3579': 'Kota Batu' };
@@ -461,7 +464,56 @@ var Bersama = (function () {
   /* ---------------- Poin ----------------
    * Baris positif = perolehan, negatif = klaim/hangus/penyesuaian. Saldo = jumlah baris AKTIF.
    * Anggota nonaktif: saldo dibekukan (tidak dihapus). Bukan anggota: semua TERTAHAN. */
-  var SUMBER_POIN = { HADIR: 'Hadir majelis', MENABUNG: 'Menabung', REFERAL: 'Referal', REPEAT: 'Repeat order', TUGAS: 'Tugas poin', AJAK: 'Ajak taklim', SESUAI: 'Penyesuaian', KLAIM: 'Klaim poin', HANGUS: 'Poin hangus' };
+  var SUMBER_POIN = { UMRAH: 'Daftar umrah', REFERENSI: 'Mereferensikan umrah', MENABUNG: 'Tabungan', HADIR: 'Hadir majelis', AKTIVASI: 'Resmi menjadi anggota', TUGAS: 'Tugas poin', MATERI: 'Materi', AJAK: 'Ajak taklim', REFERAL: 'Referal (aturan lama)', REPEAT: 'Repeat order (aturan lama)', SESUAI: 'Penyesuaian', KLAIM: 'Klaim poin', HANGUS: 'Poin hangus' };
+  /* v3.0.0: aturan poin berupa tabel sumber. Nilai yang belum pernah diatur admin memakai bawaan di bawah; setelan lama (hadir, menabung) tetap terbaca. */
+  var SUMBER_ATURAN = { UMRAH: { nama: 'Daftar umrah', ket: 'Anggota berangkat umrah atas namanya sendiri, setiap keberangkatan', poin: 2, komisi: 1500000 },
+    REFERENSI: { nama: 'Mereferensikan umrah', ket: 'Anggota mengajak orang lain ikut umrah', poin: 2, komisi: 1000000 },
+    MENABUNG: { nama: 'Tabungan', ket: 'Setiap kelipatan setoran tabungan', poin: 1 }, HADIR: { nama: 'Hadir majelis', ket: 'Setiap kehadiran sah', poin: 1 },
+    AKTIVASI: { nama: 'Resmi menjadi SM/ST', ket: 'Sekali saja, saat aktivasi pertama', poin: 1 } };
+  var STATUS_KOMISI = { BELUM: 'Belum dibayar', DIBAYAR: 'Sudah dibayar', TINJAU: 'Perlu ditinjau', BATAL: 'Batal' };
+  function bulat0(v, d) { var n = Math.round(Number(v)); return v === undefined || v === null || v === '' || !isFinite(n) ? d : Math.max(0, n); }
+  function aturanPoin(v) {
+    v = v || {}; var lama = { HADIR: v.hadir, MENABUNG: v.menabung }, h = v.hangus || {}, o = { sumber: {} };
+    Object.keys(SUMBER_ATURAN).forEach(function (k) {
+      var d = SUMBER_ATURAN[k], x = (v.sumber || {})[k] || (v.sumber ? {} : { poin: lama[k] });
+      o.sumber[k] = { poin: bulat0(x.poin, d.poin), komisi: d.komisi === undefined ? 0 : bulat0(x.komisi, d.komisi), sm: x.sm !== false, st: x.st !== false, aktif: x.aktif !== false };
+    });
+    o.hadir = o.sumber.HADIR.aktif ? o.sumber.HADIR.poin : 0; o.menabung = o.sumber.MENABUNG.aktif ? o.sumber.MENABUNG.poin : 0;
+    o.tabunganKelipatan = bulat0(v.tabunganKelipatan, 100000); o.tabunganDasar = v.tabunganDasar === 'ANGGOTA' ? 'ANGGOTA' : 'SEMUA';          /* SEMUA = semua setoran tercatat · ANGGOTA = sejak tanggal menjadi anggota */
+    o.pengali = Object.assign({ MEMBERSHIP: 1, TRAVELPRENEUR: 1 }, v.pengali || {});
+    o.pemicu = v.pemicu === 'TERCATAT' ? 'TERCATAT' : 'LUNAS'; o.sesama = v.sesama === true; o.mulai = parseTanggal(v.mulai) || '';
+    /* SIKLUS = saldo kembali nol tiap N bulan sejak aktivasi · BULAN = tiap poin hangus N bulan sejak diperoleh · TIDAK = tidak hangus */
+    var mode = ['SIKLUS', 'BULAN', 'TIDAK'].indexOf(h.mode) > -1 ? h.mode : 'SIKLUS';
+    o.hangus = { mode: mode, aktif: mode === 'BULAN', bulan: bulat0(h.bulan, 12) || 12, siklus: bulat0(h.siklus, 24) || 24, mulai: mode === 'BULAN' ? s(h.mulai) : '' };
+    o.periode = Array.isArray(v.periode) ? v.periode : []; o.papan = v.papan || 'semua';
+    return o;
+  }
+  /* apakah sumber ini berlaku untuk jenis keanggotaannya */
+  function sumberBerlaku(aturan, sumber, jenis) { var x = aturan.sumber[sumber]; return !!(x && x.aktif && (jenis === 'TRAVELPRENEUR' ? x.st : x.sm)); }
+
+  /* ---- masa tukar per siklus, dihitung dari tanggal klik aktivasi pertama (kolom dibuat). Naik ke ST atau aktif kembali tidak memulai ulang.
+   * Tanggal akhir masih bisa dipakai menukar; esok harinya siklus baru dimulai dari nol. Anggota nonaktif: dilihat pada hari ia dinonaktifkan. ---- */
+  function tanggalPoin(x) { var a = s(x.aktifPada).slice(0, 10), t = s(x.tanggal).slice(0, 10); return a > t ? a : t; }
+  function siklusPoin(agt, hangus, hari) {
+    var bl = +(hangus || {}).siklus || 24, mulai = agt ? parseTanggal(s(agt.dibuat).slice(0, 10)) || parseTanggal(agt.tanggalAktif) : '';
+    if (!mulai || (hangus || {}).mode !== 'SIKLUS') return null;
+    hari = hari || hariIni();
+    if (agt.status !== 'AKTIF') { var r = []; try { r = JSON.parse(agt.riwayat || '[]') || []; } catch (e) { } var b = r.filter(function (x) { return x.aksi === 'NONAKTIF'; }).pop(); if (b && s(b.w).slice(0, 10) < hari) hari = s(b.w).slice(0, 10); }
+    var ke = 1, awal = '', akhir = tambahBulan(mulai, bl);
+    while (hari > akhir && ke < 400) { awal = akhir; ke++; akhir = tambahBulan(mulai, bl * ke); }
+    return { ke: ke, mulai: awal ? tambahHari(awal, 1) : mulai, awal: awal, akhir: akhir, sisa: selisihHari(hari, akhir), bulan: bl };
+  }
+  /* siklus yang sudah lewat → [{ akhir, jumlah }] saldo yang hangus di akhir masing-masing siklus */
+  function siklusLewat(rows, agt, hangus, hari) {
+    var sk = siklusPoin(agt, hangus, hari), out = []; if (!sk || sk.ke < 2) return out;
+    var mulai = parseTanggal(s(agt.dibuat).slice(0, 10)) || parseTanggal(agt.tanggalAktif), awal = '';
+    for (var i = 1; i < sk.ke; i++) {
+      var akhir = tambahBulan(mulai, sk.bulan * i), n = 0;
+      rows.forEach(function (x) { var t = tanggalPoin(x); if (x.status === 'AKTIF' && t > awal && t <= akhir && x.refId !== 'SIKLUS|' + x.profilId + '|' + akhir) n += +x.jumlah || 0; });
+      out.push({ ke: i, akhir: akhir, jumlah: Math.max(0, n) }); awal = akhir;
+    }
+    return out;
+  }
   function mulaiHangus(x, hangus) { var t = s(x.aktifPada) > s(x.tanggal) ? s(x.aktifPada) : s(x.tanggal); t = t.slice(0, 10); return s(hangus.mulai) > t ? s(hangus.mulai) : t; }
   /* sisa tiap perolehan setelah dipotong pemakaian (yang terlama terpakai dulu) → [{ x, sisa, hangus }] */
   function sisaPoin(rows, hangus) {
@@ -471,9 +523,10 @@ var Bersama = (function () {
     return lot.map(function (x) { var n = +x.jumlah, k = Math.min(n, pakai); pakai -= k; return { x: x, sisa: n - k, hangus: tambahBulan(mulaiHangus(x, h), +h.bulan || 12) }; }).filter(function (l) { return l.sisa > 0; });
   }
   /* statusAnggota: 'AKTIF' | 'NONAKTIF' | '' (bukan anggota) */
-  function ringkasPoin(rows, statusAnggota, hari, hangus) {
-    var o = { saldo: 0, aktif: 0, tertahan: 0, beku: 0, tersedia: 0, akanHangus: 0, tglHangus: '' };
-    rows.forEach(function (x) { var n = +x.jumlah || 0; if (x.status === 'AKTIF') o.saldo += n; else if (x.status === 'TERTAHAN') o.tertahan += n; });
+  function ringkasPoin(rows, statusAnggota, hari, hangus, agt) {
+    var o = { saldo: 0, aktif: 0, tertahan: 0, beku: 0, tersedia: 0, akanHangus: 0, tglHangus: '', siklus: agt ? siklusPoin(agt, hangus, hari) : null }, awal = o.siklus ? o.siklus.awal : '';
+    rows.forEach(function (x) { var n = +x.jumlah || 0; if (x.status === 'AKTIF') { if (!awal || tanggalPoin(x) > awal) o.saldo += n; }          /* hanya siklus yang sedang berjalan */
+      else if (x.status === 'TERTAHAN') o.tertahan += n; });
     if (statusAnggota === 'NONAKTIF') o.beku = Math.max(0, o.saldo);
     else { o.aktif = Math.max(0, o.saldo); if (statusAnggota === 'AKTIF') o.tersedia = o.aktif; }
     if (hangus && hangus.aktif && o.tersedia) {
@@ -488,7 +541,7 @@ var Bersama = (function () {
     rows.forEach(function (x) {
       var n = +x.jumlah || 0, t = s(x.tanggal).slice(0, 10);
       /* yang dihitung: semua poin yang diperoleh, termasuk penyesuaian kantor. Klaim dan poin hangus = pemakaian, tidak menurunkan peringkat */
-      if (x.status !== 'AKTIF' || (n <= 0 && x.sumber !== 'SESUAI') || !aktif[x.profilId] || t < dari || t > sampai) return;
+      if (x.status !== 'AKTIF' || x.sumber === 'KLAIM' || (n <= 0 && x.sumber !== 'SESUAI') || !aktif[x.profilId] || t < dari || t > sampai) return;
       per[x.profilId] = (per[x.profilId] || 0) + n;
     });
     var out = Object.keys(per).filter(function (k) { return per[k] > 0; }).map(function (k) { return { profilId: k, poin: per[k] }; }).sort(function (a, b) { return b.poin - a.poin || (a.profilId < b.profilId ? -1 : 1); });
@@ -743,10 +796,10 @@ var Bersama = (function () {
     normNik: normNik, nikValid: nikValid, nikInfo: nikInfo, normPaspor: normPaspor, pasporValid: pasporValid, pasporIndonesia: pasporIndonesia,
     normJk: normJk, normHp: normHp, hpValid: hpValid, hp62: hp62, fmtHp: fmtHp, samarkanNik: samarkanNik, samarkanPaspor: samarkanPaspor,
     iso: iso, parseTanggal: parseTanggal, hariIni: hariIni, keDate: keDate, tambahBulan: tambahBulan, tambahHari: tambahHari, selisihHari: selisihHari,
-    fmtTanggal: fmtTanggal, usia: usia, kabisat: kabisat, tglUltah: tglUltah, hijriah: hijriah, daftarHijri: daftarHijri, cekHijri: cekHijri, namaBulanHijri: namaBulanHijri, bulanHijriSesudah: bulanHijriSesudah, wilayah: wilayah,
+    fmtTanggal: fmtTanggal, usia: usia, kabisat: kabisat, tglUltah: tglUltah, hijriah: hijriah, hijriBagian: hijriBagian, daftarHijri: daftarHijri, cekHijri: cekHijri, namaBulanHijri: namaBulanHijri, bulanHijriSesudah: bulanHijriSesudah, wilayah: wilayah,
     hitungSkor: hitungSkor, daftarKurang: daftarKurang, statusData: statusData, berkasAda: berkasAda, berkasTanda: berkasTanda, petugasGrup: petugasGrup, validasiProfil: validasiProfil,
     adalahAlumni: adalahAlumni, labelProfil: labelProfil, labelAnggota: labelAnggota, kebutuhan: kebutuhan, KEBUTUHAN: KEBUTUHAN, AWALAN_KODE: AWALAN_KODE, kodeAnggota: kodeAnggota, isiQr: isiQr, alamatQr: alamatQr, kodeDariQr: kodeDariQr, bacaKode: bacaKode,
-    namaSingkat: namaSingkat, SUMBER_POIN: SUMBER_POIN, sisaPoin: sisaPoin, ringkasPoin: ringkasPoin, leaderboard: leaderboard, periodePoin: periodePoin, tanggalBerulang: tanggalBerulang, tidakHadirBeruntun: tidakHadirBeruntun, pesertaMajelis: pesertaMajelis, agendaSelesai: agendaSelesai,
+    namaSingkat: namaSingkat, SUMBER_POIN: SUMBER_POIN, SUMBER_ATURAN: SUMBER_ATURAN, STATUS_KOMISI: STATUS_KOMISI, aturanPoin: aturanPoin, sumberBerlaku: sumberBerlaku, siklusPoin: siklusPoin, siklusLewat: siklusLewat, tanggalPoin: tanggalPoin, sisaPoin: sisaPoin, ringkasPoin: ringkasPoin, leaderboard: leaderboard, periodePoin: periodePoin, tanggalBerulang: tanggalBerulang, tidakHadirBeruntun: tidakHadirBeruntun, pesertaMajelis: pesertaMajelis, agendaSelesai: agendaSelesai,
     SUMBER_WAFAT: SUMBER_WAFAT, namaTampil: namaTampil, awalanWafat: awalanWafat, sebutanWafat: sebutanWafat, parseWafat: parseWafat, bacaWafat: bacaWafat, fmtWafat: fmtWafat, akhirWafat: akhirWafat, usiaOrang: usiaOrang, sesudahWafat: sesudahWafat, tahapan: tahapan, cekPaspor: cekPaspor, kebalikan: kebalikan, ringkasFollowUp: ringkasFollowUp, hitungKelipatan: hitungKelipatan,
     normJudul: normJudul, tebakKolom: tebakKolom, tebakIsi: tebakIsi, cariBarisJudul: cariBarisJudul, tebakPeriode: tebakPeriode,
     bacaRelasi: bacaRelasi, bacaLabelBerangkat: bacaLabelBerangkat, sapaan: sapaan, isiTemplate: isiTemplate

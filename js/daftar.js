@@ -10,7 +10,7 @@
   var akar = function () { return D.getElementById('akar'); };
   function rupiah(n) { return 'Rp' + (+n || 0).toLocaleString('id-ID'); }
   function kepala() {
-    return '<header class="pub-atas"><div class="pub-atas-isi"><div class="pub-baris"><img class="pub-logo" src="assets/logo-putih.png" alt="IBAD TOUR"><button type="button" class="tb-ikon tb-tema" data-tombol-tema aria-label="Mode terang atau gelap"></button></div>' +
+    return '<header class="pub-atas ada-hias">' + Hiasan.html('formulir-header', { utama: true }) + '<div class="pub-atas-isi"><div class="pub-baris"><img class="pub-logo" src="assets/logo-putih.png" alt="IBAD TOUR"><button type="button" class="tb-ikon tb-tema" data-tombol-tema aria-label="Mode terang atau gelap"></button></div>' +
       '<h1>Shahib Travelpreneur</h1><p>Bergabung menjadi mitra IBAD TOUR dan antarkan lebih banyak keluarga menuju Baitullah.</p></div></header>';
   }
   function kaki() { return '<p class="pub-kaki">PT. Ibadurrahman Tur Indonesia · <a href="https://www.ibadtour.com" target="_blank" rel="noopener">www.ibadtour.com</a><br>0811 355 567 (Admin 1) · 0811 315 446 (Admin 2)</p>'; }

@@ -79,3 +79,8 @@
 @media (max-width: 379px) { .kb-siaran .kb-gbr { width: 84px; } }
 @media (max-width: 359px) { .kb-kartu.baris-penuh > .kb-gbr { width: 92px; } .kb-siaran .kb-gbr { width: 76px; } .kb-siaran > .ik { display: none; } }
 @media (prefers-reduced-motion: reduce) { .kb-live::before { animation: none !important; } }
+
+/* v3.0.0: komisi, kupon undian */
+.portal-angka.rupiah b { font-size: clamp(15px, 4.6vw, 20px); white-space: nowrap; }
+.pemberitahuan.fld { flex-direction: row; }
+.pt-voucher b { white-space: nowrap; font-size: clamp(14px, 4.2vw, 17px); letter-spacing: .02em; }

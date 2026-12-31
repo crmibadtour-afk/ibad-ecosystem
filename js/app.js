@@ -5,7 +5,7 @@
 (function (W, D) {
   'use strict';
   var B = W.Bersama, U = W.UIX, e = U.e;
-  var App = { versi: '2.9.0' };
+  var App = { versi: '3.0.0' };
   var akar = function () { return D.getElementById('akar'); };
 
   /* ---------------- menu per peran ---------------- */
@@ -16,10 +16,10 @@
     { grup: 'Manajemen Jamaah', item: [['jamaah', 'Data Jamaah', 'users', SEMUA], ['grup', 'Grup Keberangkatan', 'plane-takeoff', OPDIR], ['peta', 'Peta Sebaran', 'map', SEMUA], ['cek', 'Perlu Dicek', 'list-checks', OPDIR], ['kontak', 'Cocokkan Kontak', 'contact-round', OPRM], ['impor', 'Impor Data', 'file-up', OP]] },
     { grup: 'Relationship (CRM)', item: [['followup', 'Follow Up', 'phone-call', SEMUA], ['prospek', 'Cold Prospek', 'user-search', OPRM], ['ultah', 'Ulang Tahun', 'cake', SEMUA]] },
     { grup: 'Keanggotaan Shahib', item: [['anggota/membership', 'Shahib Membership', 'id-card', OPDIR], ['anggota/travelpreneur', 'Shahib Travelpreneur', 'briefcase', OPDIR], ['anggota/nonaktif', 'Nonaktif', 'user-x', OPDIR], ['cetak-kartu', 'Cetak Kartu', 'printer', OPDIR],
-      ['verifikasi', 'Verifikasi', 'shield-check', OP], ['setoran', 'Setoran', 'wallet', OPDIR], ['materi', 'Pustaka Materi', 'images', OPDIR], ['banner', 'Banner Portal', 'image', OPDIR], ['aktivitas', 'Aktivitas Anggota', 'activity', OPDIR]] },
+      ['verifikasi', 'Verifikasi', 'shield-check', OP], ['setoran', 'Setoran', 'wallet', OPDIR], ['materi', 'Pustaka Materi', 'images', OPDIR], ['banner', 'Banner Portal', 'image', OPDIR], ['aktivitas', 'Aktivitas Anggota', 'activity', OPDIR], ['segera/benefit', 'Benefit & Diskon', 'sparkles', OPDIR, 1]] },
     { grup: 'Majelis Taklim', item: [['majelis', 'Agenda', 'calendar-days', OPDIR], ['resepsi', 'Meja Resepsionis', 'scan-line', OP], ['majelis/riwayat', 'Riwayat Agenda', 'calendar-check', OPDIR], ['majelis/laporan', 'Laporan Kehadiran', 'file-text', OPDIR], ['majelis/analitik', 'Analitik', 'chart-line', OPDIR], ['majelis/impor', 'Impor Kehadiran Lama', 'file-up', OP]] },
     { grup: 'Poin Loyalitas', item: [['poin', 'Ringkasan Poin', 'award', OPDIR], ['poin/papan', 'Leaderboard', 'trophy', OPDIR], ['poin/tugas', 'Tugas Poin', 'clipboard-list', OPDIR], ['poin/verifikasi', 'Verifikasi Poin', 'badge-check', OPDIR],
-      ['poin/katalog', 'Katalog Klaim', 'gift', OPDIR], ['poin/klaim', 'Klaim Masuk', 'inbox', OPDIR], ['poin/riwayat', 'Riwayat & Penyesuaian', 'arrow-up-down', OPDIR], ['poin/event', 'Poin per Event', 'calendar-check', OP], ['poin/aturan', 'Aturan & Periode Poin', 'sliders-horizontal', OP]] },
+      ['poin/katalog', 'Katalog Klaim', 'gift', OPDIR], ['poin/klaim', 'Klaim Masuk', 'inbox', OPDIR], ['poin/kupon', 'Kupon Undian', 'ticket', OPDIR], ['poin/komisi', 'Komisi', 'hand-coins', OPDIR], ['poin/riwayat', 'Riwayat & Penyesuaian', 'arrow-up-down', OPDIR], ['poin/event', 'Poin per Event', 'calendar-check', OP], ['poin/aturan', 'Aturan & Periode Poin', 'sliders-horizontal', OP]] },
     { grup: 'Laporan & Kinerja', item: [['ringkasan', 'Ringkasan', 'layout-grid', OPDIR], ['kinerja', 'Kinerja Tim', 'target', OPDIR]] },
     { grup: 'Keuangan', item: [['segera/keuangan', 'Keuangan', 'banknote', OPDIR, 1]] },
     { grup: 'Sistem', item: [['monitoring', 'Monitoring', 'gauge', OPDIR], ['log', 'Log Aktivitas', 'scroll-text', OPDIR], ['pengaturan', 'Pengaturan', 'settings', SEMUA]] },
@@ -38,10 +38,10 @@
   function hitungCek() { var n = 0; DB.t.PerluDicek.forEach(function (c) { if (c.status === 'TERBUKA') n++; }); return n; }
   /* angka pada menu: pekerjaan yang menunggu tindakan */
   function hitungMenu() {
-    var o = { cek: hitungCek(), verifikasi: 0, 'majelis/riwayat': 0, 'poin/verifikasi': 0, 'poin/klaim': 0 };
+    var o = { cek: hitungCek(), verifikasi: 0, 'majelis/riwayat': 0, 'poin/verifikasi': 0, 'poin/klaim': 0, 'poin/komisi': 0 };
     if (Sesi.op()) {
       DB.t.Pengajuan.forEach(function (x) { if (x.status === 'MENUNGGU') o.verifikasi++; }); DB.t.Kehadiran.forEach(function (k) { if (k.status === 'MENUNGGU') o['majelis/riwayat']++; });
-      DB.t.TugasKirim.forEach(function (x) { if (x.status === 'MENUNGGU') o['poin/verifikasi']++; }); DB.t.Klaim.forEach(function (x) { if (x.status === 'DIAJUKAN') o['poin/klaim']++; });
+      DB.t.TugasKirim.forEach(function (x) { if (x.status === 'MENUNGGU') o['poin/verifikasi']++; }); DB.t.Klaim.forEach(function (x) { if (x.status === 'DIAJUKAN') o['poin/klaim']++; }); DB.t.Komisi.forEach(function (x) { if (x.status === 'BELUM' || x.status === 'TINJAU') o['poin/komisi']++; });
     }
     return o;
   }
@@ -67,7 +67,7 @@
     D.title = 'Masuk · ' + Tema.namaAplikasi;
     var lg = Tema.login || {}, google = lg.clientId && lg.mode !== 'USERNAME', saja = google && lg.mode === 'GOOGLE', tanda = lg.mode + '|' + (lg.clientId || '');
     _masuk = { pesan: pesan, jenis: jenis, tanda: tanda };
-    akar().innerHTML = '<div class="layar-masuk' + (Tema.latarMasuk ? ' ada-latar' : '') + '"' + (Tema.latarMasuk ? ' style="background-image:linear-gradient(rgba(40,40,40,.55),rgba(40,40,40,.55)),url(' + Tema.latarMasuk + ')"' : '') + '>' +
+    akar().innerHTML = '<div class="layar-masuk' + (Tema.latarMasuk ? ' ada-latar' : '') + '"' + (Tema.latarMasuk ? ' style="background-image:linear-gradient(rgba(40,40,40,.55),rgba(40,40,40,.55)),url(' + Tema.latarMasuk + ')"' : '') + '>' + (Tema.latarMasuk ? '' : Hiasan.html('masuk', { utama: true })) +
       '<form class="kartu-masuk masuk" novalidate autocomplete="on"><img data-logo class="logo-masuk" src="' + e(Tema.logo) + '" alt="IBAD TOUR">' +
       '<p class="salam">Assalamu\'alaikum warahmatullahi wabarakatuh</p><p class="tagline">Perjalanan Penuh Cinta</p><h1>Masuk</h1>' +
       (pesan ? '<div class="pesan-masuk ' + (jenis || '') + '" role="alert">' + e(pesan) + '</div>' : '') +
@@ -112,7 +112,7 @@
   }
   function tampilGantiSandi(wajib) {
     D.title = 'Ganti password · ' + Tema.namaAplikasi;
-    akar().innerHTML = '<div class="layar-masuk"><form class="kartu-masuk masuk" novalidate><img data-logo class="logo-masuk" src="' + e(Tema.logo) + '" alt="IBAD TOUR">' +
+    akar().innerHTML = '<div class="layar-masuk">' + Hiasan.html('masuk', { utama: true }) + '<form class="kartu-masuk masuk" novalidate><img data-logo class="logo-masuk" src="' + e(Tema.logo) + '" alt="IBAD TOUR">' +
       '<h1 style="margin-top:4px">Ganti password</h1><div class="pesan-masuk info">' + (wajib ? 'Demi keamanan, ganti password sementara sebelum mulai bekerja.' : 'Gunakan minimal 8 karakter berisi huruf dan angka.') + '</div>' +
       U.form([{ k: 'lama', label: 'Password saat ini', jenis: 'sandi' }, { k: 'baru', label: 'Password baru', jenis: 'sandi', bantu: 'Minimal 8 karakter, berisi huruf dan angka.' }, { k: 'ulang', label: 'Ulangi password baru', jenis: 'sandi' }]).replace('<form class="form" novalidate autocomplete="off">', '<div class="form">').replace('</form>', '</div>') +
       '<button type="submit" class="btn primer">Simpan password</button><p class="catatan"><button type="button" class="btn hantu kecil" data-keluar>Keluar</button></p></form></div>';
@@ -360,6 +360,7 @@
         var t = ev.target.closest('[data-tema-pilih]'); if (!t) return;
         var asal = D.querySelector('.avatar-saya'); tutup(); Tema.aturMode(t.getAttribute('data-tema-pilih'), asal);
       } },
+      { html: '<label class="mt-saklar"><span>Tampilan ringan<small>' + (Hiasan.pilihan() ? 'Diatur di perangkat ini' : Hiasan.lambat() ? 'Nyala otomatis, koneksi lambat' : 'Matikan foto di perangkat ini') + '</small></span><span class="saklar"><input type="checkbox" data-ringan' + (Hiasan.ringan() ? ' checked' : '') + '><i></i></span></label>', klik: function (ev) { if (ev.target.matches('[data-ringan]')) { Hiasan.atur(ev.target.checked ? '1' : '0'); MR.UI.toast(ev.target.checked ? 'Tampilan ringan nyala. Foto tidak dimuat.' : 'Tampilan ringan mati.', 'ok'); } } },
       '-',
       { label: 'Ganti password', ikon: 'key-round', mati: p.darurat, fn: function () { tampilGantiSandiModal(); } },
       { label: 'Bantuan', ikon: 'circle-help', fn: function () { location.hash = '#/bantuan'; } },

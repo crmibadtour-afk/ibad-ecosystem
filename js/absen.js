@@ -13,7 +13,7 @@
   function tgl(t) { return t ? (+t.slice(8, 10)) + ' ' + BULAN[+t.slice(5, 7) - 1] + ' ' + t.slice(0, 4) : '—'; }
 
   function kepala(sub) {
-    return '<header class="pub-atas"><div class="pub-atas-isi"><div class="pub-baris"><img class="pub-logo" src="assets/logo-putih.png" alt="IBAD TOUR"><button type="button" class="tb-ikon tb-tema" data-tombol-tema aria-label="Mode terang atau gelap"></button></div>' +
+    return '<header class="pub-atas ada-hias">' + Hiasan.html('absensi-header', { utama: true }) + '<div class="pub-atas-isi"><div class="pub-baris"><img class="pub-logo" src="assets/logo-putih.png" alt="IBAD TOUR"><button type="button" class="tb-ikon tb-tema" data-tombol-tema aria-label="Mode terang atau gelap"></button></div>' +
       '<h1>Absensi Majelis</h1><p>' + e(sub || 'Majelis Taklim Ibadurrahman') + '</p></div></header>';
   }
   function kaki() { return '<p class="pub-kaki">Foto dan lokasi hanya dipakai untuk absensi dan disimpan oleh IBAD TOUR.<br>Bantuan: 0811 355 567 (Admin 1) · 0811 315 446 (Admin 2)</p>'; }

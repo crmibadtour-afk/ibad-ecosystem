@@ -1,0 +1,8 @@
+{
+  "name": "ibad-tour-ecosystem",
+  "version": "3.0.0",
+  "private": true,
+  "description": "Hanya dipakai Vercel untuk mengolah foto di img/tema. Aplikasinya sendiri tidak memakai paket apa pun.",
+  "scripts": { "build": "node alat/bangun-foto.js --publik", "foto": "node alat/bangun-foto.js" },
+  "optionalDependencies": { "sharp": "^0.34.0" }
+}

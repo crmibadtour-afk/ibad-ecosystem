@@ -1,0 +1,68 @@
+/* =====================================================================
+ * hiasan.css — v3.0.0: foto tema, gradasi cadangan, ilustrasi, pola sidebar.
+ * Teks di atas foto selalu berada di atas lapisan charcoal (kontras minimal 4,5:1).
+ * ===================================================================== */
+.ada-hias { position: relative; isolation: isolate; overflow: hidden; }
+.ada-hias > :not(.hias) { position: relative; z-index: 1; }
+.hias { position: absolute; inset: 0; z-index: 0; overflow: hidden; border-radius: inherit; pointer-events: none; background: #232320; }
+.hias img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; animation: muncul .45s var(--kurva) both; }
+.hias::after { content: ''; position: absolute; inset: 0; z-index: 2; background: linear-gradient(90deg, rgba(24, 23, 21, .86) 0%, rgba(24, 23, 21, .74) 46%, rgba(24, 23, 21, .12) 86%); }
+:root[data-tema="gelap"] .hias::after { background: linear-gradient(90deg, rgba(18, 18, 17, .9) 0%, rgba(18, 18, 17, .8) 46%, rgba(18, 18, 17, .34) 86%); }
+/* tanpa foto, gradasinya sendiri sudah gelap di bawah teks: lapisannya boleh lebih tipis */
+.hias:empty::after, :root[data-tema="gelap"] .hias:empty::after { background: linear-gradient(90deg, rgba(24, 23, 21, .62) 0%, rgba(24, 23, 21, .5) 52%, rgba(24, 23, 21, .1) 94%); }
+:root[data-tema="gelap"] .hias:empty { filter: brightness(.82); }
+/* gradasi duotone cadangan, satu nada per slot */
+.hias[data-nada="subuh"] { background: radial-gradient(90% 110% at 84% 118%, #CDB152 0, rgba(203, 171, 42, .42) 26%, transparent 60%), linear-gradient(180deg, #191816, #2E2B24 58%, #4A412A); }
+.hias[data-nada="siang"] { background: radial-gradient(70% 130% at 92% -12%, #ECDCA4 0, rgba(217, 187, 69, .55) 28%, transparent 62%), linear-gradient(150deg, #2A2926, #3D382B 62%, #6A5A2C); }
+.hias[data-nada="sore"] { background: radial-gradient(56% 90% at 82% 82%, #D9BB45 0, rgba(203, 171, 42, .5) 26%, transparent 60%), linear-gradient(180deg, #26241F, #57492A 62%, #2A2722); }
+.hias[data-nada="malam"] { background: radial-gradient(26% 60% at 86% 22%, rgba(236, 220, 164, .6) 0, rgba(217, 187, 69, .2) 34%, transparent 66%), linear-gradient(180deg, #141413, #26251F); }
+.hias[data-nada="ramadhan"] { background: radial-gradient(18% 46% at 74% 30%, rgba(236, 220, 164, .55) 0, transparent 70%), radial-gradient(22% 56% at 92% 58%, rgba(217, 187, 69, .6) 0, transparent 70%), linear-gradient(180deg, #171614, #332E21); }
+.hias[data-nada="dzulhijjah"] { background: radial-gradient(100% 70% at 80% 108%, #CDB152 0, rgba(169, 142, 35, .5) 36%, transparent 66%), linear-gradient(180deg, #211F1C, #4A412A); }
+.hias[data-nada="muharram"] { background: radial-gradient(34% 80% at 88% 40%, rgba(217, 187, 69, .5) 0, transparent 68%), linear-gradient(120deg, #161514, #37321F); }
+.hias[data-nada="masuk"] { background: radial-gradient(60% 50% at 84% 4%, rgba(217, 187, 69, .42), transparent 70%), radial-gradient(56% 46% at 6% 98%, rgba(217, 187, 69, .3), transparent 70%), linear-gradient(160deg, #232320, #34301F); }
+.hias[data-nada="keberangkatan"] { background: radial-gradient(46% 100% at 96% 12%, rgba(217, 187, 69, .5) 0, transparent 70%), linear-gradient(120deg, #282828, #3B3524); }
+.hias[data-nada="portal-header"], .hias[data-nada="absensi-header"], .hias[data-nada="formulir-header"] { background: radial-gradient(60% 90% at 94% -8%, rgba(217, 187, 69, .55), transparent 66%), radial-gradient(60% 70% at -6% 112%, rgba(217, 187, 69, .3), transparent 66%), linear-gradient(150deg, #262521, #38331F); }
+
+/* halaman masuk: kartunya sendiri tidak tembus pandang, jadi lapisannya tipis saja */
+.hias[data-slot="masuk"]::after { background: linear-gradient(180deg, rgba(24, 23, 21, .5), rgba(24, 23, 21, .28) 40%, rgba(24, 23, 21, .55)); }
+:root[data-tema="gelap"] .hias[data-slot="masuk"]::after { background: linear-gradient(180deg, rgba(18, 18, 17, .68), rgba(18, 18, 17, .5) 40%, rgba(18, 18, 17, .72)); }
+
+/* kartu sapaan Beranda; tingginya tetap, jadi tampilan tidak meloncat saat fotonya datang */
+.brd-salam.ada-hias { min-height: 172px; align-items: flex-end; padding: 24px 26px; border-radius: var(--r-kartu); color: #F4F1EA; }
+.brd-salam.ada-hias h1 { color: #fff; } @media (min-width: 901px) { .brd-salam.ada-hias > :not(.hias, .tb-ikon) { flex: 0 1 auto; max-width: 54%; margin-right: auto; } } .brd-salam.ada-hias .redup, .brd-salam.ada-hias .brd-ringkas { color: #E9E5DA; } .brd-salam.ada-hias .brd-ringkas b, .brd-salam.ada-hias .tautan { color: #F0DF9F; }
+.brd-salam.ada-hias .tb-ikon { align-self: flex-start; background: rgba(24, 23, 21, .55); border-color: rgba(255, 255, 255, .28); color: #fff; }
+.brd-utama.ada-hias { color: #fff; border-color: transparent; } .brd-utama.ada-hias .redup, .brd-utama.ada-hias .brd-mundur small, .brd-utama.ada-hias .brd-fakta { color: #DCD7CA; } .brd-utama.ada-hias .brd-fakta .ada { color: #fff; } .brd-utama.ada-hias .brd-mundur b, .brd-utama.ada-hias .label-emas { color: #E6D285; }
+.brd-utama .hias::after { background: linear-gradient(90deg, rgba(24, 23, 21, .82), rgba(24, 23, 21, .72) 62%, rgba(24, 23, 21, .56)); }
+:root[data-tema="gelap"] .brd-utama .hias::after { background: linear-gradient(90deg, rgba(18, 18, 17, .88), rgba(18, 18, 17, .8) 62%, rgba(18, 18, 17, .66)); }
+/* foto Album Umrah milik grup: aslinya berwarna, di sini dijadikan duotone */
+.hias.duotone img { filter: grayscale(1) contrast(1.05) brightness(.92); }
+.hias.duotone::before { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, #E2C58A, #6E5A3C); mix-blend-mode: color; opacity: .8; }
+
+/* Portal, Absensi, Formulir */
+.portal-sapa.ada-hias { margin: 10px 14px 6px; padding: 58px 20px 18px; min-height: 148px; border-radius: 22px; display: flex; flex-direction: column; justify-content: flex-end; }
+.portal-sapa.ada-hias small { color: #E9E5DA; } .portal-sapa.ada-hias h1 { color: #fff; }
+.pub-atas .hias { border-radius: 0; } .pub-atas .hias img { object-position: 50% 8%; } .pub-atas .hias::after { background: linear-gradient(90deg, rgba(24, 23, 21, .8), rgba(24, 23, 21, .74) calc(50% + 280px), rgba(24, 23, 21, .16) calc(50% + 520px)); } :root[data-tema="gelap"] .pub-atas .hias::after { background: linear-gradient(90deg, rgba(18, 18, 17, .86), rgba(18, 18, 17, .8) calc(50% + 280px), rgba(18, 18, 17, .36) calc(50% + 520px)); }
+.pub-atas .hias:empty::after, :root[data-tema="gelap"] .pub-atas .hias:empty::after { background: linear-gradient(90deg, rgba(24, 23, 21, .62) 0%, rgba(24, 23, 21, .5) 52%, rgba(24, 23, 21, .1) 94%); }
+.pub-atas p { color: #E9E5DA; }
+.portal-sapa .hias::after { background: linear-gradient(180deg, rgba(24, 23, 21, .08) 0, rgba(24, 23, 21, .6) 58px, rgba(24, 23, 21, .68) 104px, rgba(24, 23, 21, .8) 100%); }
+:root[data-tema="gelap"] .portal-sapa .hias::after { background: linear-gradient(180deg, rgba(18, 18, 17, .36) 0, rgba(18, 18, 17, .74) 58px, rgba(18, 18, 17, .82) 104px, rgba(18, 18, 17, .9) 100%); }
+.portal-sapa .hias:empty::after, :root[data-tema="gelap"] .portal-sapa .hias:empty::after { background: linear-gradient(180deg, rgba(24, 23, 21, .1) 0%, rgba(24, 23, 21, .62) 42%, rgba(24, 23, 21, .74) 100%); }
+@media (max-width: 900px) {
+  /* di HP teks berada di bawah dan fotonya terlihat di atas */
+  .brd-salam .hias::after, .pub-atas .hias::after { background: linear-gradient(180deg, rgba(24, 23, 21, .08) 0, rgba(24, 23, 21, .6) 58px, rgba(24, 23, 21, .68) 104px, rgba(24, 23, 21, .8) 100%); }
+  :root[data-tema="gelap"] .brd-salam .hias::after, :root[data-tema="gelap"] .pub-atas .hias::after { background: linear-gradient(180deg, rgba(18, 18, 17, .36) 0, rgba(18, 18, 17, .74) 58px, rgba(18, 18, 17, .82) 104px, rgba(18, 18, 17, .9) 100%); }
+  .brd-salam .hias:empty::after, .pub-atas .hias:empty::after, :root[data-tema="gelap"] .brd-salam .hias:empty::after, :root[data-tema="gelap"] .pub-atas .hias:empty::after { background: linear-gradient(180deg, rgba(24, 23, 21, .1) 0%, rgba(24, 23, 21, .62) 42%, rgba(24, 23, 21, .74) 100%); }
+  /* teks selalu mulai di bawah 60 px: sepanjang apa pun namanya, ia tidak naik ke bagian foto yang terang */
+  .brd-salam.ada-hias { min-height: 212px; padding: 62px 18px 18px; } .brd-salam.ada-hias > .tb-ikon { position: absolute; top: 16px; right: 16px; }
+}
+
+/* saklar Tampilan ringan */
+.mt-saklar { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 9px 12px; font: 600 13.5px var(--f-isi); cursor: pointer; } .mt-saklar small { display: block; font-weight: 500; font-size: 12px; color: var(--redup); margin-top: 1px; } .mt-saklar.polos { padding: 0; font-size: 14px; }
+
+/* ilustrasi keadaan kosong */
+.ilus { width: 132px; height: 104px; margin: 0 auto 6px; fill: none; stroke: var(--redup); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.ilus .em { stroke: var(--emas-tua); } .ilus .em-isi { fill: var(--emas-lembut); stroke: none; } .ilus .tutup { fill: var(--kartu); } .ilus .em-tutup, .ilus .butir circle { fill: var(--emas-lembut); } .ilus .benang { stroke: var(--emas-tua); }
+
+/* pola girih sangat samar di sidebar, memudar ke atas */
+.menu { background: linear-gradient(180deg, var(--kartu) 34%, transparent 96%), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='84' viewBox='0 0 84 84' fill='none' stroke='%23A98E23' stroke-opacity='.2' stroke-width='1'%3E%3Cpath d='M42 0 54.3 12.3 71.7 12.3 71.7 29.7 84 42 71.7 54.3 71.7 71.7 54.3 71.7 42 84 29.7 71.7 12.3 71.7 12.3 54.3 0 42 12.3 29.7 12.3 12.3 29.7 12.300Z'/%3E%3Cpath d='m42 19 6.7 6.700H58.300v9.600L65 42l-6.7 6.700v9.600H48.700L42 65l-6.7-6.700H25.700V48.700L19 42l6.7-6.700V25.700h9.600ZM12.3 12.3 25.7 25.700M71.7 12.3 58.3 25.700M71.7 71.7 58.3 58.300M12.3 71.7 25.7 58.3'/%3E%3C/svg%3E") center bottom / 84px, var(--kartu); }
+@media print { .hias, .ilus { display: none !important; } .ada-hias, .ada-hias * { color: #000 !important; } }

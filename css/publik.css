@@ -4,8 +4,6 @@
  * ===================================================================== */
 body.publik { background: var(--latar); min-height: 100vh; min-height: 100dvh; }
 .pub-atas { position: relative; overflow: hidden; background: #262626; color: #fff; padding: calc(18px + env(safe-area-inset-top)) 20px 64px; }
-.pub-atas::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 92% -10%, rgba(217, 187, 69, .32), transparent 46%), radial-gradient(circle at -10% 120%, rgba(217, 187, 69, .22), transparent 42%); pointer-events: none; }
-.pub-atas::after { content: ''; position: absolute; right: -90px; top: -120px; width: 300px; height: 300px; border-radius: 50%; border: 22px solid transparent; background: url('../assets/lengkung-emas.webp') center / cover border-box; -webkit-mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; opacity: .9; pointer-events: none; }
 .pub-atas-isi { position: relative; z-index: 1; max-width: 560px; margin: 0 auto; }
 .pub-baris { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .pub-logo { height: 38px; width: auto; display: block; }
@@ -48,7 +46,6 @@ body.publik { background: var(--latar); min-height: 100vh; min-height: 100dvh; }
 
 /* ---------- Portal Anggota ---------- */
 .portal-masuk { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; background: #262626; position: relative; overflow: hidden; }
-.portal-masuk::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 85% 0%, rgba(217, 187, 69, .28), transparent 45%), radial-gradient(circle at 0% 100%, rgba(217, 187, 69, .2), transparent 40%); }
 .portal-masuk .kartu-masuk { position: relative; z-index: 1; }
 .portal-app { max-width: 560px; margin: 0 auto; padding-bottom: calc(86px + env(safe-area-inset-bottom)); }
 .portal-atas { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 16px 10px; background: var(--kaca); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-bottom: 1px solid var(--garis-tipis); }

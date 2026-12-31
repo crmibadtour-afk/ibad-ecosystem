@@ -90,7 +90,7 @@
     },
     data: function (a) {
       var m = MR.UI.modal({ judul: 'Data keanggotaan', sub: B.kodeAnggota(a), sempit: true, isi: U.form([
-        { k: 'tanggalGabung', label: 'Tanggal bergabung', jenis: 'tanggal', nilai: a.tanggalAktif, bantu: 'Dipakai untuk menghitung referal dan repeat order.' },
+        { k: 'tanggalGabung', label: 'Tanggal bergabung', jenis: 'tanggal', nilai: a.tanggalAktif, bantu: 'Tampil di profil dan portal. Poin umrah dan masa tukar dihitung dari tanggal aktivasi.' },
         { k: 'nomorLama', label: 'Nomor anggota lama', nilai: a.nomorLama, maks: 40 }]),
         kaki: '<button type="button" class="btn" data-tutup>Batal</button><button type="button" class="btn primer" data-ok>Simpan</button>' });
       m.el.querySelector('[data-ok]').onclick = function () {

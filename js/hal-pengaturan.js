@@ -607,39 +607,51 @@
       simpanPengaturan(b, { followup: v }, f, 'Target disimpan.').catch(function () { });
     };
   }
-  /* Poin loyalitas. Bagian Menabung selalu mengikuti aturan yang sedang berlaku, jadi perubahannya langsung menghitung ulang. */
+  /* v3.0.0: tabel sumber poin & komisi, pemicu, masa tukar. Bagian Menabung selalu mengikuti aturan yang sedang berlaku, jadi perubahannya langsung menghitung ulang. */
   function poin(w) {
-    var a = Majelis.aturanPoin(), rp = function (v) { return +String(v).replace(/\D/g, '') || 0; };
-    w.innerHTML = '<p class="redup" style="margin-bottom:14px">Poin aktif hanya untuk anggota. Taburah, DP, Alumni, dan Taklim yang belum aktivasi mendapat catatan poin kehadiran (tertahan) yang menjadi aktif saat menjadi anggota; begitu juga poin dari setoran sebelum menjadi anggota.</p>' +
-      '<div class="ki"><div class="ki-kepala">' + ikon('award') + '<h3>Nilai poin</h3></div>' + U.form([
-        { k: 'hadir', label: 'Hadir majelis', jenis: 'angka', nilai: a.hadir, lebar: 'l2', bantu: 'Tiap absensi yang sah.' },
-        { k: 'referal', label: 'Referal', jenis: 'angka', nilai: a.referal, lebar: 'l2', bantu: 'Tiap jamaah yang diajak, setelah ia berangkat.' },
-        { k: 'repeat', label: 'Repeat order', jenis: 'angka', nilai: a.repeat, lebar: 'l2', bantu: 'Tiap berangkat lagi setelah menjadi anggota.' }
-      ]).replace('<form class="form"', '<form class="form rata" data-nilai') + '<p class="redup teks-kecil" style="margin-top:10px">Perubahan nilai di bagian ini berlaku untuk perolehan berikutnya. Referal dihitung bila jamaah yang diajak berangkat setelah pengajak menjadi anggota.</p></div>' +
+    var a = Majelis.aturanPoin(), S = B.SUMBER_ATURAN, rp = function (v) { return +String(v).replace(/\D/g, '') || 0; }, ribu = function (n) { return (+n || 0).toLocaleString('id-ID'); };
+    var sk = function (nama, on, label) { return '<label class="saklar"><input type="checkbox" name="' + nama + '"' + (on ? ' checked' : '') + ' aria-label="' + e(label) + '"><i></i></label>'; };
+    w.innerHTML = '<p class="redup" style="margin-bottom:14px">Poin aktif hanya untuk anggota. Taburah, DP, Alumni, dan Taklim yang belum aktivasi mendapat catatan poin kehadiran dan setoran (tertahan) yang menjadi aktif saat menjadi anggota.</p>' +
+      '<div class="ki"><div class="ki-kepala">' + ikon('award') + '<h3>Sumber poin & komisi</h3></div><form data-sumber novalidate><div class="tabel-wadah"><table class="tabel responsif tabel-aturan"><thead><tr><th>Sumber</th><th>Poin</th><th>Komisi (Rp)</th><th>SM</th><th>ST</th><th>Aktif</th></tr></thead><tbody>' + Object.keys(S).map(function (k) {
+        var x = a.sumber[k], n = S[k].nama; return '<tr data-src="' + k + '"><td class="utama-m" data-l="Sumber"><b>' + e(n) + '</b><small class="redup">' + e(S[k].ket) + '</small></td><td data-l="Poin"><input class="inp angka" type="number" inputmode="numeric" min="0" max="100000" name="poin" value="' + x.poin + '" aria-label="Poin ' + e(n) + '"></td>' +
+          '<td data-l="Komisi (Rp)">' + (S[k].komisi === undefined ? '<span class="redup">—</span>' : '<input class="inp angka" type="text" inputmode="numeric" name="komisi" value="' + ribu(x.komisi) + '" aria-label="Komisi ' + e(n) + '">') + '</td><td data-l="Shahib Membership">' + sk('sm', x.sm, n + ' berlaku untuk SM') + '</td><td data-l="Shahib Travelpreneur">' + sk('st', x.st, n + ' berlaku untuk ST') + '</td><td data-l="Aktif">' + sk('aktif', x.aktif, n + ' aktif') + '</td></tr>';
+      }).join('') + '</tbody></table></div></form><p class="redup teks-kecil" style="margin-top:12px">Tugas, materi, ajak taklim, dan poin khusus per event tidak ada di tabel ini: poinnya diatur lewat saklar di tiap item dan bawaannya mati. Perubahan nilai berlaku untuk perolehan berikutnya, kecuali Tabungan yang dihitung ulang.</p></div>' +
+      '<div class="ki" style="margin-top:14px"><div class="ki-kepala">' + ikon('plane-takeoff') + '<h3>Poin & komisi umrah</h3><a class="btn kecil" style="margin-left:auto" href="#/poin/komisi">' + ikon('hand-coins', 'kecil') + 'Buka Komisi</a></div>' + U.form([
+        { k: 'pemicu', label: 'Dihitung saat', jenis: 'pilih', kosong: false, opsi: [['LUNAS', 'Lunas (ditandai di peserta grup)'], ['TERCATAT', 'Tercatat di grup keberangkatan']], nilai: a.pemicu, lebar: 'l3', bantu: 'Tanda lunas dicentang Operational di halaman grup.' },
+        { k: 'mulai', label: 'Untuk keberangkatan sejak', jenis: 'tanggal', nilai: a.mulai, lebar: 'l3', bantu: 'Kosong = tanpa batas. Keberangkatan sebelum aktivasi tetap tidak dihitung.' },
+        { k: 'sesama', label: 'Sesama anggota', jenis: 'saklar', teks: 'Pengajak tetap mendapat referensi bila yang diajak juga anggota aktif', nilai: a.sesama }
+      ]).replace('<form class="form"', '<form class="form" data-umrah') + '</div>' +
       '<div class="ki" style="margin-top:14px"><div class="ki-kepala">' + ikon('wallet') + '<h3>Poin menabung</h3><a class="btn kecil" style="margin-left:auto" href="#/setoran">' + ikon('arrow-up-right', 'kecil') + 'Buka Setoran</a></div>' +
-      '<p class="redup" style="margin-bottom:12px">Untuk anggota aktif Shahib Membership dan Shahib Travelpreneur. Lihat setoran yang masuk di akun bank, lalu catat nominalnya di menu Setoran. Poin dihitung otomatis.</p>' + U.form([
-        { k: 'tabunganKelipatan', label: 'Kelipatan setoran (Rp)', nilai: (+a.tabunganKelipatan || 0).toLocaleString('id-ID'), lebar: 'l2', bantu: 'Tiap kelipatan ini mendapat poin.' },
-        { k: 'menabung', label: 'Poin per kelipatan', jenis: 'angka', nilai: a.menabung, lebar: 'l2', bantu: 'Isi 0 untuk mematikan poin menabung.' },
-        { k: 'tabunganDasar', label: 'Setoran yang dihitung', jenis: 'pilih', kosong: false, opsi: [['SEMUA', 'Semua setoran tabungan'], ['ANGGOTA', 'Sejak menjadi anggota']], nilai: a.tabunganDasar, lebar: 'l2', bantu: 'DP tidak dihitung.' }
+      '<p class="redup" style="margin-bottom:12px">Lihat setoran yang masuk di akun bank, lalu catat nominalnya di menu Setoran. Poin dihitung otomatis.</p>' + U.form([
+        { k: 'tabunganKelipatan', label: 'Kelipatan setoran (Rp)', nilai: ribu(a.tabunganKelipatan), lebar: 'l3', bantu: 'Tiap kelipatan ini mendapat poin sesuai baris Tabungan di atas.' },
+        { k: 'tabunganDasar', label: 'Setoran yang dihitung', jenis: 'pilih', kosong: false, opsi: [['SEMUA', 'Semua setoran tabungan'], ['ANGGOTA', 'Sejak menjadi anggota']], nilai: a.tabunganDasar, lebar: 'l3', bantu: 'DP tidak dihitung.' }
       ]).replace('<form class="form"', '<form class="form rata" data-menabung') + '<p class="pemberitahuan" style="margin-top:12px" data-contoh></p></div>' +
       '<div class="ki" style="margin-top:14px"><div class="ki-kepala">' + ikon('sliders-horizontal') + '<h3>Pengali kategori</h3></div>' + U.form([
         { k: 'pm', label: 'Shahib Membership ×', nilai: a.pengali.MEMBERSHIP, lebar: 'l3', bantu: 'Mis. 1 = poin normal.' }, { k: 'pt', label: 'Shahib Travelpreneur ×', nilai: a.pengali.TRAVELPRENEUR, lebar: 'l3', bantu: 'Mis. 2 = poin dua kali lipat.' }
-      ]).replace('<form class="form"', '<form class="form rata" data-pengali') + '<p class="redup teks-kecil" style="margin-top:10px">Berlaku untuk poin kehadiran, menabung, referal, dan repeat order. Poin tugas mengikuti nilai di tiap tugas.</p></div>' +
-      '<div class="ki" style="margin-top:14px"><div class="ki-kepala">' + ikon('clock') + '<h3>Poin hangus</h3></div>' + U.form([
-        { k: 'hg', label: 'Masa berlaku poin', jenis: 'saklar', teks: 'Poin hangus bila tidak dipakai', nilai: a.hangus.aktif, lebar: 'l3' }, { k: 'hb', label: 'Hangus setelah (bulan)', jenis: 'angka', nilai: a.hangus.bulan, lebar: 'l3', bantu: 'Dihitung sejak poin diperoleh.' }
-      ]).replace('<form class="form"', '<form class="form rata" data-hangus') + '<p class="redup teks-kecil" style="margin-top:10px">Poin terlama terpakai dulu, dan anggota diberi tahu di portal 30 hari sebelumnya. Saat pertama dinyalakan, masa berlaku dihitung dari hari itu, jadi poin lama tidak langsung hangus.' + (a.hangus.aktif && a.hangus.mulai ? ' Aktif sejak ' + e(B.fmtTanggal(a.hangus.mulai)) + '.' : '') + '</p></div>' +
+      ]).replace('<form class="form"', '<form class="form rata" data-pengali') + '<p class="redup teks-kecil" style="margin-top:10px">Hanya untuk poin hadir majelis dan tabungan. Daftar umrah, mereferensikan, dan aktivasi selalu memakai angka di tabel.</p></div>' +
+      '<div class="ki" style="margin-top:14px"><div class="ki-kepala">' + ikon('calendar-clock') + '<h3>Masa tukar poin</h3></div>' + U.form([
+        { k: 'mode', label: 'Cara poin berakhir', jenis: 'pilih', kosong: false, opsi: [['SIKLUS', 'Siklus sejak aktivasi'], ['BULAN', 'Hangus per poin (cara lama)'], ['TIDAK', 'Tidak pernah hangus']], nilai: a.hangus.mode, lebar: 'l3' },
+        { k: 'siklus', label: 'Lama satu siklus (bulan)', jenis: 'angka', nilai: a.hangus.siklus, lebar: 'l3', bantu: 'Mis. 24 = dua tahun.' }, { k: 'bulan', label: 'Hangus setelah (bulan)', jenis: 'angka', nilai: a.hangus.bulan, lebar: 'l3', bantu: 'Dihitung sejak poin diperoleh.' }
+      ]).replace('<form class="form"', '<form class="form" data-hangus') + '<p class="redup teks-kecil" style="margin-top:10px" data-ket-hangus></p></div>' +
       '<div class="ki" style="margin-top:14px"><div class="ki-kepala">' + ikon('trophy') + '<h3>Periode leaderboard</h3><button type="button" class="btn kecil" style="margin-left:auto" data-s="pr-tambah">' + ikon('plus', 'kecil') + 'Periode</button></div><p class="redup teks-kecil" style="margin-bottom:10px">"Selama ini", "Bulan ini", dan "Tahun ini" selalu ada. Tambahkan periode sendiri, misalnya lomba Ramadan. Di periode itu peringkat mulai dari nol; saldo poin tidak berubah.</p><div class="tumpuk-8" data-periode></div>' +
       U.form([{ k: 'papan', label: 'Periode yang tampil di portal', jenis: 'pilih', kosong: false, opsi: [], lebar: 'l3' }]).replace('<form class="form"', '<form class="form" style="margin-top:12px" data-papan') + '</div>' +
       '<div class="baris bungkus" style="margin-top:14px"><button type="button" class="btn primer" data-s="simpan">' + ikon('save') + 'Simpan</button><button type="button" class="btn" data-s="hitung">' + ikon('refresh-cw') + 'Hitung ulang poin sekarang</button></div>';
-    var f1 = w.querySelector('[data-nilai]'), f2 = w.querySelector('[data-menabung]'), m = f2.querySelector('[name=tabunganKelipatan]');
-    m.setAttribute('inputmode', 'numeric');
+    var f1 = w.querySelector('[data-sumber]'), f0 = w.querySelector('[data-umrah]'), f2 = w.querySelector('[data-menabung]'), m = f2.querySelector('[name=tabunganKelipatan]'), f4 = w.querySelector('[data-hangus]'), bar = function (k) { return f1.querySelector('[data-src=' + k + ']'); };
+    [m].concat(Array.prototype.slice.call(f1.querySelectorAll('[name=komisi]'))).forEach(function (i) { i.setAttribute('inputmode', 'numeric'); i.addEventListener('input', function () { var d = rp(i.value); i.value = d ? ribu(d) : ''; }); });
+    [f1, f0, f2, f4].forEach(function (f) { f.addEventListener('submit', function (ev) { ev.preventDefault(); }); });
     function contoh() {
-      var k = rp(m.value), n = +f2.menabung.value || 0, total = k * 3 + Math.round(k / 2);
+      var k = rp(m.value), b = bar('MENABUNG'), n = b.querySelector('[name=aktif]').checked ? +b.querySelector('[name=poin]').value || 0 : 0, total = k * 3 + Math.round(k / 2);
       w.querySelector('[data-contoh]').innerHTML = ikon('info') + '<span>' + (k && n ? 'Contoh: total tabungan ' + e(U.rupiah(total)) + ' = 3 kelipatan = <b>' + U.angka(3 * n) + ' poin</b>. Sisa ' + e(U.rupiah(total - 3 * k)) + ' digabung dengan setoran berikutnya.' : 'Poin menabung mati.') + '</span>';
+      f1.querySelectorAll('[data-src]').forEach(function (r) { r.classList.toggle('mati', !r.querySelector('[name=aktif]').checked); });
     }
-    m.addEventListener('input', function () { var d = rp(m.value); m.value = d ? d.toLocaleString('id-ID') : ''; });
-    f2.addEventListener('input', contoh); contoh();
-    var f3 = w.querySelector('[data-pengali]'), f4 = w.querySelector('[data-hangus]'), f5 = w.querySelector('[data-papan]'), wp = w.querySelector('[data-periode]'), pr = (a.periode || []).map(function (x) { return Object.assign({}, x); });
+    f1.addEventListener('input', contoh); f2.addEventListener('input', contoh); contoh();
+    function ketHangus() {
+      var md = f4.mode.value; f4.querySelector('[data-k=siklus]').hidden = md !== 'SIKLUS'; f4.querySelector('[data-k=bulan]').hidden = md !== 'BULAN';
+      w.querySelector('[data-ket-hangus]').textContent = md === 'SIKLUS' ? 'Dihitung per anggota sejak tanggal aktivasi pertamanya. Di akhir siklus saldo yang bisa ditukar kembali ke nol, lalu siklus baru mulai. Naik ke ST atau aktif kembali tidak memulai ulang, dan peringkat "Selama ini" tidak turun. Anggota diingatkan 90, 30, dan 7 hari sebelumnya.' :
+        md === 'BULAN' ? 'Poin terlama terpakai dulu, dan anggota diberi tahu di portal 30 hari sebelumnya. Saat pertama dinyalakan, masa berlaku dihitung dari hari itu, jadi poin lama tidak langsung hangus.' + (a.hangus.mode === 'BULAN' && a.hangus.mulai ? ' Aktif sejak ' + B.fmtTanggal(a.hangus.mulai) + '.' : '') : 'Poin bisa ditukar kapan saja.';
+    }
+    f4.mode.onchange = ketHangus; ketHangus();
+    var f3 = w.querySelector('[data-pengali]'), f5 = w.querySelector('[data-papan]'), wp = w.querySelector('[data-periode]'), pr = (a.periode || []).map(function (x) { return Object.assign({}, x); });
     [f3.pm, f3.pt].forEach(function (i) { i.setAttribute('inputmode', 'decimal'); });
     function bacaPr() { wp.querySelectorAll('[data-pr]').forEach(function (r) { var x = pr[+r.getAttribute('data-pr')]; ['nama', 'dari', 'sampai'].forEach(function (k) { x[k] = r.querySelector('[data-k=' + k + ']').value.trim(); }); }); }
     function gambarPr() {
@@ -653,15 +665,22 @@
       if (b.dataset.s === 'hitung') { hitung(b).catch(function () { }); return; }
       if (b.dataset.s === 'pr-tambah') { bacaPr(); pr.push({ id: 'p' + Date.now().toString(36), nama: '', dari: B.hariIni(), sampai: B.tambahBulan(B.hariIni(), 1) }); gambarPr(); wp.lastElementChild.querySelector('input').focus(); return; }
       if (b.dataset.s === 'pr-hapus') { bacaPr(); pr.splice(+b.closest('[data-pr]').getAttribute('data-pr'), 1); gambarPr(); return; }
-      var d = U.bacaForm(f1), t = U.bacaForm(f2), lama = Majelis.aturanPoin();
-      var v = { hadir: +d.hadir || 0, referal: +d.referal || 0, repeat: +d.repeat || 0, menabung: +t.menabung || 0, tabunganKelipatan: rp(t.tabunganKelipatan), tabunganDasar: t.tabunganDasar };
-      var k = U.bacaForm(f3), h = U.bacaForm(f4), des = function (x) { return Number(String(x).replace(',', '.')); }, salahK = {}; bacaPr();
+      var t = U.bacaForm(f2), u = U.bacaForm(f0), lama = Majelis.aturanPoin(), h = U.bacaForm(f4), k = U.bacaForm(f3), des = function (x) { return Number(String(x).replace(',', '.')); }, salahK = {}, kurang = ''; bacaPr();
+      var v = { sumber: {}, pemicu: u.pemicu, mulai: u.mulai, sesama: u.sesama === 'YA', tabunganKelipatan: rp(t.tabunganKelipatan), tabunganDasar: t.tabunganDasar };
+      f1.querySelectorAll('[data-src]').forEach(function (r) { var c = function (n) { var i = r.querySelector('[name=' + n + ']'); return i ? (i.type === 'checkbox' ? i.checked : i.value) : 0; }, n0 = r.getAttribute('data-src'), x = v.sumber[n0] = { poin: Math.max(0, Math.round(+c('poin') || 0)), komisi: rp(c('komisi')), sm: c('sm'), st: c('st'), aktif: c('aktif') }; if (x.aktif && !x.sm && !x.st) kurang = S[n0].nama; });
+      if (kurang) { MR.UI.toast(kurang + ': nyalakan SM, ST, atau keduanya. Untuk mematikannya, matikan saklar Aktif.', 'warn'); return; }
       ['pm', 'pt'].forEach(function (x) { if (k[x] === '' || !(des(k[x]) >= 0 && des(k[x]) <= 10)) salahK[x] = 'Angka 0 sampai 10.'; }); if (Object.keys(salahK).length) { MR.UI.tandaiGalat(f3, salahK); return; }
+      if (h.mode !== 'TIDAK') { var kb = h.mode === 'SIKLUS' ? 'siklus' : 'bulan', gb = {}; if (!(+h[kb] >= 1 && +h[kb] <= 120)) { gb[kb] = 'Isi 1 sampai 120 bulan.'; MR.UI.tandaiGalat(f4, gb); return; } }
       if (pr.some(function (x) { return !x.nama || !x.dari || !x.sampai || x.dari > x.sampai; })) { MR.UI.toast('Lengkapi nama dan tanggal tiap periode (tanggal awal sebelum tanggal akhir).', 'warn'); return; }
-      v.pengali = { MEMBERSHIP: des(k.pm), TRAVELPRENEUR: des(k.pt) }; v.hangus = { aktif: h.hg === 'YA', bulan: +h.hb || 12 }; v.periode = pr; v.papan = f5.papan.value || 'semua';
+      v.pengali = { MEMBERSHIP: des(k.pm), TRAVELPRENEUR: des(k.pt) }; v.hangus = { mode: h.mode, siklus: +h.siklus || a.hangus.siklus, bulan: +h.bulan || a.hangus.bulan }; v.periode = pr; v.papan = f5.papan.value || 'semua';
       if (v.tabunganKelipatan < 1000) { MR.UI.tandaiGalat(f2, { tabunganKelipatan: 'Kelipatan minimal Rp1.000.' }); return; }
-      var ubah = ['menabung', 'tabunganKelipatan', 'tabunganDasar'].some(function (k) { return String(v[k]) !== String(lama[k]); }) || JSON.stringify(v.pengali) !== JSON.stringify({ MEMBERSHIP: +lama.pengali.MEMBERSHIP, TRAVELPRENEUR: +lama.pengali.TRAVELPRENEUR });
-      (ubah ? MR.UI.konfirmasi({ judul: 'Hitung ulang poin menabung?', pesan: 'Aturan menabung berubah. Poin menabung semua anggota akan dihitung ulang memakai aturan baru, termasuk dari setoran yang sudah tercatat.', ok: 'Simpan & hitung ulang' }) : Promise.resolve(true)).then(function (ya) {
+      var ubah = ['tabunganKelipatan', 'tabunganDasar'].some(function (k) { return String(v[k]) !== String(lama[k]); }) || JSON.stringify(v.sumber.MENABUNG) !== JSON.stringify(lama.sumber.MENABUNG) || JSON.stringify(v.pengali) !== JSON.stringify({ MEMBERSHIP: +lama.pengali.MEMBERSHIP, TRAVELPRENEUR: +lama.pengali.TRAVELPRENEUR });
+      /* siklus baru yang membuat sebagian poin langsung berakhir diberi tahu dulu */
+      var habis = 0, orang = 0; if (v.hangus.mode === 'SIKLUS' && (lama.hangus.mode !== 'SIKLUS' || lama.hangus.siklus !== v.hangus.siklus)) Data.L().poin.forEach(function (o, pid) { var g = Data.T().agt.get(pid); if (!g || g.status !== 'AKTIF') return; var n = B.siklusLewat(o.list, g, v.hangus, B.hariIni()).reduce(function (s, x) { return s + x.jumlah; }, 0); if (n > 0 && o.tersedia > 0) { habis += Math.min(n, o.tersedia); orang++; } });
+      var tanya = [];
+      if (habis) tanya.push(['Sebagian poin langsung berakhir', U.angka(habis) + ' poin milik ' + orang + ' anggota berasal dari siklus yang sudah lewat dan tidak bisa ditukar lagi begitu aturan ini disimpan.', 'Tetap simpan', true]);
+      if (ubah) tanya.push(['Hitung ulang poin menabung?', 'Aturan menabung berubah. Poin menabung semua anggota akan dihitung ulang memakai aturan baru, termasuk dari setoran yang sudah tercatat. Saldo anggota bisa naik atau turun.', 'Simpan & hitung ulang']);
+      tanya.reduce(function (p, x) { return p.then(function (ya) { return ya && MR.UI.konfirmasi({ judul: x[0], pesan: x[1], ok: x[2], bahaya: x[3] }); }); }, Promise.resolve(true)).then(function (ya) {
         if (!ya) return;
         return simpanPengaturan(b, { poin: v }, f2, 'Aturan poin disimpan.').then(function () { if (ubah) return hitung(b); });
       }).catch(function () { });

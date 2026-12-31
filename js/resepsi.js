@@ -104,7 +104,7 @@
       '<section class="rsp-panel"><div data-antre class="rsp-antre" hidden></div><div class="rsp-aksi"><button type="button" class="btn" data-r="cari">' + ikon('user-check') + 'Absen manual</button><button type="button" class="btn" data-r="tamu">' + ikon('user-plus') + 'Peserta baru</button>' + (bisaTap() ? '<button type="button" class="btn" data-r="nfc">' + ikon('nfc') + 'Tap kartu NFC</button>' : '') + '</div>' +
       '<form class="rsp-ketik" novalidate><input class="inp" name="kode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ketik kode, mis. ITI-SM-00001" aria-label="Kode anggota"><button type="submit" class="btn">Catat</button></form><div class="rsp-log" data-log></div></section></div>';
   }
-  function kosong(judul, sub, aksi) { return '<div class="rsp-kosong">' + U.kosong('calendar-days', judul, sub, aksi) + '</div>'; }
+  function kosong(judul, sub, aksi) { return '<div class="rsp-kosong">' + U.kosong('scan-line', judul, sub, aksi) + '</div>'; }
 
   /* ---------- buka satu agenda ---------- */
   function buka(el, agendaId, o) {

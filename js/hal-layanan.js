@@ -16,9 +16,9 @@
   }
   /* poin menabung seorang jamaah menurut aturan sekarang (hitungan sama persis dengan backend) */
   function poinTabungan(pid, rows) {
-    var a = Majelis.aturanPoin(), ag = Data.T().agt.get(pid), aktif = !!(ag && ag.status === 'AKTIF'); var kali = ag ? +(a.pengali || {})[ag.jenis] : 1; if (!(kali >= 0)) kali = 1;
+    var a = Majelis.aturanPoin(), ag = Data.T().agt.get(pid), aktif = !!(ag && ag.status === 'AKTIF'); var kali = ag ? +(a.pengali || {})[ag.jenis] : 1; if (!(kali >= 0)) kali = 1; var satu = ag && !B.sumberBerlaku(a, 'MENABUNG', ag.jenis) ? 0 : +a.menabung || 0;
     var h = B.hitungKelipatan(rows, a.tabunganKelipatan, a.tabunganDasar === 'ANGGOTA' && aktif ? ag.tanggalAktif : '');
-    return { aktif: aktif, beku: !!ag && !aktif, sesudahAnggota: a.tabunganDasar === 'ANGGOTA', nyala: +a.menabung > 0 && +a.tabunganKelipatan > 0, poin: h.daftar.reduce(function (n, x) { return n + Math.round((+a.menabung || 0) * (x.kali || 0) * kali); }, 0), kurang: a.tabunganKelipatan - h.sisa, total: h.total };
+    return { aktif: aktif, beku: !!ag && !aktif, sesudahAnggota: a.tabunganDasar === 'ANGGOTA', nyala: satu > 0 && +a.tabunganKelipatan > 0, poin: h.daftar.reduce(function (n, x) { return n + Math.round(satu * (x.kali || 0) * kali); }, 0), kurang: a.tabunganKelipatan - h.sisa, total: h.total };
   }
   function catatSetoran(p, lama) {
     var bukti = null;

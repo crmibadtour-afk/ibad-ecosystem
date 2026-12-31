@@ -12,7 +12,7 @@
   var ASAL = { MANDIRI: '', KANTOR: '', RESEPSIONIS: 'resepsionis', IMPOR: '' };
   var JENIS = { RUTIN: 'Rutin', INSIDENTAL: 'Insidental', EVENT: 'Event' };
   function aturanMajelis() { var o = Data.pengaturanJson('majelis', {}) || {}; o.radius = +o.radius || 100; o.lokasi = Array.isArray(o.lokasi) ? o.lokasi : []; return o; }
-  function aturanPoin() { return Object.assign({ hadir: 10, menabung: 1, referal: 50, repeat: 100, tabunganKelipatan: 100000, tabunganDasar: 'SEMUA', pengali: { MEMBERSHIP: 1, TRAVELPRENEUR: 1 }, hangus: { aktif: false, bulan: 12 }, periode: [], papan: 'semua' }, Data.pengaturanJson('poin', {}) || {}); }
+  function aturanPoin() { return B.aturanPoin(Data.pengaturanJson('poin', {})); }
   function statusAgenda(a) {
     if (a.status === 'BATAL') return ['Dibatalkan', 'kurang'];
     var now = B.hariIni() + ' ' + new Date().toTimeString().slice(0, 5);
@@ -88,7 +88,8 @@
         { k: 'jenis', label: 'Jenis', jenis: 'pilih', kosong: false, opsi: [['RUTIN', 'Rutin'], ['INSIDENTAL', 'Insidental'], ['EVENT', 'Event']], nilai: a.jenis || 'RUTIN', lebar: 'l2' },
         { k: 'jamBuka', label: 'Absen dibuka', nilai: a.jamBuka || '06:30', ph: '06:30', lebar: 'l2' },
         { k: 'jamTutup', label: 'Absen ditutup', nilai: a.jamTutup || '09:00', ph: '09:00', lebar: 'l2' },
-        { k: 'poinHadir', label: 'Poin hadir khusus (opsional)', jenis: 'angka', nilai: a.poinHadir === undefined ? '' : a.poinHadir, ph: 'Ikut aturan: ' + aturanPoin().hadir, bantu: 'Kosongkan untuk ikut aturan poin. Bila diisi, jumlahnya dipakai persis (0 = tanpa poin). Berlaku untuk kehadiran berikutnya.' }
+        { k: 'poinKhusus', label: 'Poin khusus event ini', jenis: 'saklar', teks: 'Beri poin berbeda dari aturan', nilai: String(a.poinHadir === undefined ? '' : a.poinHadir) !== '', lebar: 'l3', bantu: 'Mati: hadir mendapat ' + aturanPoin().hadir + ' poin sesuai Aturan Poin.' },
+        { k: 'poinHadir', label: 'Poin per orang yang hadir', jenis: 'angka', nilai: a.poinHadir === undefined ? '' : a.poinHadir, lebar: 'l3', bantu: 'Dipakai persis, 0 = tanpa poin. Berlaku untuk kehadiran berikutnya.' }
       ].concat(lama && !salin ? [] : [
         { k: 'ulang', label: 'Berulang', jenis: 'pilih', kosong: 'Tidak berulang', opsi: [['PEKAN', 'Setiap pekan'], ['DUA_PEKAN', 'Setiap dua pekan'], ['BULAN', 'Setiap bulan (hari dan pekan yang sama)']], lebar: 'l3' },
         { k: 'ulangSampai', label: 'Berulang sampai', jenis: 'tanggal', nilai: B.tambahBulan(tgl, 3), lebar: 'l3' }
@@ -101,6 +102,7 @@
       ])) + (lama && !salin && a.seri ? '<label class="baris" style="margin-top:14px"><span class="saklar"><input type="checkbox" data-berikutnya><i></i></span><span>Terapkan juga ke agenda berikutnya dalam seri ini (tanggal, poster, narasumber, deskripsi, dan materinya tetap)</span></label>' : ''),
       kaki: '<button type="button" class="btn" data-tutup>Batal</button><button type="button" class="btn primer" data-ok>Simpan</button>' });
     var f = m.el.querySelector('form');
+    var kh = function () { f.querySelector('[data-k=poinHadir]').hidden = !f.poinKhusus.checked; }; f.poinKhusus.onchange = function () { kh(); if (this.checked) f.poinHadir.focus(); }; kh();
     tombolUnggah(f, 'poster', a.id); tombolUnggah(f, 'materi', a.id);
     f.lokasi.addEventListener('change', function () { var l = am.lokasi.filter(function (x) { return x.nama === f.lokasi.value; })[0]; if (l) f.koordinat.value = l.lat + ', ' + l.lng; });
     /* keterangan jumlah tanggal agenda berulang */
@@ -122,6 +124,8 @@
       var d = U.bacaForm(f), k = bacaKoordinat(d.koordinat);
       if (d.koordinat && !k) { MR.UI.tandaiGalat(f, { koordinat: 'Format tidak dikenali. Contoh: -8.1201, 113.7442' }); return; }
       d.lat = k ? k.lat : ''; d.lng = k ? k.lng : ''; delete d.koordinat; delete d.gps;
+      if (d.poinKhusus === 'YA' && d.poinHadir === '') { MR.UI.tandaiGalat(f, { poinHadir: 'Isi jumlah poinnya, atau matikan saklarnya.' }); return; }
+      if (d.poinKhusus !== 'YA') d.poinHadir = ''; delete d.poinKhusus;
       if (lama && !salin) d.id = lama.id;
       var ikut = m.el.querySelector('[data-berikutnya]');
       MR.UI.kerja(this, function () { return T('agenda.simpan', { data: d, berikutnya: !!(ikut && ikut.checked) }); }, { form: f }).then(function (r) { m.tutup(); MR.UI.toast((r.lain || []).length ? (r.lain.length + 1) + ' agenda disimpan.' : 'Agenda disimpan.', 'ok'); if (r.pesan) MR.UI.toast(r.pesan, 'warn'); location.hash = '#/majelis/' + r.agenda.id; MR.Router.segarkanDiam(); }).catch(function () { });

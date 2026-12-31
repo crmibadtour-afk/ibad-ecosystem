@@ -10,7 +10,7 @@
   var AW = 'ibad_';
   var KUNCI = { Profil: 'id', Grup: 'id', Peserta: 'id', Hubungan: 'id', PerluDicek: 'id', Pengguna: 'username', Pengaturan: 'kunci', TugasSelesai: 'kunci', Impor: 'id',
     Anggota: 'kodeIti', Pengajuan: 'id', Setoran: 'id', FollowUp: 'id', Agenda: 'id', Kehadiran: 'id', Poin: 'id', AkunPortal: 'profilId', Prospek: 'id',
-    TautanPortal: 'profilId', Tugas: 'id', TugasKirim: 'id', Materi: 'id', Hadiah: 'id', Klaim: 'id', Banner: 'id', CetakKartu: 'id' };
+    TautanPortal: 'profilId', Tugas: 'id', TugasKirim: 'id', Materi: 'id', Hadiah: 'id', Klaim: 'id', Banner: 'id', CetakKartu: 'id', Komisi: 'id' };
   var TABEL = Object.keys(KUNCI);
 
   /* ---------------- sesi ---------------- */
@@ -194,6 +194,7 @@
     if (d.klaim) terapkan('Klaim', d.klaim);
     if (d.banner) terapkan('Banner', d.banner);
     if (d.cetakKartu) terapkan('CetakKartu', d.cetakKartu);
+    if (d.komisi && d.komisi.length) terapkan('Komisi', d.komisi);
     return d;
   }
 
@@ -299,8 +300,8 @@
       if (x.status === 'BATAL') return;
       (poin.get(x.profilId) || poin.set(x.profilId, { list: [] }).get(x.profilId)).list.push(x);
     });
-    var agt = T().agt, hangus = (pengaturanJson('poin', {}) || {}).hangus;
-    poin.forEach(function (o, pid) { var a = agt.get(pid); Object.assign(o, Bersama.ringkasPoin(o.list, a ? a.status : '', Bersama.hariIni(), hangus)); });
+    var agt = T().agt, hangus = Bersama.aturanPoin(pengaturanJson('poin', {})).hangus;
+    poin.forEach(function (o, pid) { var a = agt.get(pid); Object.assign(o, Bersama.ringkasPoin(o.list, a ? a.status : '', Bersama.hariIni(), hangus, a)); });
     var fuProspek = new Map();
     DB.t.FollowUp.forEach(function (x) { if (x.prospekId) dorong(fuProspek, x.prospekId, x); else dorong(fu, x.profilId, x); });
     var urutBaru = function (a) { a.sort(function (x, y) { return (x.tanggal + x.dibuat) < (y.tanggal + y.dibuat) ? 1 : -1; }); };
@@ -323,6 +324,8 @@
   /* ---------------- foto kecil (avatar) dengan cache perangkat ---------------- */
   var Foto = {
     mem: {}, antre: {}, t: null, tunggu: {},
+    simpanan: function (k) { return idbOp('foto', 'readonly', function (st) { return st.get(k); }); },
+    simpan: function (k, u) { this.mem[k] = u; return idbOp('foto', 'readwrite', function (st) { return st.put(u, k); }); },
     ambil: function (fileId) {
       if (!fileId) return Promise.resolve(null);
       if (this.mem[fileId]) return Promise.resolve(this.mem[fileId]);

@@ -141,6 +141,8 @@
       Bar.html('tab-grup', 'tab-pil', [['peserta', 'Peserta'], ['manifest', 'Manifest'], ['arsip', 'Arsip dokumen']].map(function (x) { return '<button type="button" data-g="tab:' + x[0] + '" class="' + (tab === x[0] ? 'aktif' : '') + '">' + x[1] + '</button>'; }).join(''), { atr: 'aria-label="Rincian grup"' }) +
       '<div data-isi-tab></div></div>';
     isiTab(ctx.el, g, tab);
+    var hitungPs = function () { var c = ctx.el.querySelectorAll('[data-ps]'), n = ctx.el.querySelectorAll('[data-ps]:checked').length, s = ctx.el.querySelector('[data-semua-ps]'); ctx.el.querySelector('[data-n-ps]').textContent = n ? n + ' dipilih' : 'Pilih semua'; ctx.el.querySelector('[data-aksi-ps]').hidden = !n; s.checked = !!n && n === c.length; };
+    ctx.on('change', '[data-ps]', hitungPs); ctx.on('change', '[data-semua-ps]', function (s) { ctx.el.querySelectorAll('[data-ps]').forEach(function (c) { c.checked = s.checked; }); hitungPs(); });
     ctx.on('click', '[data-g]', function (b) {
       var G = DB.t.Grup.get(id); if (!G) return;
       aksiGrup(ctx, ctx.el, G, b.getAttribute('data-g'), b);
@@ -158,15 +160,17 @@
     var t = Data.T(), k = kelengkapanGrup(g), rows = Manifest.barisGrup(g), op = Sesi.op();
     var h = '<div class="ki" style="margin-bottom:16px"><div class="ki-kepala">' + ikon('folder') + '<h3>Kelengkapan berkas (' + k.total + ' orang)</h3></div><div class="bilah-berkas">' +
       B.BERKAS_UTAMA.map(function (j) { var n = k.per[j], pr = k.total ? Math.round(n / k.total * 100) : 0; return '<div><div class="baris"><span>' + e(B.BERKAS_PROFIL[j]) + '</span><b class="angka">' + n + '/' + k.total + '</b></div>' + U.bilah(pr, pr === 100 ? 'ok' : '') + '</div>'; }).join('') + '</div></div>';
-    h += '<div class="ki"><div class="ki-kepala">' + ikon('users') + '<h3>Peserta</h3>' + (op ? '<button type="button" class="btn kecil primer" data-g="tambah">' + ikon('plus', 'kecil') + 'Tambah peserta</button>' : '') + '</div>';
+    h += '<div class="ki"><div class="ki-kepala">' + ikon('users') + '<h3>Peserta</h3>' + (rows.length ? '<span class="chip isi">' + rows.filter(function (r) { return r.s.lunas === 'YA'; }).length + ' dari ' + rows.length + ' lunas</span>' : '') + (op ? '<button type="button" class="btn kecil primer" data-g="tambah">' + ikon('plus', 'kecil') + 'Tambah peserta</button>' : '') + '</div>';
     if (!rows.length) return h + U.kosong('users', 'Belum ada peserta', 'Tambahkan dari database, buat profil baru, atau impor manifest Excel.', op ? '<a class="btn kecil" href="#/impor">' + ikon('file-up', 'kecil') + 'Impor manifest</a>' : '') + '</div>';
     var idGrup = {}; rows.forEach(function (r) { idGrup[r.p.id] = 1; });
-    h += '<div class="tabel-wadah"><table class="tabel responsif"><thead><tr><th>Nama</th><th>Peran</th><th>Hubungan</th><th>No. paspor</th><th>Status</th><th></th></tr></thead><tbody>' + rows.map(function (r) {
+    if (op) h += '<div class="bar-pilih" data-bar-peserta><label class="baris"><input type="checkbox" data-semua-ps><span data-n-ps>Pilih semua</span></label><div class="baris bungkus" data-aksi-ps hidden><button type="button" class="btn kecil primer" data-g="lunas-massal">' + ikon('check', 'kecil') + 'Tanda lunas</button><button type="button" class="btn kecil" data-g="referensi-massal">' + ikon('user-plus', 'kecil') + 'Pengajak</button></div></div>';
+    h += '<div class="tabel-wadah"><table class="tabel responsif"><thead><tr><th>Nama</th><th>Peran</th><th>Hubungan</th><th>No. paspor</th><th>Status</th><th>Lunas</th><th>Direferensikan oleh</th><th></th></tr></thead><tbody>' + rows.map(function (r) {
       var p = r.p, us = B.usia(p.tglLahir, g.tanggal), inf = t.info.get(p.id) || {};
       var rel = r.s.hubungan || ((t.hub.get(p.id) || []).filter(function (x) { return idGrup[x.lain]; }).map(function (x) { var o = DB.t.Profil.get(x.lain); return x.jenis + ' ' + (o ? B.judul(U.nm(o)).split(' ').slice(0, o.wafat === 'WAFAT' ? 2 : 1).join(' ') : ''); })[0]) || '';
-      return '<tr><td class="utama-m" data-l="Nama"><a class="baris" href="#/jamaah/' + e(p.id) + '">' + U.avatar(p, 'kecil') + '<span><b>' + e(U.nm(p)) + '</b><br><small class="redup">' + e(U.jk(p.jk)) + (us != null ? ' · ' + us + ' tahun' : '') + '</small></span>' + (p.wafatGrup === g.id && p.wafat === 'WAFAT' ? '<span class="chip wafat">Wafat saat perjalanan ini</span>' : Wafat.chip(p)) + '</a></td>' +
+      var jm = r.s.peran === 'JAMAAH' || !r.s.peran, pj = r.s.referensi && DB.t.Profil.get(r.s.referensi), tl = r.s.lunas === 'YA' ? '<span class="status lengkap">' + e(U.tgl(r.s.lunasTgl)) + '</span>' : '<span class="status netral">Belum</span>';
+      return '<tr><td class="utama-m" data-l="Nama">' + (op ? '<div class="baris"><input type="checkbox" data-ps="' + e(r.s.id) + '" aria-label="Pilih ' + e(U.nm(p)) + '">' : '') + '<a class="baris" href="#/jamaah/' + e(p.id) + '">' + U.avatar(p, 'kecil') + '<span><b>' + e(U.nm(p)) + '</b><br><small class="redup">' + e(U.jk(p.jk)) + (us != null ? ' · ' + us + ' tahun' : '') + '</small></span>' + (p.wafatGrup === g.id && p.wafat === 'WAFAT' ? '<span class="chip wafat">Wafat saat perjalanan ini</span>' : Wafat.chip(p)) + '</a>' + (op ? '</div>' : '') + '</td>' +
         '<td data-l="Peran">' + e(U.peran(r.s.peran)) + '</td><td data-l="Hubungan">' + U.nilai(rel) + '</td><td data-l="Paspor" class="angka">' + U.nilai(p.paspor, 'Belum ada') + (inf.paspor ? ' <span class="status kurang" title="' + e(inf.paspor.pesan) + '">!</span>' : '') + '</td>' +
-        '<td data-l="Status">' + U.status(p.statusData) + '</td><td data-l="">' + (op && Wafat.grupNanti(p).some(function (x) { return x.s.id === r.s.id; }) ? '<button type="button" class="btn kecil" data-g="wafat:' + e(r.s.id) + '">Tindak lanjuti</button> ' : '') + (op ? '<button type="button" class="btn kecil ikon" data-g="peserta:' + e(r.s.id) + '" aria-label="Data peserta">' + ikon('ellipsis', 'kecil') + '</button>' : '') + '</td></tr>';
+        '<td data-l="Status">' + U.status(p.statusData) + '</td><td data-l="Lunas">' + (op ? '<button type="button" class="tautan-polos" data-g="lunas:' + e(r.s.id) + '" aria-label="Tanda lunas ' + e(U.nm(p)) + '">' + tl + '</button>' : tl) + '</td><td data-l="Direferensikan oleh">' + (pj ? (op ? '<button type="button" class="tautan-polos rata-kiri" data-g="referensi:' + e(r.s.id) + '">' + e(U.nm(pj)) + '</button>' : e(U.nm(pj))) : op && jm ? '<button type="button" class="btn kecil" data-g="referensi:' + e(r.s.id) + '">Pilih</button>' : '<span class="redup">—</span>') + '</td><td data-l="">' + (op && Wafat.grupNanti(p).some(function (x) { return x.s.id === r.s.id; }) ? '<button type="button" class="btn kecil" data-g="wafat:' + e(r.s.id) + '">Tindak lanjuti</button> ' : '') + (op ? '<button type="button" class="btn kecil ikon" data-g="peserta:' + e(r.s.id) + '" aria-label="Data peserta">' + ikon('ellipsis', 'kecil') + '</button>' : '') + '</td></tr>';
     }).join('') + '</tbody></table></div></div>';
     return h;
   }
@@ -258,6 +262,9 @@
     if (j === 'unduh') return Manifest.unduh(arg, g);
     if (j === 'tambah') return tambahPeserta(g);
     if (j === 'peserta') return ubahPeserta(g, arg);
+    var dipilih = function () { return Array.prototype.map.call(w.querySelectorAll('[data-ps]:checked'), function (c) { return c.getAttribute('data-ps'); }); };
+    if (j === 'lunas') return Komisi.lunas([arg]); if (j === 'referensi') return Komisi.pengajak([arg]);
+    if (j === 'lunas-massal') return Komisi.lunas(dipilih()); if (j === 'referensi-massal') return Komisi.pengajak(dipilih());
     if (j === 'wafat') { var sw = DB.t.Peserta.get(arg), pw = sw && DB.t.Profil.get(sw.profilId); return pw && Wafat.tindakPeserta(pw, arg); }
     if (j === 'lihat') { var list = (w.querySelector('[data-arsip]') || {})._list || [], b = list.filter(function (x) { return x.id === arg; })[0]; if (b) U.lihatBerkas(b); return; }
     if (j === 'unggah') return unggahArsip(w, g, arg);
@@ -326,9 +333,9 @@
       MR.UI.kerja(this, function () { return T('peserta.simpan', { data: d }); }, { form: f }).then(function () { m.tutup(true); MR.UI.toast('Data peserta disimpan.', 'ok'); MR.Router.muatUlang(); }).catch(function () { });
     };
     m.el.querySelector('[data-hapus]').onclick = function () {
-      MR.UI.konfirmasi({ judul: 'Keluarkan dari grup?', pesan: U.nm(p) + ' dikeluarkan dari ' + g.nama + '. Profilnya tetap ada.', ok: 'Keluarkan', bahaya: true }).then(function (ya) {
+      MR.UI.konfirmasi({ judul: 'Keluarkan dari grup?', pesan: U.nm(p) + ' dikeluarkan dari ' + g.nama + '. Profilnya tetap ada. Poin dan komisi umrahnya yang belum dibayar ikut batal.', ok: 'Keluarkan', bahaya: true }).then(function (ya) {
         if (!ya) return;
-        MR.UI.kerja(null, function () { return API.panggil('peserta.hapus', { id: s.id }); }).then(function () { Data.buang('Peserta', [s.id]); m.tutup(true); MR.UI.toast('Peserta dikeluarkan.', 'ok'); MR.Router.muatUlang(); }).catch(function () { });
+        MR.UI.kerja(null, function () { return T('peserta.hapus', { id: s.id }); }).then(function () { Data.buang('Peserta', [s.id]); m.tutup(true); MR.UI.toast('Peserta dikeluarkan.', 'ok'); MR.Router.muatUlang(); }).catch(function () { });
       });
     };
   }

@@ -377,12 +377,7 @@ input[type=range], input[type=checkbox], input[type=radio] { accent-color: var(-
 
 /* ---------- halaman masuk ---------- */
 .layar-masuk { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; position: relative; overflow: hidden;
-  background-color: #282828;
-  background-image: radial-gradient(circle at 50% 50%, transparent 30px, rgba(255, 255, 255, .045) 31px, transparent 32.5px),
-    radial-gradient(circle at 50% 50%, transparent 30px, rgba(255, 255, 255, .045) 31px, transparent 32.5px);
-  background-size: 64px 64px, 64px 64px; background-position: 0 0, 32px 32px; }
-.layar-masuk::before { content: ''; position: absolute; right: -60px; top: 12%; width: 340px; height: 380px; background: url('../assets/lengkung-emas.webp') no-repeat center / contain; opacity: .9; pointer-events: none; }
-.layar-masuk::after { content: ''; position: absolute; left: -120px; bottom: -160px; width: 420px; height: 420px; border-radius: 50%; background: radial-gradient(circle, rgba(217, 187, 69, .22), transparent 65%); pointer-events: none; }
+  background: #282828; }
 .layar-masuk.ada-latar { background-size: cover; background-position: center; }
 .kartu-masuk { position: relative; z-index: 1; width: min(440px, 100%); background: var(--kartu); border-radius: 26px; padding: 40px 40px 30px; box-shadow: 0 40px 80px -30px rgba(0, 0, 0, .6); }
 .kartu-masuk .logo-masuk { height: 58px; width: auto; max-width: 100%; display: block; margin: 0 auto 18px; }
@@ -626,7 +621,6 @@ html.vt-tema::view-transition-old(root) { z-index: 1; } html.vt-tema::view-trans
   .kepala-hal .aksi .seg-ikon { flex: 0 0 auto; }
   .kepala-hal .aksi .seg-ikon span { display: none; }
   .kartu-masuk { padding: 30px 22px 24px; border-radius: 22px; }
-  .layar-masuk::before { width: 200px; height: 220px; right: -70px; top: 4%; opacity: .55; }
   .bilah-berkas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .info-grup { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 14px; }
   .konflik .opsi { grid-template-columns: minmax(0, 1fr); }

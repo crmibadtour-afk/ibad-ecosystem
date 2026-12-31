@@ -272,7 +272,7 @@
         ctx.el.innerHTML = '<div class="kepala-hal"><div class="judul"><h1>Log Aktivitas</h1><p>Siapa mengubah apa dan kapan. ' + d.total.toLocaleString('id-ID') + ' catatan.</p></div></div>' +
           '<div class="panel" style="padding:18px"><div class="baris bungkus saring-log" style="margin-bottom:12px"><label class="cari"><span class="sr">Cari</span>' + ikon('search') + '<input type="search" data-q value="' + e(st.f.q || '') + '" placeholder="Cari ringkasan, ID, pengguna"></label>' +
           '<select class="inp" data-user><option value="">Semua pengguna</option>' + staf.map(function (u) { return '<option value="' + e(u.username) + '"' + (st.f.user === u.username ? ' selected' : '') + '>' + e(u.nama) + '</option>'; }).join('') + '</select>' +
-          '<select class="inp" data-aksi><option value="">Semua aksi</option>' + [['PROFIL', 'Profil'], ['GRUP', 'Grup'], ['PESERTA', 'Peserta'], ['BERKAS', 'Berkas'], ['IMPOR', 'Impor'], ['PDF', 'PDF'], ['KONTAK', 'Kontak'], ['CEK', 'Perlu dicek'], ['PENGATURAN', 'Pengaturan'], ['PENGGUNA', 'Pengguna'], ['MASUK', 'Masuk']].map(function (o) { return '<option value="' + o[0] + '"' + (st.f.aksi === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
+          '<select class="inp" data-aksi><option value="">Semua aksi</option>' + [['PROFIL', 'Profil'], ['GRUP', 'Grup'], ['PESERTA', 'Peserta'], ['BERKAS', 'Berkas'], ['IMPOR', 'Impor'], ['PDF', 'PDF'], ['KONTAK', 'Kontak'], ['POIN', 'Poin'], ['KOMISI', 'Komisi'], ['KUPON', 'Kupon undian'], ['CEK', 'Perlu dicek'], ['PENGATURAN', 'Pengaturan'], ['PENGGUNA', 'Pengguna'], ['MASUK', 'Masuk']].map(function (o) { return '<option value="' + o[0] + '"' + (st.f.aksi === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
           (d.baris.length ? '<div class="tabel-wadah"><table class="tabel responsif"><thead><tr><th>Waktu</th><th>Pengguna</th><th>Aksi</th><th>Ringkasan</th><th>Rujukan</th></tr></thead><tbody>' + d.baris.map(function (l) {
             var ref = l.entitas === 'Profil' && l.entitasId ? '<a class="tautan" href="#/jamaah/' + e(l.entitasId) + '">' + e(l.entitasId) + '</a>' : l.entitas === 'Grup' && l.entitasId ? '<a class="tautan" href="#/grup/' + e(l.entitasId) + '">' + e(l.entitasId) + '</a>' : e(l.entitasId);
             return '<tr><td data-l="Waktu" class="angka" style="white-space:nowrap">' + e(U.waktu(l.waktu)) + '</td><td data-l="Pengguna">' + e((DB.t.Pengguna.get(l.user) || {}).nama || l.user) + '</td><td data-l="Aksi"><span class="chip isi">' + e(l.aksi) + '</span></td><td class="utama-m" data-l="Ringkasan">' + e(Wafat.teks(l.ringkasan, l.entitasId)) + '</td><td data-l="Rujukan">' + ref + '</td></tr>';
@@ -289,13 +289,14 @@
 
   /* ================= Segera hadir ================= */
   var SEGERA = {
+    benefit: ['Benefit & Diskon', 'sparkles', 'Segera hadir', ['Keuntungan dan potongan khusus anggota Shahib Membership dan Travelpreneur'], 'Isinya sedang disiapkan oleh kantor IBAD TOUR.'],
     keuangan: ['Keuangan', 'banknote', 'Segera hadir', ['Belum termasuk rilis saat ini', 'Invoice dan tagihan tetap dikerjakan di ERA HAJJ']]
   };
   MR.Router.daftar('segera', {
     judul: 'Segera hadir',
     render: function (ctx) {
       var s = SEGERA[ctx.arg[0]] || ['Fitur', 'sparkle', 'Segera hadir', []];
-      ctx.el.innerHTML = '<div class="segera-hadir"><span class="bulat-ikon">' + ikon(s[1], 'besar') + '</span><span class="chip waktu">' + e(s[2]) + '</span><h1 style="margin-top:12px">' + e(s[0]) + '</h1><p>Menu ini disiapkan sesuai PRD dan aktif pada rilis berikutnya. Skema datanya sudah tersedia sehingga tidak perlu migrasi ulang.</p>' +
+      ctx.el.innerHTML = '<div class="segera-hadir"><span class="bulat-ikon">' + ikon(s[1], 'besar') + '</span><span class="chip waktu">' + e(s[2]) + '</span><h1 style="margin-top:12px">' + e(s[0]) + '</h1><p>' + e(s[4] || 'Menu ini disiapkan sesuai PRD dan aktif pada rilis berikutnya. Skema datanya sudah tersedia sehingga tidak perlu migrasi ulang.') + '</p>' +
         '<ul>' + s[3].map(function (x) { return '<li>' + e(x) + '</li>'; }).join('') + '</ul></div>';
     }
   });

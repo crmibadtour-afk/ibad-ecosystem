@@ -291,3 +291,10 @@ body.ada-resepsi { overflow: hidden; }
 .lengket-bawah .btn.ikon { flex: none; width: 46px; } .lengket-bawah:has(.btn.ikon) .btn:not(.ikon) { flex: 1 1 auto; padding: 0 9px; } @media (max-width: 379px) { .lengket-bawah:has(.btn.ikon) .btn:not(.ikon) .ik { display: none; } }
 .daftar-kurang li.netral .ik { color: var(--redup); }
 .pt-wafat .ik { display: inline-block; vertical-align: -3px; margin-right: 6px; } .pt-wafat { margin: -4px 0 14px; font-size: 13px; color: var(--tinta-2); } .pt-wafat .tautan { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; cursor: pointer; }
+
+/* v3.0.0: tabel aturan poin, komisi, tanda lunas */
+.tautan-polos.rata-kiri { text-align: left; text-decoration: none; } .tautan-polos.rata-kiri b { text-decoration: underline; text-decoration-color: var(--emas); text-underline-offset: 3px; } .tautan-polos.rata-kiri small { display: block; font-size: 12px; font-weight: 500; }
+label.saklar { display: inline-block; vertical-align: middle; }
+.tabel-aturan .inp { min-width: 74px; max-width: 150px; height: 40px; } .tabel-aturan td small { display: block; font-size: 12px; line-height: 1.45; max-width: 30ch; } .tabel-aturan tr.mati td:not([data-l=Aktif]) { opacity: .5; }
+@media (max-width: 860px) { table.tabel.responsif.tabel-aturan td { align-items: center; padding: 6px 0; } table.tabel.responsif.tabel-aturan td small { max-width: none; } .tabel-aturan .inp { width: 150px; text-align: right; } }
+.kpi-rupiah .kpi b { font-size: clamp(14px, 4.3vw, 26px); white-space: nowrap; letter-spacing: -.02em; }

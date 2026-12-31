@@ -1,4 +1,8 @@
 {
+  "framework": null,
+  "installCommand": "npm install --no-audit --no-fund || true",
+  "buildCommand": "node alat/bangun-foto.js --publik",
+  "outputDirectory": "public",
   "rewrites": [{ "source": "/portal/k/:token", "destination": "/portal/k.html" }],
   "headers": [{ "source": "/portal/(.*)", "headers": [{ "key": "Referrer-Policy", "value": "no-referrer" }] }]
 }

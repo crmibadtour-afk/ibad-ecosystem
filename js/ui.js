@@ -58,7 +58,7 @@
   };
   UI.bilah = function (persen, kelas) { var p = Math.max(0, Math.min(100, +persen || 0)); return '<div class="bilah ' + (kelas || '') + '"><i style="transform:scaleX(' + (p / 100).toFixed(3) + ')"></i></div>'; };
   UI.kosong = function (ikonNama, judul, sub, aksi) {
-    return '<div class="kosong"><span class="bulat-ikon">' + ikon(ikonNama || 'info') + '</span><b>' + e(judul) + '</b>' + (sub ? '<p>' + e(sub) + '</p>' : '') + (aksi || '') + '</div>';
+    return '<div class="kosong">' + ((W.Hiasan && Hiasan.kosong(ikonNama)) || '<span class="bulat-ikon">' + ikon(ikonNama || 'info') + '</span>') + '<b>' + e(judul) + '</b>' + (sub ? '<p>' + e(sub) + '</p>' : '') + (aksi || '') + '</div>';
   };
 
   /* ---------- WhatsApp ---------- */
@@ -239,7 +239,7 @@
         if (q.length >= 2 || o.awal) {
           DB.t.Profil.forEach(function (p) {
             if (out.length >= 40 || p.arsip === 'YA') return;
-            if (o.kecuali && o.kecuali.indexOf(p.id) > -1) return;
+            if ((o.kecuali && o.kecuali.indexOf(p.id) > -1) || (o.saring && !o.saring(p))) return;
             var inf = t.info.get(p.id);
             if (q && (!inf || inf.cari.indexOf(q.replace(/\s+/g, ' ')) < 0)) return;
             out.push(p);
@@ -251,7 +251,7 @@
           return '<button type="button" class="orang-mini' + (i === 0 ? ' fokus' : '') + '" data-id="' + e(p.id) + '">' + UI.avatar(p, 'kecil') +
             '<span class="tumbuh"><b>' + e(UI.nm(p)) + '</b><small>' + e(p.id) + (p.tglLahir ? ' · ' + UI.tgl(p.tglLahir) : '') + (inf.terakhir ? ' · ' + e(inf.terakhir.g.nama || '') : '') + '</small></span>' + (W.Wafat ? Wafat.chip(p) : '') +
             (o.multi ? '<span class="saklar"><input type="checkbox" tabindex="-1"' + (dipilih[p.id] ? ' checked' : '') + '><i></i></span>' : ikon('chevron-right')) + '</button>';
-        }).join('') : (q.length >= 2 ? UI.kosong('search', 'Tidak ditemukan', 'Periksa ejaan, atau buat profil baru.') : '');
+        }).join('') : (q.length >= 2 ? UI.kosong('search', 'Tidak ditemukan', o.baru ? 'Periksa ejaan, atau buat profil baru.' : 'Periksa ejaannya.') : '');
         Foto.isi(wadah);
       }
       inp.addEventListener('input', MR.U.debounce(gambar, 90));

@@ -105,7 +105,7 @@
     var g = list[0], k = kelengkapanGrup(g), t = Data.T(), kurang = 0, paspor = 0, batas = +(Data.pengaturan('batasPasporBulan') || 6);
     (t.pesertaGrup.get(g.id) || []).forEach(function (s) { var p = DB.t.Profil.get(s.profilId); if (!p) return; if (p.statusData === 'KURANG') kurang++; if (B.cekPaspor(p, g.tanggal, batas)) paspor++; });
     var fakta = function (ik, n, teks, aman) { return '<span class="' + (n ? 'ada' : '') + '">' + ikon(n ? ik : 'circle-check', 'kecil') + (n ? '<b>' + n + '</b> ' + teks : aman) + '</span>'; };
-    return '<section class="brd-berangkat" data-kotak="berangkat"><div class="kartu-grup gelap brd-utama"><div class="brd-mundur"><b>' + hitungMundur(hari, g.tanggal) + '</b><small>' + e(B.fmtTanggal(g.tanggal, 'pendek')) + '</small></div><div>' +
+    return '<section class="brd-berangkat" data-kotak="berangkat"><div class="kartu-grup gelap brd-utama ada-hias" data-sampul="' + e(g.id) + '">' + Hiasan.html('keberangkatan') + '<div class="brd-mundur"><b>' + hitungMundur(hari, g.tanggal) + '</b><small>' + e(B.fmtTanggal(g.tanggal, 'pendek')) + '</small></div><div>' +
       '<span class="label-emas">Keberangkatan terdekat</span><h3>' + e(g.nama) + '</h3><div class="redup teks-kecil">' + k.jamaah + ' jamaah' + (g.maskapai ? ' · ' + e(g.maskapai) : '') + (g.tanggalPulang ? ' · pulang ' + e(B.fmtTanggal(g.tanggalPulang, 'pendek')) : '') + '</div>' +
       '<div class="baris-bawah"><span>Berkas lengkap ' + k.lengkap + ' dari ' + k.total + '</span><b>' + k.persen + '%</b></div>' + U.bilah(k.persen, 'gelap') +
       '<div class="brd-fakta">' + fakta('list-checks', kurang, 'data belum lengkap', 'Semua data lengkap') + fakta('triangle-alert', paspor, 'paspor bermasalah', 'Paspor aman') + '</div>' +
@@ -212,7 +212,8 @@
       var hari = Data.T().hari, st = ctx.st, op = Sesi.op(), rm = Sesi.rm(), dir = Sesi.dir(), ultah = ulangTahun(hari), tugas = dir ? [] : daftarTugas(hari), h = B.hijriah(hari, Data.pengaturanJson('hijriah', {}));
       var kiri = (rm ? htmlTarget(hari) : '') + htmlAngka(hari, ultah) + (dir ? htmlTim(hari) : '') + (rm ? '' : htmlBerangkat(hari)) + (dir ? '' : htmlTugas(tugas, st)) + (rm ? htmlProspek() : '');
       var kanan = htmlUltah(ultah) + htmlMajelis() + (rm ? '' : kotak('aktivitas', 'scroll-text', 'Aktivitas terakhir', '<div data-aktivitas>' + [80, 60, 70].map(function (x) { return '<div class="kerangka teks" style="width:' + x + '%"></div>'; }).join('') + '</div>', '<a class="btn kecil" href="#/log">Log</a>')) + htmlTerakhir();
-      ctx.el.innerHTML = '<div class="beranda"><header class="brd-salam"><div class="tumbuh"><h1>Assalamu\'alaikum, ' + e(Sesi.pengguna.nama) + '</h1><p class="redup">' + e(B.fmtTanggal(hari, 'hari')) + (h ? ' · <span class="brd-hijri" title="Kalender Hijriah Indonesia (Kemenag)">' + h + '</span>' : op ? ' · <a class="tautan" href="#/pengaturan/beranda">Lengkapi kalender Hijriah</a>' : '') + '</p>' +
+      var musim = function () { return B.hijriBagian(B.hariIni(), Data.pengaturanJson('hijriah', {})); };
+      ctx.el.innerHTML = '<div class="beranda"><header class="brd-salam ada-hias">' + Hiasan.sapaan(musim) + '<div class="tumbuh"><h1>Assalamu\'alaikum, ' + e(Sesi.pengguna.nama) + '</h1><p class="redup">' + e(B.fmtTanggal(hari, 'hari')) + (h ? ' · <span class="brd-hijri" title="Kalender Hijriah Indonesia (Kemenag)">' + h + '</span>' : op ? ' · <a class="tautan" href="#/pengaturan/beranda">Lengkapi kalender Hijriah</a>' : '') + '</p>' +
         '<p class="brd-ringkas">' + (dir ? 'Berikut ringkasan tim dan keberangkatan hari ini.' : tugas.length ? 'Ada <b>' + tugas.length + ' hal</b> yang perlu ditangani hari ini.' : 'Tidak ada hal mendesak hari ini. Alhamdulillah.') + '</p></div>' +
         '<button type="button" class="tb-ikon" data-a="segar" aria-label="Muat ulang" title="Muat ulang">' + ikon('refresh-cw', 'kecil') + '</button></header>' +
         '<div class="brd-kolom"><div class="brd-kiri">' + kiri + '</div><div class="brd-kanan">' + kanan + '</div></div></div>';
@@ -228,7 +229,7 @@
         segar: function (b) { MR.UI.kerja(b, function () { API.lupakan('log.daftar'); return Data.sinkron({ diam: true }); }).then(function () { MR.Router.muatUlang(); }).catch(function () { }); }
       });
       ctx.on('click', '[data-mj]', function (b) { InfoMajelis.buka(dataMajelis() || {}, b.dataset.mj, opsiMajelis()); });
-      ctx.nanti(function () { muatInfoRm(ctx.el.querySelector('[data-info-majelis]')); Foto.isi(ctx.el); muatAktivitas(ctx.el.querySelector('[data-aktivitas]')); if (!ctx.arg[0] || menutup) return; if (laci && laci.idProfil === ctx.arg[0]) isiLaci(ctx.arg[0], true); else bukaLaci(ctx.arg[0]); });
+      ctx.nanti(function () { muatInfoRm(ctx.el.querySelector('[data-info-majelis]')); Foto.isi(ctx.el); var sp = ctx.el.querySelector('[data-sampul]'); if (sp) Hiasan.fotoGrup(sp.querySelector('.hias'), DB.t.Grup.get(sp.dataset.sampul)); muatAktivitas(ctx.el.querySelector('[data-aktivitas]')); if (!ctx.arg[0] || menutup) return; if (laci && laci.idProfil === ctx.arg[0]) isiLaci(ctx.arg[0], true); else bukaLaci(ctx.arg[0]); });
     },
     /* hanya laci yang berganti; halaman di belakangnya tetap */
     perbarui: function (ctx) {
