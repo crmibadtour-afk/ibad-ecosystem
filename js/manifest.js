@@ -206,7 +206,7 @@
     if (!k.length) return lanjut();
     var m = MR.UI.modal({ judul: k.length + ' jamaah datanya belum lengkap', sub: 'Manifest tetap bisa diunduh; kolom yang kosong akan kosong di berkas.', lebar: true,
       isi: '<div class="tabel-wadah"><table class="tabel responsif"><thead><tr><th>Jamaah</th><th>Yang masih kosong</th><th></th></tr></thead><tbody>' + k.map(function (x) {
-        return '<tr><td class="utama-m" data-l="Jamaah"><b>' + e(x.r.p.nama) + '</b><br><small class="redup">' + e(x.r.p.id) + '</small></td><td data-l="Kosong">' + x.kurang.map(function (f) { return '<span class="status kurang" style="margin:2px">' + e(NAMA_ISIAN[f] || f) + '</span>'; }).join(' ') + '</td>' +
+        return '<tr><td class="utama-m" data-l="Jamaah"><b>' + e(U.nm(x.r.p)) + '</b><br><small class="redup">' + e(x.r.p.id) + '</small></td><td data-l="Kosong">' + x.kurang.map(function (f) { return '<span class="status kurang" style="margin:2px">' + e(NAMA_ISIAN[f] || f) + '</span>'; }).join(' ') + '</td>' +
           '<td data-l=""><a class="btn kecil" href="#/jamaah/' + e(x.r.p.id) + '" data-tutup>Buka profil</a></td></tr>';
       }).join('') + '</tbody></table></div>',
       kaki: '<button type="button" class="btn" data-tutup>Lengkapi dulu</button><button type="button" class="btn primer" data-ok>' + ikon('download') + 'Tetap unduh</button>' });

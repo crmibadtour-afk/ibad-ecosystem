@@ -279,11 +279,11 @@
       /* kelengkapan mengikuti keperluan orangnya (Taklim, DP/Taburah/Agen, atau sudah masuk grup) */
       var perlu = B.kebutuhan(p, pesertaProfil.has(p.id));
       p.skor = B.hitungSkor(p, perlu); p.statusData = B.statusData(p, (cek.get(p.id) || []).length, perlu);
-      var paspor = B.cekPaspor(p, mendatang ? mendatang.tanggal : null, batas);
+      var paspor = p.wafat ? null : B.cekPaspor(p, mendatang ? mendatang.tanggal : null, batas);
       info.set(p.id, {
         riwayat: riw, mendatang: mendatang, terakhir: terakhir || mendatang, label: label, paspor: paspor, anggota: ag, perlu: perlu,
         kali: riw.filter(function (r) { return r.peran === 'JAMAAH'; }).length,
-        cari: (B.normTeks(p.nama) + ' ' + p.id + ' ' + (p.nik || '') + ' ' + (p.paspor || '') + ' ' + (p.hp || '') + ' ' + B.hp62(p.hp) + ' ' + (ag ? [B.kodeAnggota(ag), ag.kodeIti, ag.kodeLama, ag.nomorLama].join(' ') : '')).toUpperCase()
+        cari: (B.normTeks(p.nama) + ' ' + (p.wafat === 'WAFAT' ? B.normTeks(B.namaTampil(p)) + ' ' : '') + p.id + ' ' + (p.nik || '') + ' ' + (p.paspor || '') + ' ' + (p.hp || '') + ' ' + B.hp62(p.hp) + ' ' + (ag ? [B.kodeAnggota(ag), ag.kodeIti, ag.kodeLama, ag.nomorLama].join(' ') : '')).toUpperCase()
       });
     });
     _turunan = { versi: DB.versi, hari: hari, pesertaProfil: pesertaProfil, pesertaGrup: pesertaGrup, hub: hub, cek: cek, diajak: diajak, info: info, batasPaspor: batas, agt: agt };

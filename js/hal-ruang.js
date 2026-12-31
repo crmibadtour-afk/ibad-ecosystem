@@ -25,7 +25,7 @@
   /* ================= Jamaah ================= */
   var KET_KEL = { '': 'Satu profil untuk tiap orang: riwayat umrah, keluarga, berkas, dan kelengkapan data.', taburah: 'Jamaah yang menabung umrah.', dp: 'Jamaah yang sudah membayar DP.',
     alumni: 'Jamaah yang sudah berangkat bersama IBAD TOUR.', taklim: 'Peserta Majelis Taklim Ibadurrahman.', agen: 'Terdaftar sebagai agen, belum aktivasi Shahib Travelpreneur.' };
-  var SARING_KOSONG = { label: '', status: '', tahun: '', grup: '', kabupaten: '', jk: '', usiaMin: '', usiaMaks: '', bulan: '', paspor: '', kelengkapan: '', ulang: '', arsip: '' };
+  var SARING_KOSONG = { label: '', status: '', tahun: '', grup: '', kabupaten: '', jk: '', usiaMin: '', usiaMaks: '', bulan: '', paspor: '', kelengkapan: '', ulang: '', arsip: '', hidup: '' };
   function saringJamaah(st, kel) {
     var t = Data.T(), lab = App.labelKelompok(kel), s = st.saring || SARING_KOSONG, q = B.normTeks(st.q || '').replace(/\s+/g, ' '), out = [];
     DB.t.Profil.forEach(function (p) {
@@ -35,11 +35,12 @@
       if (lab && inf.label.indexOf(lab) < 0) return;
       if (s.label && inf.label.indexOf(s.label) < 0) return;
       if (s.status && p.statusData !== s.status) return;
+      if (s.hidup && (s.hidup === 'HIDUP' ? p.wafat : p.wafat !== s.hidup)) return;
       if (s.tahun && !inf.riwayat.some(function (r) { return String(r.tanggal).slice(0, 4) === s.tahun; })) return;
       if (s.grup && !inf.riwayat.some(function (r) { return r.s.grupId === s.grup; })) return;
       if (s.kabupaten && p.kabupaten !== s.kabupaten) return;
       if (s.jk && p.jk !== s.jk) return;
-      if (s.usiaMin || s.usiaMaks) { var us = B.usia(p.tglLahir); if (us == null || (s.usiaMin && us < +s.usiaMin) || (s.usiaMaks && us > +s.usiaMaks)) return; }
+      if (s.usiaMin || s.usiaMaks) { var us = B.usiaOrang(p); if (us == null || (s.usiaMin && us < +s.usiaMin) || (s.usiaMaks && us > +s.usiaMaks)) return; }
       if (s.bulan && (!p.tglLahir || +p.tglLahir.slice(5, 7) !== +s.bulan)) return;
       if (s.paspor === 'YA' && !inf.paspor) return;
       if (s.kelengkapan === 'rendah' && +p.skor >= 50) return;
@@ -58,7 +59,7 @@
   }
   function labelSaring(s) {
     var o = [], g;
-    if (s.label) o.push(['label', s.label]); if (s.status) o.push(['status', B.NAMA_STATUS[s.status]]); if (s.tahun) o.push(['tahun', 'Tahun ' + s.tahun]);
+    if (s.hidup) o.push(['hidup', { HIDUP: 'Hidup', WAFAT: 'Wafat', DILAPORKAN: 'Dilaporkan wafat' }[s.hidup]]); if (s.label) o.push(['label', s.label]); if (s.status) o.push(['status', B.NAMA_STATUS[s.status]]); if (s.tahun) o.push(['tahun', 'Tahun ' + s.tahun]);
     if (s.grup && (g = DB.t.Grup.get(s.grup))) o.push(['grup', g.nama]); if (s.kabupaten) o.push(['kabupaten', s.kabupaten]); if (s.jk) o.push(['jk', U.jk(s.jk)]);
     if (s.usiaMin || s.usiaMaks) o.push(['usia', 'Usia ' + (s.usiaMin || '0') + '–' + (s.usiaMaks || '∞')]); if (s.bulan) o.push(['bulan', 'Lahir ' + B.BULAN[+s.bulan - 1]]);
     if (s.paspor) o.push(['paspor', 'Paspor hampir habis']); if (s.kelengkapan) o.push(['kelengkapan', { rendah: 'Kelengkapan < 50', sedang: 'Kelengkapan 50–79', tinggi: 'Kelengkapan ≥ 80' }[s.kelengkapan]]);
@@ -69,14 +70,14 @@
   function kartuOrang(p, pilihId, kel) {
     var inf = Data.T().info.get(p.id) || { label: [] }, g = inf.terakhir ? inf.terakhir.g : null;
     return '<a class="kd' + (p.id === pilihId ? ' pilih' : '') + '" href="#/' + rute(kel) + '/' + e(p.id) + '" data-pilih-id="' + e(p.id) + '"><div class="kd-atas">' + U.avatar(p) +
-      '<div class="tumbuh"><div class="baris renggang"><span class="kd-nama">' + e(p.nama) + '</span>' + U.status(p.statusData) + '</div><div class="kd-sub">' + e(p.id) + (g ? ' · ' + e(g.nama) : '') + '</div></div></div>' +
-      (inf.label.length || inf.paspor ? '<div class="kd-bawah">' + U.chips(inf.label) + (inf.paspor ? '<span class="status kurang">Paspor</span>' : '') + '</div>' : '') + '</a>';
+      '<div class="tumbuh"><div class="baris renggang"><span class="kd-nama">' + e(U.nm(p)) + '</span>' + U.status(p.statusData) + '</div><div class="kd-sub">' + e(p.id) + (g ? ' · ' + e(g.nama) : '') + '</div></div></div>' +
+      (inf.label.length || inf.paspor || p.wafat ? '<div class="kd-bawah">' + Wafat.chip(p) + U.chips(inf.label) + (inf.paspor ? '<span class="status kurang">Paspor</span>' : '') + '</div>' : '') + '</a>';
   }
   function barisOrang(p, pilihId, kel) {
     var inf = Data.T().info.get(p.id) || { label: [] }, g = inf.terakhir ? inf.terakhir.g : null, st = p.statusData || '';
     return '<a class="br-orang' + (p.id === pilihId ? ' pilih' : '') + '" href="#/' + rute(kel) + '/' + e(p.id) + '" data-pilih-id="' + e(p.id) + '">' + U.avatar(p, 'kecil') +
-      '<span class="tumbuh"><b>' + e(p.nama) + '</b><small>' + e(p.id) + (g ? ' · ' + e(g.nama) : '') + '</small></span>' +
-      (inf.paspor ? '<span class="status kurang" title="Paspor hampir habis">Paspor</span>' : '') +
+      '<span class="tumbuh"><b>' + e(U.nm(p)) + '</b><small>' + e(p.id) + (g ? ' · ' + e(g.nama) : '') + '</small></span>' +
+      Wafat.chip(p) + (inf.paspor ? '<span class="status kurang" title="Paspor hampir habis">Paspor</span>' : '') +
       '<span class="titik-status ' + (st === 'LENGKAP' ? 'lengkap' : st === 'PERLU_DICEK' ? 'cek' : 'kurang') + '" title="' + e(B.NAMA_STATUS[st] || 'Kurang') + '"></span></a>';
   }
   function tabelOrang(list, kel) {
@@ -84,11 +85,11 @@
     return '<table class="tabel tabel-jamaah"><thead><tr><th>Jamaah</th><th class="k-nik">NIK</th><th class="k-hp">No. HP</th><th class="k-grup">Grup terakhir</th><th class="k-label">Label</th><th>Status</th><th class="c">Lengkap</th></tr></thead><tbody>' +
       list.map(function (p) {
         var inf = t.info.get(p.id) || { label: [] }, g = inf.terakhir ? inf.terakhir.g : null;
-        return '<tr class="klik" data-buka="' + e(p.id) + '"><td class="utama-m"><a class="baris" href="#/' + rute(kel) + '/' + e(p.id) + '" data-pilih-id="' + e(p.id) + '">' + U.avatar(p, 'kecil') + '<span class="sel-nama"><b>' + e(p.nama) + '</b><small>' + e(p.id) + '</small></span></a></td>' +
+        return '<tr class="klik" data-buka="' + e(p.id) + '"><td class="utama-m"><a class="baris" href="#/' + rute(kel) + '/' + e(p.id) + '" data-pilih-id="' + e(p.id) + '">' + U.avatar(p, 'kecil') + '<span class="sel-nama"><b>' + e(U.nm(p)) + '</b><small>' + e(p.id) + '</small></span></a></td>' +
           '<td class="k-nik angka">' + (p.nik ? e(B.samarkanNik(p.nik)) : '<span class="redup">—</span>') + '</td>' +
           '<td class="k-hp angka">' + (B.hpValid(p.hp) ? e(B.fmtHp(p.hp)) : '<span class="redup">—</span>') + '</td>' +
           '<td class="k-grup">' + (g ? e(g.nama) : '<span class="redup">—</span>') + '</td>' +
-          '<td class="k-label"><span class="baris bungkus">' + (U.chips(inf.label) || '<span class="redup">—</span>') + '</span></td>' +
+          '<td class="k-label"><span class="baris bungkus">' + (Wafat.chip(p) + U.chips(inf.label) || '<span class="redup">—</span>') + '</span></td>' +
           '<td>' + U.status(p.statusData) + '</td><td class="c">' + U.skor(p.skor) + '</td></tr>';
       }).join('') + '</tbody></table>';
   }
@@ -100,6 +101,7 @@
     var grup = Array.from(DB.t.Grup.values()).sort(function (a, b) { return a.tanggal < b.tanggal ? 1 : -1; });
     void t;
     var m = MR.UI.laci({ judul: 'Saring jamaah', sub: 'Gabungkan beberapa saringan sekaligus.', isi: U.form([
+      { k: 'hidup', label: 'Status', jenis: 'pilih', opsi: [['HIDUP', 'Hidup'], ['WAFAT', 'Wafat'], ['DILAPORKAN', 'Dilaporkan wafat']], kosong: 'Semua' },
       { k: 'label', label: 'Label', jenis: 'pilih', opsi: ['ALUMNI', 'TAKLIM', 'TABURAH', 'DP', 'AGEN'], kosong: 'Semua label', lebar: 'l3' },
       { k: 'status', label: 'Status data', jenis: 'pilih', opsi: [['LENGKAP', 'Lengkap'], ['KURANG', 'Kurang'], ['PERLU_DICEK', 'Perlu dicek']], kosong: 'Semua status', lebar: 'l3' },
       { k: 'tahun', label: 'Tahun berangkat', jenis: 'pilih', opsi: Object.keys(tahun).sort().reverse(), kosong: 'Semua tahun', lebar: 'l3' },
@@ -127,10 +129,10 @@
         var inf = t.info.get(p.id) || { label: [] };
         return { 'ID profil': p.id, 'Nama': p.nama, 'JK': p.jk, 'NIK': p.nik, 'Tempat lahir': p.tempatLahir, 'Tanggal lahir': p.tglLahir, 'Alamat': p.alamat, 'Kabupaten/Kota': p.kabupaten,
           'HP': p.hp, 'Email': p.email, 'Paspor': p.paspor, 'Kota terbit': p.pasporKota, 'Terbit': p.pasporTerbit, 'Berlaku hingga': p.pasporHabis, 'Label': inf.label.join(', '),
-          'Status data': B.NAMA_STATUS[p.statusData] || '', 'Kelengkapan': +p.skor || 0, 'Grup terakhir': inf.terakhir ? inf.terakhir.g.nama : '', 'Berangkat (kali)': inf.kali };
+          'Status data': B.NAMA_STATUS[p.statusData] || '', 'Kelengkapan': +p.skor || 0, 'Grup terakhir': inf.terakhir ? inf.terakhir.g.nama : '', 'Berangkat (kali)': inf.kali, 'Status': p.wafat === 'WAFAT' ? 'Wafat' : p.wafat ? 'Dilaporkan wafat' : 'Hidup', 'Tanggal wafat': p.wafat ? p.wafatTgl || 'YA' : '' };
       });
       var ws = X.utils.json_to_sheet(baris), wb = X.utils.book_new();
-      ws['!cols'] = [10, 30, 5, 19, 14, 12, 40, 18, 14, 22, 11, 14, 12, 12, 16, 12, 11, 26, 10].map(function (w) { return { wch: w }; });
+      ws['!cols'] = [10, 30, 5, 19, 14, 12, 40, 18, 14, 22, 11, 14, 12, 12, 16, 12, 11, 26, 10, 14, 13].map(function (w) { return { wch: w }; });
       X.utils.book_append_sheet(wb, ws, 'Jamaah');
       X.writeFile(wb, 'Data Jamaah IBAD TOUR ' + B.hariIni() + '.xlsx', { compression: true });
     }).catch(function (er) { MR.UI.galat(er); });
@@ -163,8 +165,9 @@
         '<div class="baris"><label class="cari"><span class="sr">Cari jamaah</span>' + ikon('search') + '<input type="search" data-f="q" value="' + e(ctx.st.q || '') + '" placeholder="Cari nama, NIK, paspor, HP, atau ID"></label>' +
         '<button type="button" class="tb-ikon' + (aktif.length ? ' aktif' : '') + '" data-a="saring" aria-label="Saring">' + ikon('list-filter') + '</button></div>' +
         (aktif.length ? Bar.html('saring-jamaah', 'pil-saring', aktif.map(function (x) { return '<button type="button" data-a="hapus-saring" data-k="' + x[0] + '">' + e(x[1]) + ' ' + ikon('x', 'kecil') + '</button>'; }).join(''), { atr: 'role="group" aria-label="Saringan aktif"' }) : '') +
-        '<div class="baris renggang teks-kecil"><span class="redup">' + list.length.toLocaleString('id-ID') + ' jamaah</span><label class="baris redup">Urutkan <select class="inp" style="height:32px;width:auto;font-size:12.5px" data-urut>' +
+        '<div class="baris renggang teks-kecil"><span class="redup">' + list.length.toLocaleString('id-ID') + ' jamaah' + (function (n) { return n && n < list.length ? ' · ' + n.toLocaleString('id-ID') + '\u00a0wafat' : ''; })(list.filter(function (p) { return p.wafat === 'WAFAT'; }).length) + '</span><label class="baris redup">Urutkan <select class="inp" style="height:32px;width:auto;font-size:12.5px" data-urut>' +
         [['nama', 'Nama A–Z'], ['baru', 'Terbaru diubah'], ['skor', 'Kelengkapan terendah']].map(function (o) { return '<option value="' + o[0] + '"' + ((ctx.st.urut || 'nama') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label></div></div>' +
+        (Sesi.op() && /^(WAFAT|DILAPORKAN)$/.test((ctx.st.saring || {}).hidup) ? '<div style="padding:0 16px 10px"><button type="button" class="btn kecil" data-a="wafat-massal">' + ikon('file-up', 'kecil') + 'Tandai wafat dari Excel</button></div>' : '') +
         '<div class="gulir' + (modeLebar && tata === 'kartu' ? ' grid-orang' : '') + '" data-gulir>' + (tampil.length ? (modeLebar && tata === 'baris' ? tabelOrang(tampil, kel) : tampil.map(function (p) { return tata === 'baris' ? barisOrang(p, pilih, kel) : kartuOrang(p, pilih, kel); }).join('')) +
           (list.length > tampil.length ? '<div class="baris renggang teks-kecil" style="padding:8px 2px"><span class="redup">' + tampil.length + ' dari ' + list.length + '</span><button type="button" class="btn kecil" data-a="lagi">Muat 50 berikutnya</button></div>' : '')
           : U.kosong('users', DB.t.Profil.size ? 'Tidak ada yang cocok' : 'Belum ada data jamaah', DB.t.Profil.size ? (kel && !im['jamaah/' + kel] ? 'Belum ada jamaah berlabel ' + namaKel + '.' : 'Ubah kata kunci atau saringan.') : 'Mulai dengan impor Excel manifest atau tambah jamaah satu per satu.', DB.t.Profil.size ? '' : (Sesi.op() ? '<a class="btn primer kecil" href="#/impor">' + ikon('file-up') + 'Impor Excel</a>' : ''))) + '</div></section>' +
@@ -179,6 +182,7 @@
         'hapus-saring': function (b) { var s = Object.assign({}, ctx.st.saring); s[b.dataset.k] = ''; if (b.dataset.k === 'usia') { s.usiaMin = ''; s.usiaMaks = ''; } ctx.st.saring = s; MR.Router.segarkanDiam(); },
         lagi: function () { ctx.st.n += 50; MR.Router.segarkanDiam(); },
         ekspor: function () { eksporJamaah(list); },
+        'wafat-massal': function () { Wafat.massal(); },
         tata: function (b) { if (b.classList.contains('aktif')) return; MR.Pref.simpan('jamaah_tata', b.dataset.v); U.transisi(function () { MR.Router.tampilkan({ diam: true }); }, 'vt-ruang'); },
         lebar: function () { aturLebar(!ctx.st._lebar, kel); }
       });

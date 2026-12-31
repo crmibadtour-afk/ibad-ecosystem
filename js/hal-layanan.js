@@ -22,7 +22,7 @@
   }
   function catatSetoran(p, lama) {
     var bukti = null;
-    var m = MR.UI.modal({ judul: lama ? 'Ubah setoran' : 'Catat setoran', sub: e(p.nama) + ' · ' + e(p.id), sempit: true,
+    var m = MR.UI.modal({ judul: lama ? 'Ubah setoran' : 'Catat setoran', sub: e(U.nm(p)) + ' · ' + e(p.id), sempit: true,
       isi: U.form([
         { k: 'jenis', label: 'Jenis', jenis: 'pilih', kosong: false, opsi: [['TABUNGAN', 'Tabungan umrah'], ['DP', 'DP (titip dana tanpa program tabungan)']], nilai: lama ? lama.jenis : 'TABUNGAN' },
         { k: 'tanggal', label: 'Tanggal setor', jenis: 'tanggal', nilai: lama ? lama.tanggal : B.hariIni(), wajib: true },
@@ -86,7 +86,7 @@
         '<div class="cari"><span>' + ikon('search') + '</span><input type="search" data-f="q" placeholder="Cari nama, ID, NIK" value="' + e(st.q || '') + '"></div>' +
         Bar.html('jenis-setoran', 'seg', [['semua', 'Semua'], ['TABUNGAN', 'Tabungan'], ['DP', 'DP']].map(function (x) { return '<button type="button" data-a="jenis" data-v="' + x[0] + '" class="' + (st.jenis === x[0] ? 'aktif' : '') + '">' + x[1] + '</button>'; }).join(''), { atr: 'role="group" aria-label="Jenis setoran"' }) + '</div>' +
         '<div class="gulir" data-gulir>' + (orang.length ? orang.slice(0, st.batas || 100).map(function (o) {
-          return '<a class="kd' + (o.p.id === pilih ? ' pilih' : '') + '" href="#/setoran/' + e(o.p.id) + '" data-pilih-id="' + e(o.p.id) + '"><div class="kd-atas">' + U.avatar(o.p) + '<div class="tumbuh"><div class="kd-nama">' + e(o.p.nama) + '</div><div class="kd-sub">' + ikon('wallet', 'kecil') + ' ' + o.r.n + ' setoran · terakhir ' + e(U.tgl(o.r.akhir)) + '</div></div></div>' +
+          return '<a class="kd' + (o.p.id === pilih ? ' pilih' : '') + '" href="#/setoran/' + e(o.p.id) + '" data-pilih-id="' + e(o.p.id) + '"><div class="kd-atas">' + U.avatar(o.p) + '<div class="tumbuh"><div class="kd-nama">' + e(U.nm(o.p)) + '</div><div class="kd-sub">' + ikon('wallet', 'kecil') + ' ' + o.r.n + ' setoran · terakhir ' + e(U.tgl(o.r.akhir)) + '</div></div></div>' +
             '<div class="kd-bawah">' + (o.r.tab ? '<span class="chip isi">Tabungan ' + e(U.rupiah(o.r.tab)) + '</span>' : '') + (o.r.dp ? '<span class="chip isi">DP ' + e(U.rupiah(o.r.dp)) + '</span>' : '') + '</div></a>';
         }).join('') + (orang.length > (st.batas || 100) ? '<button type="button" class="btn lebar-penuh" data-a="lagi">Tampilkan 100 lagi</button>' : '') :
           U.kosong('wallet', q ? 'Tidak ditemukan' : 'Belum ada setoran', Sesi.op() ? 'Catat setoran tabungan umrah atau DP, atau impor dari Excel.' : '')) + '</div></section><section data-rincian-wadah></section></div>';
@@ -111,7 +111,7 @@
     var list = Data.L().setoran.get(pid) || [], r = ringkasSetoran(list), inf = Data.T().info.get(pid), pt = poinTabungan(pid, list), poinStr = {}, jmlPoin = 0;
     ((Data.L().poin.get(pid) || {}).list || []).forEach(function (x) { if (x.sumber === 'MENABUNG') { poinStr[String(x.refId).slice(4)] = x.jumlah; jmlPoin += +x.jumlah || 0; } });
     w.innerHTML = '<div class="panel panel-rincian"><a class="btn kecil kembali-hp" href="#/setoran" style="margin-bottom:12px">' + ikon('arrow-left') + 'Kembali</a>' +
-      '<div class="baris renggang bungkus" style="align-items:flex-start"><div class="baris" style="gap:12px;flex:1 1 240px">' + U.avatar(p) + '<div class="tumbuh"><h1>' + e(p.nama) + '</h1><p class="redup"><a href="#/jamaah/' + e(p.id) + '">' + e(p.id) + '</a>' + (inf ? ' · ' + inf.label.join(', ') : '') + '</p></div></div>' +
+      '<div class="baris renggang bungkus" style="align-items:flex-start"><div class="baris" style="gap:12px;flex:1 1 240px">' + U.avatar(p) + '<div class="tumbuh"><h1>' + e(U.nm(p)) + '</h1><p class="redup"><a href="#/jamaah/' + e(p.id) + '">' + e(p.id) + '</a>' + (inf ? ' · ' + inf.label.join(', ') : '') + '</p></div></div>' +
       (Sesi.op() ? '<button type="button" class="btn kecil primer" data-s="baru">' + ikon('plus', 'kecil') + 'Catat setoran</button>' : '') + '</div>' +
       '<div class="info-grup" style="margin:16px 0"><div><small>Total tabungan</small><b>' + e(U.rupiah(r.tab)) + '</b></div><div><small>Total DP</small><b>' + e(U.rupiah(r.dp)) + '</b></div><div><small>Jumlah setoran</small><b>' + r.n + '</b></div><div><small>Terakhir</small><b>' + e(U.tgl(r.akhir)) + '</b></div><div><small>Poin menabung</small><b>' + U.angka(jmlPoin) + '</b></div></div>' +
       (pt.nyala && r.tab ? '<p class="pemberitahuan" style="margin-bottom:14px">' + ikon('award') + '<span>' + (pt.aktif ? 'Kurang ' + e(U.rupiah(pt.kurang)) + ' lagi untuk poin menabung berikutnya.' : pt.beku ? 'Keanggotaan nonaktif: poin dibekukan dan dihitung lagi saat aktif kembali.' : pt.sesudahAnggota ? 'Belum menjadi anggota Shahib: poin dihitung dari setoran sesudah menjadi anggota.' : 'Belum menjadi anggota Shahib: poin menabung dicatat tertahan dan menjadi aktif saat aktivasi.') + '</span></p>' : '') +
@@ -134,7 +134,7 @@
   function excelSetoran() {
     var baris = Array.from(DB.t.Setoran.values()).sort(function (a, b) { return a.tanggal < b.tanggal ? 1 : -1; }).map(function (s) {
       var p = DB.t.Profil.get(s.profilId) || {};
-      return [s.tanggal, p.nama || s.profilId, s.profilId, JENIS[s.jenis] || s.jenis, +s.nominal || 0, s.status === 'SAH' ? 'Sah' : 'Batal', s.status === 'BATAL' ? s.alasanBatal : s.keterangan, (DB.t.Pengguna.get(s.oleh) || {}).nama || s.oleh];
+      return [s.tanggal, U.nm(p) || s.profilId, s.profilId, JENIS[s.jenis] || s.jenis, +s.nominal || 0, s.status === 'SAH' ? 'Sah' : 'Batal', s.status === 'BATAL' ? s.alasanBatal : s.keterangan, (DB.t.Pengguna.get(s.oleh) || {}).nama || s.oleh];
     });
     U.excel('Setoran IBAD TOUR', 'Setoran', 'DAFTAR SETORAN TABUNGAN & DP', [['Tanggal', 13, 'tanggal'], ['Nama', 30], ['ID profil', 12], ['Jenis', 16], ['Nominal', 15, 'angka'], ['Status', 9], ['Keterangan', 30], ['Dicatat oleh', 18]], baris);
   }
@@ -170,7 +170,7 @@
             if (!p && ambil('hp')) p = indeks.hp[B.normHp(ambil('hp'))];
             if (!p && ambil('nama')) p = indeks.nama[B.normNama(ambil('nama'))] || null;
             var jn = B.normTeks(String(ambil('jenis'))).toUpperCase(), baris = hi + 2 + k;
-            var d = { i: baris, profilId: p ? p.id : '', jenis: /DP|TITIP/.test(jn) ? 'DP' : 'TABUNGAN', tanggal: B.parseTanggal(ambil('tanggal')), nominal: String(ambil('nominal')).replace(/[^\d]/g, ''), keterangan: String(ambil('ket') || '').slice(0, 200), nama: p ? p.nama : String(ambil('nama') || ambil('nik') || '') };
+            var d = { i: baris, profilId: p ? p.id : '', jenis: /DP|TITIP/.test(jn) ? 'DP' : 'TABUNGAN', tanggal: B.parseTanggal(ambil('tanggal')), nominal: String(ambil('nominal')).replace(/[^\d]/g, ''), keterangan: String(ambil('ket') || '').slice(0, 200), nama: p ? U.nm(p) : String(ambil('nama') || ambil('nik') || '') };
             if (!p) gagal.push({ i: baris, pesan: 'Jamaah tidak ditemukan: ' + d.nama }); else cocok.push(d);
           });
           return { cocok: cocok, gagal: gagal, nama: file.name };
@@ -249,7 +249,7 @@
   function calonFu() {
     var t = Data.T(), L = Data.L(), out = [];
     DB.t.Profil.forEach(function (p) {
-      if (p.arsip === 'YA') return;
+      if (p.arsip === 'YA' || p.wafat) return;                    /* v2.9.0: berhenti sejak dilaporkan wafat */
       var inf = t.info.get(p.id); if (!inf) return;
       var calon = inf.label.indexOf('ALUMNI') > -1 || inf.label.indexOf('TAKLIM') > -1, adaFu = L.fu.has(p.id);
       if (!calon && !adaFu) return;
@@ -289,7 +289,7 @@
   }
   function namaRm(u) { return (DB.t.Pengguna.get(u) || {}).nama || u || ''; }
   function kartuFu(x, pilih, sub) {
-    return '<a class="kd' + (x.p.id === pilih ? ' pilih' : '') + '" href="#/followup/' + e(x.p.id) + '" data-pilih-id="' + e(x.p.id) + '"><div class="kd-atas">' + U.avatar(x.p) + '<div class="tumbuh"><div class="kd-nama">' + e(x.p.nama) + '</div><div class="kd-sub">' + sub + '</div></div></div>' +
+    return '<a class="kd' + (x.p.id === pilih ? ' pilih' : '') + '" href="#/followup/' + e(x.p.id) + '" data-pilih-id="' + e(x.p.id) + '"><div class="kd-atas">' + U.avatar(x.p) + '<div class="tumbuh"><div class="kd-nama">' + e(U.nm(x.p)) + '</div><div class="kd-sub">' + sub + '</div></div></div>' +
       '<div class="kd-bawah"><span class="status ' + kelasStatus(x.s) + '">' + e(STATUS[x.s]) + '</span>' + U.chips(x.inf.label.filter(function (l) { return l === 'ALUMNI' || l === 'TAKLIM'; })) + '</div></a>';
   }
   function subFu(x) {
@@ -319,7 +319,7 @@
         '<span class="fu-grup-judul"><b>' + e(d.g.nama) + '</b><small>' + (d.g.tanggal ? 'Berangkat ' + e(B.fmtTanggal(d.g.tanggal, 'pendek')) + ' · ' : '') + d.list.length + ' jamaah</small></span>' + ikon('chevron-down', 'kecil') +
         '<span class="fu-grup-progres"><span class="baris renggang"><span>' + sudah + ' dari ' + d.list.length + ' sudah dihubungi</span><b class="angka">' + p + '%</b></span>' + U.bilah(p, p >= 100 ? 'ok' : '') + (rinci ? '<small>' + e(rinci) + '</small>' : '') + '</span></button>' +
         (buka ? '<div class="fu-grup-isi">' + d.list.map(function (x) {
-          return '<a class="fu-baris' + (x.p.id === pilih ? ' pilih' : '') + '" href="#/followup/' + e(x.p.id) + '" data-pilih-id="' + e(x.p.id) + '">' + U.avatar(x.p, 'kecil') + '<span class="tumbuh"><b>' + e(x.p.nama) + '</b><small>' + (x.f ? e(U.tgl(x.f.tanggal)) + ' · ' + e(namaRm(x.f.oleh)) : (B.hpValid(x.p.hp) ? e(B.fmtHp(x.p.hp)) : 'Nomor HP belum ada')) + '</small></span><span class="status ' + kelasStatus(x.s) + '">' + e(x.s === 'MENOLAK' ? 'Menunda' : STATUS[x.s]) + '</span></a>';
+          return '<a class="fu-baris' + (x.p.id === pilih ? ' pilih' : '') + '" href="#/followup/' + e(x.p.id) + '" data-pilih-id="' + e(x.p.id) + '">' + U.avatar(x.p, 'kecil') + '<span class="tumbuh"><b>' + e(U.nm(x.p)) + '</b><small>' + (x.f ? e(U.tgl(x.f.tanggal)) + ' · ' + e(namaRm(x.f.oleh)) : (B.hpValid(x.p.hp) ? e(B.fmtHp(x.p.hp)) : 'Nomor HP belum ada')) + '</small></span><span class="status ' + kelasStatus(x.s) + '">' + e(x.s === 'MENOLAK' ? 'Menunda' : STATUS[x.s]) + '</span></a>';
         }).join('') + '</div>' : '') + '</div>';
     }).join('');
   }
@@ -353,7 +353,7 @@
     };
     L.fu.forEach(function (list, pid) {
       var pr = DB.t.Profil.get(pid); if (!pr) return;
-      list.forEach(function (f) { masuk(f, pr.nama, 'Jamaah', '#/followup/' + pid); });
+      list.forEach(function (f) { masuk(f, U.nm(pr), 'Jamaah', '#/followup/' + pid); });
     });
     L.fuProspek.forEach(function (list, pid) {
       var x = DB.t.Prospek.get(pid); if (!x) return;
@@ -428,7 +428,7 @@
   /* dari Majelis: tidak hadir 3 agenda Rutin berturut-turut (dihitung server; hilang setelah di-follow up atau hadir lagi) */
   var _mangkir = null;
   function muatMangkir() {
-    var isi = function (d) { var s = JSON.stringify(d); if (!_mangkir || _mangkir.s !== s) { _mangkir = { s: s, daftar: d.daftar, kajian: d.kajian }; if (/^#\/followup/.test(location.hash)) MR.Router.segarkanDiam(); } };
+    var isi = function (d) { d = Object.assign({}, d, { daftar: (d.daftar || []).filter(function (x) { return !(DB.t.Profil.get(x.profilId) || {}).wafat; }) }); var s = JSON.stringify(d); if (!_mangkir || _mangkir.s !== s) { _mangkir = { s: s, daftar: d.daftar, kajian: d.kajian }; if (/^#\/followup/.test(location.hash)) MR.Router.segarkanDiam(); } };
     API.Q('majelis.mangkir', {}, { umur: 30000, diam: true, saatBerubah: isi }).then(isi).catch(function () { });
   }
   function htmlMangkir(pilih, q) {
@@ -494,19 +494,20 @@
     var p = DB.t.Profil.get(pid);
     if (!p) { w.innerHTML = '<div class="panel panel-rincian">' + U.kosong('phone-call', 'Pilih jamaah', 'Pilih dari agenda, grup, atau tahapan untuk mencatat hasil follow up dan menjadwalkan langkah berikutnya.') + '</div>'; return; }
     var inf = Data.T().info.get(pid), L = Data.L(), riw = L.fu.get(pid) || [], s = statusFu(pid), ag = Data.T().agt.get(pid), pj = (L.pjProfil.get(pid) || [])[0];
-    var menunggu = pj && pj.status === 'MENUNGGU', bisaFu = Sesi.op() || Sesi.rm();
+    var menunggu = pj && pj.status === 'MENUNGGU', bisaFu = (Sesi.op() || Sesi.rm()) && !p.wafat;
     var idx = s === 'MENOLAK' ? 1 : TAHAP.map(function (t) { return t[0]; }).indexOf(s);
     w.innerHTML = '<div class="panel panel-rincian"><a class="btn kecil kembali-hp" href="#/followup" style="margin-bottom:12px">' + ikon('arrow-left') + 'Kembali</a>' +
-      '<div class="fu-kepala">' + U.avatar(p) + '<div class="fu-id"><h1>' + e(p.nama) + '</h1>' +
+      '<div class="fu-kepala">' + U.avatar(p) + '<div class="fu-id"><h1>' + e(U.nm(p)) + '</h1>' +
       '<p class="redup"><a href="#/jamaah/' + e(p.id) + '">' + e(p.id) + '</a> · ' + (B.hpValid(p.hp) ? e(B.fmtHp(p.hp)) : 'Nomor HP belum ada') + (inf && inf.terakhir && inf.terakhir.g.nama ? ' · ' + e(inf.terakhir.g.nama) : '') + '</p>' +
       '<div class="baris bungkus"><span class="status ' + kelasStatus(s) + '">' + e(STATUS[s]) + '</span>' + (inf ? U.chips(inf.label) : '') + '</div></div>' +
       '<div class="fu-aksi">' + (B.hpValid(p.hp) ? '<button type="button" class="btn kecil" data-f="wa" aria-haspopup="menu">' + ikon('message-circle', 'kecil') + 'WhatsApp</button>' : '') +
-      (s !== 'AKTIF' && !menunggu && Sesi.rm() ? '<button type="button" class="btn kecil primer" data-f="ajukan">' + ikon('send', 'kecil') + 'Ajukan aktivasi</button>' : '') +
-      (s !== 'AKTIF' && Sesi.op() ? '<button type="button" class="btn kecil primer" data-f="aktifkan">' + ikon('badge-check', 'kecil') + 'Aktifkan</button>' : '') + '</div></div>' +
+      (s !== 'AKTIF' && !menunggu && bisaFu && Sesi.rm() ? '<button type="button" class="btn kecil primer" data-f="ajukan">' + ikon('send', 'kecil') + 'Ajukan aktivasi</button>' : '') +
+      (s !== 'AKTIF' && bisaFu && Sesi.op() ? '<button type="button" class="btn kecil primer" data-f="aktifkan">' + ikon('badge-check', 'kecil') + 'Aktifkan</button>' : '') + '</div></div>' +
       Bar.html('tahapan-followup', 'tahapan fu-tahapan', TAHAP.map(function (t, i) {
         var k = i < idx ? 'lewat' : i === idx ? 'kini' : '';
         return '<div class="thp ' + k + '" title="' + e(t[1]) + '">' + (i <= idx ? ikon('circle-check', 'kecil') : '') + (t[2] ? '<span class="thp-pjg">' + e(t[1]) + '</span><span class="thp-pdk">' + e(t[2]) + '</span>' : e(t[1])) + '</div>';
       }).join(''), { atr: 'role="group" aria-label="Tahapan follow up"' }) +
+      (p.wafat ? '<p class="pemberitahuan">' + ikon('flower-2') + '<span>' + (p.wafat === 'WAFAT' ? 'Telah wafat' + (p.wafatTgl ? ' ' + e(B.fmtWafat(p.wafatTgl)) : '') : 'Dilaporkan wafat') + '. Follow up dihentikan; riwayatnya tetap tersimpan.</span></p>' : '') +
       (menunggu ? '<p class="pemberitahuan">' + ikon('hourglass') + 'Pengajuan ' + e(pj.id) + ' menunggu verifikasi Operational (' + e(U.waktu(pj.dibuat)) + ').</p>' : '') +
       (pj && pj.status === 'DITOLAK' ? '<p class="pemberitahuan">' + ikon('circle-x') + 'Pengajuan terakhir ditolak: ' + e(pj.catatan) + '</p>' : '') +
       (ag && ag.status === 'AKTIF' ? '<p class="pemberitahuan ok">' + ikon('badge-check') + 'Aktif sebagai ' + e(U.jenisAnggota(ag.jenis)) + ' · ' + e(B.kodeAnggota(ag)) + ' sejak ' + e(U.tgl(ag.tanggalAktif)) + '.</p>' : '') +

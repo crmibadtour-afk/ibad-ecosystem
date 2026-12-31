@@ -10,14 +10,14 @@
     judul: 'Ringkasan',
     render: function (ctx) {
       var t = Data.T(), hari = t.hari, th = hari.slice(0, 4);
-      var aktif = 0, alumni = 0, lengkap = 0, paspor = [], ultah = [];
+      var aktif = 0, alumni = 0, lengkap = 0, wafat = 0, paspor = [], ultah = [];
       DB.t.Profil.forEach(function (p) {
-        if (p.arsip === 'YA') return; aktif++;
+        if (p.arsip === 'YA') return; if (p.wafat === 'WAFAT') { wafat++; return; } aktif++;          /* yang wafat ditulis terpisah */
         var inf = t.info.get(p.id); if (!inf) return;
         if (inf.label.indexOf('ALUMNI') > -1) alumni++;
         if (p.statusData === 'LENGKAP') lengkap++;
         if (inf.paspor && inf.mendatang) paspor.push({ p: p, inf: inf });
-        if (p.tglLahir) { var u = B.tglUltah(p.tglLahir, +th); if (u < hari) u = B.tglUltah(p.tglLahir, +th + 1); var d = B.selisihHari(hari, u); if (d <= 7) ultah.push({ p: p, u: u, d: d }); }
+        if (p.tglLahir && !p.wafat) { var u = B.tglUltah(p.tglLahir, +th); if (u < hari) u = B.tglUltah(p.tglLahir, +th + 1); var d = B.selisihHari(hari, u); if (d <= 7) ultah.push({ p: p, u: u, d: d }); }
       });
       paspor.sort(function (a, b) { return a.inf.mendatang.tanggal < b.inf.mendatang.tanggal ? -1 : 1; });
       ultah.sort(function (a, b) { return a.d - b.d; });
@@ -27,7 +27,7 @@
       var datang = grup.filter(function (g) { return g.tanggal >= hari; }).sort(function (a, b) { return a.tanggal < b.tanggal ? -1 : 1; });
       var aktifGrup = grup.filter(function (g) { return g.tanggal >= B.tambahHari(hari, -30); }).sort(function (a, b) { return a.tanggal < b.tanggal ? -1 : 1; });
       var dir = Sesi.dir();
-      var kpi = [['Total jamaah', aktif.toLocaleString('id-ID'), lengkap.toLocaleString('id-ID') + ' data lengkap'], ['Grup tahun ' + th, tahunIni.length, datang.length + ' akan berangkat'],
+      var kpi = [['Total jamaah', aktif.toLocaleString('id-ID'), lengkap.toLocaleString('id-ID') + ' data lengkap' + (wafat ? ' · ' + wafat.toLocaleString('id-ID') + ' wafat (terpisah)' : '')], ['Grup tahun ' + th, tahunIni.length, datang.length + ' akan berangkat'],
         ['Alumni', alumni.toLocaleString('id-ID'), 'Berangkat bersama IBAD TOUR'], ['Perlu dicek', cek, 'Temuan data terbuka']];
       ctx.el.innerHTML = '<div class="kepala-hal"><div class="judul"><h1>Ringkasan</h1><p>Pantauan jamaah, keberangkatan terdekat, dan kelengkapan berkas. Diperbarui ' + e(U.waktu(new Date(Date.now() + 7 * 3600e3).toISOString().replace('T', ' ').slice(0, 16))) + '.</p></div>' +
         '<div class="aksi"><button type="button" class="btn" data-a="cetak">' + ikon('printer') + 'Cetak / PDF</button><button type="button" class="btn" data-a="excel">' + ikon('download') + 'Unduh Excel</button></div></div>' +
@@ -39,7 +39,7 @@
             '<h3>' + e(g.nama) + '</h3><div class="redup teks-kecil">' + e(B.fmtTanggal(g.tanggal, 'pendek')) + ' · ' + k.jamaah + ' jamaah</div><div class="baris-bawah"><span>Berkas lengkap ' + k.lengkap + ' dari ' + k.total + '</span><b>' + k.persen + '%</b></div>' + U.bilah(k.persen, i === 0 ? 'gelap' : '') + '</a>';
         }).join('') || '<div class="ki">' + U.kosong('plane-takeoff', 'Belum ada keberangkatan terjadwal') + '</div>') + '</div>' +
         '<div class="grid g2" style="margin-top:20px"><div class="ki"><div class="ki-kepala">' + ikon('triangle-alert') + '<h3>Peringatan paspor</h3>' + (paspor.length ? '<span class="status kurang">' + paspor.length + '</span>' : '') + '</div>' +
-        (paspor.length ? paspor.slice(0, 8).map(function (x) { return '<a class="orang-mini" href="#/jamaah/' + e(x.p.id) + '">' + U.avatar(x.p, 'kecil') + '<span class="tumbuh"><b>' + e(x.p.nama) + '</b><small>' + e(x.inf.mendatang.g.nama) + ' · habis ' + e(U.tgl(x.p.pasporHabis)) + '</small></span><span class="status kurang">' + (x.inf.paspor.tingkat === 'habis' ? 'Habis' : '< ' + t.batasPaspor + ' bln') + '</span></a>'; }).join('') + (paspor.length > 8 ? '<a class="btn kecil" href="#/jamaah?saring=1">Lihat semua</a>' : '') : '<p class="redup">Tidak ada paspor bermasalah untuk keberangkatan mendatang.</p>') + '</div>' +
+        (paspor.length ? paspor.slice(0, 8).map(function (x) { return '<a class="orang-mini" href="#/jamaah/' + e(x.p.id) + '">' + U.avatar(x.p, 'kecil') + '<span class="tumbuh"><b>' + e(U.nm(x.p)) + '</b><small>' + e(x.inf.mendatang.g.nama) + ' · habis ' + e(U.tgl(x.p.pasporHabis)) + '</small></span><span class="status kurang">' + (x.inf.paspor.tingkat === 'habis' ? 'Habis' : '< ' + t.batasPaspor + ' bln') + '</span></a>'; }).join('') + (paspor.length > 8 ? '<a class="btn kecil" href="#/jamaah?saring=1">Lihat semua</a>' : '') : '<p class="redup">Tidak ada paspor bermasalah untuk keberangkatan mendatang.</p>') + '</div>' +
         '<div class="ki"><div class="ki-kepala">' + ikon('cake') + '<h3>Ulang tahun 7 hari ke depan</h3><a class="btn kecil" href="#/ultah">Kalender</a></div>' +
         (ultah.length ? ultah.slice(0, 8).map(function (x) { return '<div class="orang-mini">' + U.avatar(x.p, 'kecil') + '<a class="tumbuh" href="#/jamaah/' + e(x.p.id) + '" style="color:inherit"><b>' + e(x.p.nama) + '</b><small>' + (x.d === 0 ? 'Hari ini' : e(B.fmtTanggal(x.u, 'pendek'))) + ' · ' + B.usia(x.p.tglLahir, x.u) + ' tahun</small></a>' + (B.hpValid(x.p.hp) ? '<button type="button" class="ikon-aksi emas" data-a="ucap" data-id="' + e(x.p.id) + '" data-u="' + x.u + '" aria-label="Kirim ucapan">' + ikon('message-circle', 'kecil') + '</button>' : '') + '</div>'; }).join('') : '<p class="redup">Tidak ada yang berulang tahun dalam 7 hari ke depan.</p>') + '</div></div>' +
         '<div class="grid g2" style="margin-top:20px"><div class="ki"><div class="ki-kepala">' + ikon('list-checks') + '<h3>Kelengkapan grup</h3></div>' +
@@ -106,7 +106,7 @@
         if (!w.isConnected) return; var n = d.jumlah, ada = n.ANTRI + n.TERKIRIM + n.GAGAL + n.LEWATI;
         w.innerHTML = kepala + '<p class="redup teks-kecil">' + (a.aktif ? 'Menyala. Dikirim setiap hari sekitar pukul ' + ('0' + (a.jam || 8)).slice(-2) + '.00.' : 'Sedang mati. Ucapan dikirim manual lewat tombol WhatsApp.') + '</p>' + (ada ?
           Bar.html('status-ultah-wa', 'pil-saring', [['', 'Semua', ada]].concat(Object.keys(ST_WA).map(function (k) { return [k, ST_WA[k][0], n[k]]; })).map(function (x) { return '<button type="button" data-w="saring" data-v="' + x[0] + '" class="' + (saringWa === x[0] ? 'aktif' : '') + '">' + x[1] + ' <b class="angka">' + x[2] + '</b></button>'; }).join(''), { gaya: 'margin:10px 0' }) +
-          (d.baris.length ? '<ul class="daftar-wa">' + d.baris.map(function (x) { var s = ST_WA[x.status] || [x.status, 'netral']; return '<li><span class="tumbuh"><b>' + e(x.nama) + '</b><small>' + e(U.waktu(x.dikirim || x.dibuat)) + (x.tujuan ? ' · ' + e(x.tujuan) : '') + (x.status !== 'TERKIRIM' && x.respon ? ' · ' + e(x.respon) : '') + '</small></span><span class="status ' + s[1] + '">' + s[0] + '</span>' + (op && (x.status === 'GAGAL' || x.status === 'LEWATI') ? '<button type="button" class="btn kecil" data-w="ulang" data-id="' + e(x.id) + '">Kirim ulang</button>' : '') + '</li>'; }).join('') + '</ul>' : '<p class="redup">Tidak ada.</p>') : '') + '</div>';
+          (d.baris.length ? '<ul class="daftar-wa">' + d.baris.map(function (x) { var s = ST_WA[x.status] || [x.status, 'netral']; return '<li><span class="tumbuh"><b>' + e(U.nm(DB.t.Profil.get(String(x.refId || '').split('|')[1])) || x.nama) + '</b><small>' + e(U.waktu(x.dikirim || x.dibuat)) + (x.tujuan ? ' · ' + e(x.tujuan) : '') + (x.status !== 'TERKIRIM' && x.respon ? ' · ' + e(x.respon) : '') + '</small></span><span class="status ' + s[1] + '">' + s[0] + '</span>' + (op && (x.status === 'GAGAL' || x.status === 'LEWATI') ? '<button type="button" class="btn kecil" data-w="ulang" data-id="' + e(x.id) + '">Kirim ulang</button>' : '') + '</li>'; }).join('') + '</ul>' : '<p class="redup">Tidak ada.</p>') : '') + '</div>';
       }).catch(function () { });
     }
     w.onclick = function (ev) {
@@ -125,7 +125,7 @@
       var u = Sesi.pengguna.username, terkirim = {}; DB.t.TugasSelesai.forEach(function (x) { if (x.user === u || x.user === 'otomatis') terkirim[String(x.kunci).replace(/\|[^|]*$/, '')] = x.user === 'otomatis' ? 2 : 1; });
       var per = {}, thIni = +hari.slice(0, 4), tahunUltah = [y, thIni, thIni + 1].filter(function (v, i, a) { return a.indexOf(v) === i; });
       DB.t.Profil.forEach(function (p) {
-        if (p.arsip === 'YA' || !p.tglLahir) return;
+        if (p.arsip === 'YA' || p.wafat || !p.tglLahir) return;
         var inf = t.info.get(p.id); if (st.lb && (!inf || inf.label.indexOf(st.lb) < 0)) return;
         tahunUltah.forEach(function (th) { var tg = B.tglUltah(p.tglLahir, th); (per[tg] = per[tg] || []).push(p); });
       });
@@ -275,7 +275,7 @@
           '<select class="inp" data-aksi><option value="">Semua aksi</option>' + [['PROFIL', 'Profil'], ['GRUP', 'Grup'], ['PESERTA', 'Peserta'], ['BERKAS', 'Berkas'], ['IMPOR', 'Impor'], ['PDF', 'PDF'], ['KONTAK', 'Kontak'], ['CEK', 'Perlu dicek'], ['PENGATURAN', 'Pengaturan'], ['PENGGUNA', 'Pengguna'], ['MASUK', 'Masuk']].map(function (o) { return '<option value="' + o[0] + '"' + (st.f.aksi === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
           (d.baris.length ? '<div class="tabel-wadah"><table class="tabel responsif"><thead><tr><th>Waktu</th><th>Pengguna</th><th>Aksi</th><th>Ringkasan</th><th>Rujukan</th></tr></thead><tbody>' + d.baris.map(function (l) {
             var ref = l.entitas === 'Profil' && l.entitasId ? '<a class="tautan" href="#/jamaah/' + e(l.entitasId) + '">' + e(l.entitasId) + '</a>' : l.entitas === 'Grup' && l.entitasId ? '<a class="tautan" href="#/grup/' + e(l.entitasId) + '">' + e(l.entitasId) + '</a>' : e(l.entitasId);
-            return '<tr><td data-l="Waktu" class="angka" style="white-space:nowrap">' + e(U.waktu(l.waktu)) + '</td><td data-l="Pengguna">' + e((DB.t.Pengguna.get(l.user) || {}).nama || l.user) + '</td><td data-l="Aksi"><span class="chip isi">' + e(l.aksi) + '</span></td><td class="utama-m" data-l="Ringkasan">' + e(l.ringkasan) + '</td><td data-l="Rujukan">' + ref + '</td></tr>';
+            return '<tr><td data-l="Waktu" class="angka" style="white-space:nowrap">' + e(U.waktu(l.waktu)) + '</td><td data-l="Pengguna">' + e((DB.t.Pengguna.get(l.user) || {}).nama || l.user) + '</td><td data-l="Aksi"><span class="chip isi">' + e(l.aksi) + '</span></td><td class="utama-m" data-l="Ringkasan">' + e(Wafat.teks(l.ringkasan, l.entitasId)) + '</td><td data-l="Rujukan">' + ref + '</td></tr>';
           }).join('') + '</tbody></table></div>' : U.kosong('scroll-text', 'Tidak ada catatan')) +
           '<div class="baris renggang halaman-log" style="margin-top:14px"><button type="button" class="btn kecil" data-a="mundur"' + (st.hal ? '' : ' disabled') + '>' + ikon('chevron-left', 'kecil') + 'Lebih baru</button><span class="redup teks-kecil">Halaman ' + (st.hal + 1) + '</span><button type="button" class="btn kecil" data-a="maju"' + (d.adaLagi ? '' : ' disabled') + '>Lebih lama ' + ikon('chevron-right', 'kecil') + '</button></div></div>';
         ctx.aksi({ mundur: function () { st.hal = Math.max(0, st.hal - 1); MR.Router.muatUlang(); }, maju: function () { st.hal++; MR.Router.muatUlang(); } });

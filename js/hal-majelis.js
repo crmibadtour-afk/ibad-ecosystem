@@ -25,11 +25,12 @@
   function tidakHadir(a) {
     if (a.status === 'BATAL' || !agendaSelesai(a)) return [];
     var L = Data.L(), ada = {}; (L.hadir.get(a.id) || []).forEach(function (k) { if (k.status !== 'BATAL') ada[k.profilId] = 1; });
-    return Object.keys(L.mulaiMajelis).filter(function (id) { return !ada[id] && L.mulaiMajelis[id] <= a.tanggal; });
+    return Object.keys(L.mulaiMajelis).filter(function (id) { return !ada[id] && L.mulaiMajelis[id] <= a.tanggal && !B.sesudahWafat(DB.t.Profil.get(id), a.tanggal); });
   }
   /* kehadiran satu orang di satu agenda → [tulisan, warna] */
   function kehadiran(pid, a, k) {
     if (k) return [k.cara === 'IMPOR' ? 'Hadir' : 'Hadir ' + String(k.waktu).slice(11, 16), 'lengkap'];          /* data lama: jam datangnya tidak diketahui */
+    if (B.sesudahWafat(DB.t.Profil.get(pid), a.tanggal)) return ['Telah wafat', 'netral'];
     if (!agendaSelesai(a)) return ['Belum absen', 'cek'];
     return Data.L().mulaiMajelis[pid] > a.tanggal ? ['Belum terdaftar', 'netral'] : ['Tidak hadir', 'kurang'];
   }
@@ -144,7 +145,7 @@
         '<div class="tumpuk-8" style="margin-top:16px"><button type="button" class="btn lebar-penuh" data-pilih>' + ikon('search') + 'Pilih profil yang sudah ada</button>' +
         '<div class="form-bagian">Atau buat profil Taklim baru</div>' + U.form([{ k: 'nama', label: 'Nama lengkap', nilai: tamu.nama || '', wajib: true }, { k: 'jk', label: 'Jenis kelamin', jenis: 'pilih', opsi: [['L', 'Laki-laki'], ['P', 'Perempuan']], lebar: 'l3' }, { k: 'tglLahir', label: 'Tanggal lahir', jenis: 'tanggal', nilai: tamu.tglLahir || '', lebar: 'l3' }]) + '</div>',
       kaki: '<button type="button" class="btn" data-tutup>Batal</button><button type="button" class="btn primer" data-ok>' + ikon('user-plus') + 'Buat profil & sahkan</button>' });
-    var selesai = function (r) { m.tutup(); MR.UI.toast('Kehadiran ' + (r.profil ? r.profil.nama : '') + ' disahkan.', 'ok'); MR.Router.segarkanDiam(); };
+    var selesai = function (r) { m.tutup(); MR.UI.toast('Kehadiran ' + (r.profil ? U.nm(r.profil) : '') + ' disahkan.', 'ok'); MR.Router.segarkanDiam(); };
     m.el.querySelector('[data-pilih]').onclick = function () {
       U.pilihProfil({ judul: 'Profil untuk ' + (k.hp ? B.fmtHp(k.hp) : tamu.nama || 'peserta ini'), awal: false }).then(function (p) {
         if (!p || !p.id) return;
@@ -253,14 +254,14 @@
     if ((tab === 'tunggu' && !tunggu.length) || (tab === 'absen' && !bisaAbsen)) tab = 'hadir';
     var baris = function (k) {
       var p = k.profilId ? DB.t.Profil.get(k.profilId) : null, tamu = {}; try { tamu = JSON.parse(k.dataTamu || '{}'); } catch (x) { }
-      var nama = p ? p.nama : (tamu.nama || B.fmtHp(k.hp)), ag = p ? Data.T().agt.get(p.id) : null;
+      var nama = p ? U.nm(p) : (tamu.nama || B.fmtHp(k.hp)), ag = p ? Data.T().agt.get(p.id) : null;
       return '<div class="hadir-baris">' + U.avatar(p || { nama: nama }, p ? 'kecil' : 'kecil emas') + '<div class="tumbuh"><b>' + (p ? '<a href="#/jamaah/' + e(p.id) + '">' + e(nama) + '</a>' : e(nama)) + '</b><small>' + (k.cara === 'IMPOR' ? '' : e(String(k.waktu).slice(11, 16)) + ' · ') + e(CARA[k.cara] || k.cara) + (ASAL[k.sumber] ? ' · ' + ASAL[k.sumber] : '') +
-        (k.cara === 'MANDIRI' && +k.jarak ? ' · ' + U.angka(k.jarak) + ' m' : '') + (ag && ag.status === 'AKTIF' ? ' · ' + e(B.kodeAnggota(ag)) : '') + (k.status === 'MENUNGGU' ? (k.hp ? ' · ' + e(B.fmtHp(k.hp)) : '') + (tamu.kota ? ' · ' + e(tamu.kota) : '') + (tamu.tglLahir ? ' · lahir ' + e(U.tgl(tamu.tglLahir)) : '') : '') + (k.pengajak && DB.t.Profil.get(k.pengajak) ? ' · diajak ' + e(DB.t.Profil.get(k.pengajak).nama) : '') + (k.status === 'BATAL' ? ' · ' + e(k.catatan) : '') + '</small></div>' +
+        (k.cara === 'MANDIRI' && +k.jarak ? ' · ' + U.angka(k.jarak) + ' m' : '') + (ag && ag.status === 'AKTIF' ? ' · ' + e(B.kodeAnggota(ag)) : '') + (k.status === 'MENUNGGU' ? (k.hp ? ' · ' + e(B.fmtHp(k.hp)) : '') + (tamu.kota ? ' · ' + e(tamu.kota) : '') + (tamu.tglLahir ? ' · lahir ' + e(U.tgl(tamu.tglLahir)) : '') : '') + (k.pengajak && DB.t.Profil.get(k.pengajak) ? ' · diajak ' + e(U.nm(DB.t.Profil.get(k.pengajak))) : '') + (k.status === 'BATAL' ? ' · ' + e(k.catatan) : '') + '</small></div>' +
         '<div class="baris">' + (k.fotoId ? '<button type="button" class="btn kecil ikon" data-m="foto" data-id="' + e(k.id) + '" aria-label="Lihat foto absen" title="Foto absen">' + ikon('camera', 'kecil') + '</button>' : '') +
         (op && k.status === 'MENUNGGU' ? '<button type="button" class="btn kecil primer" data-m="cocok" data-id="' + e(k.id) + '">Cocokkan</button>' : '') +
         (op && k.status === 'SAH' ? '<button type="button" class="btn kecil ikon" data-m="batal" data-id="' + e(k.id) + '" aria-label="Batalkan kehadiran" title="Batalkan">' + ikon('x', 'kecil') + '</button>' : '') + '</div></div>';
     };
-    var barisAbsen = function (p) { var ag = Data.T().agt.get(p.id); return '<div class="hadir-baris">' + U.avatar(p, 'kecil') + '<div class="tumbuh"><b><a href="#/jamaah/' + e(p.id) + '">' + e(p.nama) + '</a></b><small>' + e(ag && ag.status === 'AKTIF' ? B.kodeAnggota(ag) : p.id) + '</small></div><span class="status kurang">Tidak hadir</span></div>'; };
+    var barisAbsen = function (p) { var ag = Data.T().agt.get(p.id); return '<div class="hadir-baris">' + U.avatar(p, 'kecil') + '<div class="tumbuh"><b><a href="#/jamaah/' + e(p.id) + '">' + e(U.nm(p)) + '</a></b><small>' + e(ag && ag.status === 'AKTIF' ? B.kodeAnggota(ag) : p.id) + '</small></div><span class="status kurang">Tidak hadir</span></div>'; };
     if (tab === 'absen') absen = absen.map(function (x) { return DB.t.Profil.get(x); }).filter(Boolean).sort(function (x, y) { return x.nama < y.nama ? -1 : 1; });
     var isiTab = tab === 'tunggu' ? tunggu : tab === 'batal' ? batal : tab === 'absen' ? absen : sah, maks = 100;
     w.innerHTML = '<div class="panel panel-rincian"><a class="btn kecil kembali-hp" href="#/majelis' + (ctx.st._sub ? '/' + ctx.st._sub : '') + '" style="margin-bottom:12px">' + ikon('arrow-left') + 'Kembali</a>' +
@@ -284,11 +285,11 @@
       else if (act === 'qr') tampilQr(A);
       else if (act === 'foto') Keanggotaan.lihatBukti('KEHADIRAN', K.id, 'Foto absen ' + String(K.waktu).slice(11, 16));
       else if (act === 'cocok') cocokkan(K);
-      else if (act === 'batal') batalHadir(K, K.profilId && DB.t.Profil.get(K.profilId) ? DB.t.Profil.get(K.profilId).nama : K.hp);
+      else if (act === 'batal') batalHadir(K, K.profilId && DB.t.Profil.get(K.profilId) ? U.nm(DB.t.Profil.get(K.profilId)) : K.hp);
       else if (act === 'pindai') Pindai.buka({ judul: 'Pindai ID Card', sub: e(A.nama), saatKode: function (kode) { return T('hadir.catat', { agendaId: A.id, kode: kode }, { diam: true }); }, saatSelesai: function () { MR.Router.segarkanDiam(); } });
       else if (act === 'manual') U.pilihProfil({ judul: 'Absen manual', sub: 'Cari jamaah yang hadir di ' + A.nama }).then(function (p) {
         if (!p || !p.id) return;
-        T('hadir.catat', { agendaId: A.id, profilId: p.id }).then(function (r) { MR.UI.toast(r.sudah ? p.nama + ' sudah tercatat hadir.' : p.nama + ' tercatat hadir.', 'ok'); MR.Router.segarkanDiam(); }, function (er) { MR.UI.galat(er); });
+        T('hadir.catat', { agendaId: A.id, profilId: p.id }).then(function (r) { MR.UI.toast(r.sudah ? U.nm(p) + ' sudah tercatat hadir.' : U.nm(p) + ' tercatat hadir.', 'ok'); MR.Router.segarkanDiam(); }, function (er) { MR.UI.galat(er); });
       });
       else if (act === 'lain') U.menuTarik(b, [
         op ? { label: 'Ubah agenda', ikon: 'pencil', fn: function () { formAgenda(A); } } : null,
@@ -306,10 +307,10 @@
     var baris = (Data.L().hadir.get(a.id) || []).sort(function (x, y) { return x.waktu < y.waktu ? -1 : 1; }).map(function (k, i) {
       var p = k.profilId ? DB.t.Profil.get(k.profilId) : null, tamu = {}; try { tamu = JSON.parse(k.dataTamu || '{}'); } catch (x) { }
       var ag = p ? Data.T().agt.get(p.id) : null;
-      return [i + 1, p ? p.nama : tamu.nama || '', p ? p.id : '', ag && ag.status === 'AKTIF' ? B.kodeAnggota(ag) : '', B.fmtHp(k.hp || (p && p.hp) || ''), k.cara === 'IMPOR' ? '' : String(k.waktu).slice(11, 16), CARA[k.cara] || k.cara, { SAH: 'Hadir', MENUNGGU: 'Menunggu dicocokkan', BATAL: 'Dibatalkan' }[k.status], k.cara === 'MANDIRI' ? +k.jarak || 0 : '', k.catatan || ''];
+      return [i + 1, p ? U.nm(p) : tamu.nama || '', p ? p.id : '', ag && ag.status === 'AKTIF' ? B.kodeAnggota(ag) : '', B.fmtHp(k.hp || (p && p.hp) || ''), k.cara === 'IMPOR' ? '' : String(k.waktu).slice(11, 16), CARA[k.cara] || k.cara, { SAH: 'Hadir', MENUNGGU: 'Menunggu dicocokkan', BATAL: 'Dibatalkan' }[k.status], k.cara === 'MANDIRI' ? +k.jarak || 0 : '', k.catatan || ''];
     });
     tidakHadir(a).map(function (id) { return DB.t.Profil.get(id); }).filter(Boolean).sort(function (x, y) { return x.nama < y.nama ? -1 : 1; }).forEach(function (p) {
-      var ag = Data.T().agt.get(p.id); baris.push([baris.length + 1, p.nama, p.id, ag && ag.status === 'AKTIF' ? B.kodeAnggota(ag) : '', B.fmtHp(p.hp || ''), '', '', 'Tidak hadir', '', '']);
+      var ag = Data.T().agt.get(p.id); baris.push([baris.length + 1, U.nm(p), p.id, ag && ag.status === 'AKTIF' ? B.kodeAnggota(ag) : '', B.fmtHp(p.hp || ''), '', '', 'Tidak hadir', '', '']);
     });
     U.excel('Daftar hadir ' + a.nama + ' ' + a.tanggal, 'Daftar hadir', 'DAFTAR HADIR ' + a.nama.toUpperCase() + ' · ' + B.fmtTanggal(a.tanggal), [['No', 5, 'angka'], ['Nama', 30], ['ID profil', 12], ['Kode anggota', 15], ['Nomor HP', 16], ['Jam', 8], ['Cara', 10], ['Kehadiran', 14], ['Jarak (m)', 10, 'angka'], ['Catatan', 26]], baris);
   }
@@ -318,17 +319,17 @@
   function riwayatOrang(pid) {
     var L = Data.L(), kh = {}, mulai = L.mulaiMajelis[pid], h = B.hariIni(), n = 0; (L.hadirProfil.get(pid) || []).forEach(function (k) { kh[k.agendaId] = k; });
     var poin = {}; ((L.poin.get(pid) || {}).list || []).forEach(function (x) { if (/^HADIR\|/.test(x.refId) && x.status !== 'BATAL') poin[x.refId.slice(6)] = +x.jumlah || 0; });
-    var l = Array.from(DB.t.Agenda.values()).filter(function (a) { return a.status !== 'BATAL' && a.tanggal <= h && (kh[a.id] || (mulai && mulai <= a.tanggal && agendaSelesai(a))); }).sort(function (x, y) { return x.waktu < y.waktu ? 1 : -1; });
+    var l = Array.from(DB.t.Agenda.values()).filter(function (a) { return a.status !== 'BATAL' && a.tanggal <= h && (kh[a.id] || (mulai && mulai <= a.tanggal && agendaSelesai(a) && !B.sesudahWafat(DB.t.Profil.get(pid), a.tanggal))); }).sort(function (x, y) { return x.waktu < y.waktu ? 1 : -1; });
     return { daftar: l.map(function (a) { var k = kh[a.id], s = kehadiran(pid, a, k); if (k) n++; return { a: a, k: k, teks: s[0], warna: s[1], poin: k ? poin[k.id] || 0 : 0 }; }), hadir: n };
   }
   function tampilRiwayat(pid) {
     var p = DB.t.Profil.get(pid), r = riwayatOrang(pid), th = '', tidak = r.daftar.filter(function (x) { return x.teks === 'Tidak hadir'; }).length, jml = r.daftar.reduce(function (s, x) { return s + x.poin; }, 0);
-    var m = MR.UI.modal({ judul: 'Riwayat kehadiran', sub: e(p.nama) + (Data.L().mulaiMajelis[pid] ? ' · peserta sejak ' + e(U.tgl(Data.L().mulaiMajelis[pid])) : ''), lebar: true,
+    var m = MR.UI.modal({ judul: 'Riwayat kehadiran', sub: e(U.nm(p)) + (Data.L().mulaiMajelis[pid] ? ' · peserta sejak ' + e(U.tgl(Data.L().mulaiMajelis[pid])) : ''), lebar: true,
       isi: MajelisLaporan.kpi([['Hadir', r.hadir, 'dari ' + r.daftar.length + ' kegiatan'], ['Tidak hadir', tidak, 'kegiatan'], ['Persentase', (r.hadir + tidak ? Math.round(r.hadir / (r.hadir + tidak) * 100) : 0) + '%', 'kehadiran'], ['Poin hadir', U.angka(jml), 'dari kehadiran']]) +
         (r.daftar.length ? '<ul class="daftar-poin mj-riwayat" style="margin-top:14px">' + r.daftar.map(function (x) { var t = x.a.tanggal.slice(0, 4), kepala = t !== th ? '<li><b class="redup">' + t + '</b></li>' : ''; th = t; return kepala + '<li><span class="tumbuh"><a href="#/majelis/riwayat/' + e(x.a.id) + '">' + e(x.a.nama) + '</a><small>' + e(B.fmtTanggal(x.a.tanggal, 'hari')) + (x.a.narasumber ? ' · ' + e(x.a.narasumber) : '') + (x.k ? ' · ' + e(CARA[x.k.cara] || x.k.cara) : '') + (x.poin ? ' · +' + U.angka(x.poin) + ' poin' : '') + '</small></span><span class="status ' + x.warna + '">' + e(x.teks) + '</span></li>'; }).join('') + '</ul>' : U.kosong('calendar-check', 'Belum ada kegiatan', 'Kehadiran di majelis taklim tampil di sini.')),
       kaki: '<button type="button" class="btn" data-xl>' + ikon('download') + 'Unduh Excel</button><button type="button" class="btn primer" data-tutup>Tutup</button>' });
     m.el.addEventListener('click', function (ev) { if (ev.target.closest('a[href^="#/"]')) m.tutup(); });
-    m.el.querySelector('[data-xl]').onclick = function () { U.excel('Riwayat hadir ' + p.nama, 'Riwayat', 'RIWAYAT KEHADIRAN ' + p.nama, [['Tanggal', 13, 'tanggal'], ['Kegiatan', 34], ['Jenis', 12], ['Narasumber', 28], ['Kehadiran', 14], ['Cara', 12], ['Poin', 8, 'angka']], r.daftar.map(function (x) { return [x.a.tanggal, x.a.nama, JENIS[x.a.jenis] || '', x.a.narasumber || '', x.k ? 'Hadir' : x.teks, x.k ? CARA[x.k.cara] || x.k.cara : '', x.poin]; })); };
+    m.el.querySelector('[data-xl]').onclick = function () { U.excel('Riwayat hadir ' + p.nama, 'Riwayat', 'RIWAYAT KEHADIRAN ' + U.nm(p), [['Tanggal', 13, 'tanggal'], ['Kegiatan', 34], ['Jenis', 12], ['Narasumber', 28], ['Kehadiran', 14], ['Cara', 12], ['Poin', 8, 'angka']], r.daftar.map(function (x) { return [x.a.tanggal, x.a.nama, JENIS[x.a.jenis] || '', x.a.narasumber || '', x.k ? 'Hadir' : x.teks, x.k ? CARA[x.k.cara] || x.k.cara : '', x.poin]; })); };
   }
 
   W.Majelis = { riwayatOrang: riwayatOrang, tampilRiwayat: tampilRiwayat, tampilQr: tampilQr, statusAgenda: statusAgenda, aturanPoin: aturanPoin, agendaSelesai: agendaSelesai, tidakHadir: tidakHadir, kehadiran: kehadiran, tglKajian: tglKajian, JENIS: JENIS, CARA: CARA };

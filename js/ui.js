@@ -30,9 +30,11 @@
   UI.peran = function (p) { return { JAMAAH: 'Jamaah', 'TOUR LEADER': 'Tour Leader', MUTHAWWIF: 'Muthawwif', PEMBIMBING: 'Pembimbing', PETUGAS: 'Petugas' }[p] || p || 'Jamaah'; };
   UI.namaPeran = function (p) { return { OPERATIONAL: 'Operational', RM: 'Relationship Manager', DIREKTUR: 'Direktur', PANITIA: 'Panitia' }[p] || p; };
 
+  /* v2.9.0: nama di layar. Alm./Almh. di depan nama jamaah yang wafat; kolom nama di database tidak berubah */
+  UI.nm = B.namaTampil;
   UI.avatar = function (p, kelas) {
     p = p || {}; var f = p.fotoKecilId || p.fotoId || '';
-    return '<span class="av ' + (kelas || '') + '"' + (f ? ' data-foto="' + e(f) + '"' : '') + '>' + e(B.inisial(p.nama || '?')) + '</span>';
+    return '<span class="av ' + (kelas || '') + (p.wafat === 'WAFAT' ? ' alm' : '') + '"' + (f ? ' data-foto="' + e(f) + '"' : '') + '>' + e(B.inisial(p.nama || '?')) + '</span>';
   };
   UI.chip = function (label) {
     var k = { ALUMNI: '', TAKLIM: '', TABURAH: 'isi', DP: 'isi', AGEN: 'isi', MEMBERSHIP: 'shahib', TRAVELPRENEUR: 'shahib' }[label];
@@ -62,6 +64,7 @@
   /* ---------- WhatsApp ---------- */
   UI.waUrl = function (hp, pesan) { var n = B.hp62(hp); return n ? 'https://wa.me/' + n + (pesan ? '?text=' + encodeURIComponent(pesan) : '') : ''; };
   UI.pesanSapa = function (p, isi) {
+    if (p.wafat) return 'Assalamu\'alaikum warahmatullahi wabarakatuh.\n\n' + (isi || '');          /* yang membaca keluarganya */
     var t = Data.pengaturan('sapaanWa') || "Assalamu'alaikum warahmatullahi wabarakatuh, {sapaan} {nama}.\n\n";
     return B.isiTemplate(t, { sapaan: B.sapaan(p), nama: B.judul(p.nama || '') }) + (isi || '');
   };
@@ -246,7 +249,7 @@
         wadah.innerHTML = out.length ? out.map(function (p, i) {
           var inf = t.info.get(p.id) || {};
           return '<button type="button" class="orang-mini' + (i === 0 ? ' fokus' : '') + '" data-id="' + e(p.id) + '">' + UI.avatar(p, 'kecil') +
-            '<span class="tumbuh"><b>' + e(p.nama) + '</b><small>' + e(p.id) + (p.tglLahir ? ' · ' + UI.tgl(p.tglLahir) : '') + (inf.terakhir ? ' · ' + e(inf.terakhir.g.nama || '') : '') + '</small></span>' +
+            '<span class="tumbuh"><b>' + e(UI.nm(p)) + '</b><small>' + e(p.id) + (p.tglLahir ? ' · ' + UI.tgl(p.tglLahir) : '') + (inf.terakhir ? ' · ' + e(inf.terakhir.g.nama || '') : '') + '</small></span>' + (W.Wafat ? Wafat.chip(p) : '') +
             (o.multi ? '<span class="saklar"><input type="checkbox" tabindex="-1"' + (dipilih[p.id] ? ' checked' : '') + '><i></i></span>' : ikon('chevron-right')) + '</button>';
         }).join('') : (q.length >= 2 ? UI.kosong('search', 'Tidak ditemukan', 'Periksa ejaan, atau buat profil baru.') : '');
         Foto.isi(wadah);

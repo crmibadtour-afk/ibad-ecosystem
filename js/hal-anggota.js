@@ -18,7 +18,7 @@
   function labelManual(p) { return String(p.label || '').split(',').map(function (x) { return x.trim(); }); }
   function kartuData(a, p) {
     var at = aturan();
-    return { nama: p ? p.nama : '', jenis: a.jenis, kodeIti: B.kodeAnggota(a), isiQr: B.isiQr(a), tanggalAktif: a.tanggalAktif, kode: at.kartu.kode === 'BARCODE' ? 'BARCODE' : 'QR', catatan: at.kartu.catatan };
+    return { nama: p ? U.nm(p) : '', jenis: a.jenis, kodeIti: B.kodeAnggota(a), isiQr: B.isiQr(a), tanggalAktif: a.tanggalAktif, kode: at.kartu.kode === 'BARCODE' ? 'BARCODE' : 'QR', catatan: at.kartu.catatan };
   }
   /* submenu tempat seorang anggota berada: membership | travelpreneur | nonaktif */
   var KELOMPOK = { membership: 'Shahib Membership', travelpreneur: 'Shahib Travelpreneur', nonaktif: 'Nonaktif' };
@@ -38,7 +38,7 @@
       var syarat = [];
       if (at.syarat.nik) syarat.push(['NIK 16 angka', B.nikValid(p.nik)]);
       if (at.syarat.hp) syarat.push(['Nomor HP', B.hpValid(p.hp)]);
-      var m = MR.UI.modal({ judul: 'Aktifkan keanggotaan', sub: e(p.nama) + ' · ' + e(p.id), sempit: true,
+      var m = MR.UI.modal({ judul: 'Aktifkan keanggotaan', sub: e(U.nm(p)) + ' · ' + e(p.id), sempit: true,
         isi: U.form([
           { k: 'jenis', label: 'Jenis keanggotaan', jenis: 'pilih', kosong: false, opsi: [['MEMBERSHIP', 'Shahib Membership'], ['TRAVELPRENEUR', 'Shahib Travelpreneur']], nilai: jenis },
           { k: 'tanggalGabung', label: 'Tanggal bergabung', jenis: 'tanggal', nilai: lama && lama.status === 'AKTIF' ? lama.tanggalAktif : B.hariIni(), lebar: 'l3', bantu: 'Ubah untuk anggota yang sudah bergabung sebelum aplikasi ini.' },
@@ -59,14 +59,14 @@
           var belum = Array.prototype.some.call(m.el.querySelectorAll('[data-syarat]'), function (c) { return !c.checked; });
           if (belum) { MR.UI.toast('Centang semua syarat tambahan terlebih dahulu.', 'warn'); return; }
           MR.UI.kerja(this, function () { return T('anggota.aktifkan', { profilId: p.id, jenis: d.jenis, rekeningBsi: d.rekeningBsi, catatan: d.catatan, tanggalGabung: d.tanggalGabung, nomorLama: d.nomorLama }); }, { form: f }).then(function (r) {
-            m.tutup(); MR.UI.toast(p.nama + ' aktif sebagai ' + U.jenisAnggota(r.anggota.jenis) + ' · ' + B.kodeAnggota(r.anggota), 'ok', { judul: 'Keanggotaan aktif' });
+            m.tutup(); MR.UI.toast(U.nm(p) + ' aktif sebagai ' + U.jenisAnggota(r.anggota.jenis) + ' · ' + B.kodeAnggota(r.anggota), 'ok', { judul: 'Keanggotaan aktif' });
             MR.Router.segarkanDiam(); selesai(r);
           }).catch(function () { });
         };
       });
     },
     ubahJenis: function (a, p) {
-      return MR.UI.konfirmasi({ judul: 'Ubah ke Travelpreneur?', pesan: (p ? p.nama : B.kodeAnggota(a)) + ' akan menjadi Shahib Travelpreneur dan mendapat nomor ITI-ST baru. Kode ' + B.kodeAnggota(a) + ' dipensiunkan (tetap bisa dicari) dan poinnya tetap. Kartu baru perlu dicetak.', ok: 'Ubah' }).then(function (y) {
+      return MR.UI.konfirmasi({ judul: 'Ubah ke Travelpreneur?', pesan: (p ? U.nm(p) : B.kodeAnggota(a)) + ' akan menjadi Shahib Travelpreneur dan mendapat nomor ITI-ST baru. Kode ' + B.kodeAnggota(a) + ' dipensiunkan (tetap bisa dicari) dan poinnya tetap. Kartu baru perlu dicetak.', ok: 'Ubah' }).then(function (y) {
         if (!y) return;
         return T('anggota.simpan', { kodeIti: a.kodeIti, jenis: 'TRAVELPRENEUR', alasan: 'Diubah Operational' }).then(function (r) { MR.UI.toast('Kode baru: ' + B.kodeAnggota(r.anggota), 'ok', { judul: 'Menjadi Travelpreneur' }); MR.Router.segarkanDiam(); }, function (er) { MR.UI.galat(er); });
       });
@@ -103,21 +103,21 @@
         return API.panggil('portalAkun.buat', { profilId: p.id, reset: !!reset }).then(function (r) {
           Data.terapkanRespons(r); MR.Router.segarkanDiam();
           var url = basisUrl() + 'portal/', pesan = U.pesanSapa(p, 'Akun Portal Anggota IBAD TOUR Anda sudah aktif.\n\nAlamat: ' + url + '\nNomor HP: ' + B.fmtHp(r.hp) + '\nPassword sementara: ' + r.sandiSementara + '\n\nSilakan masuk lalu ganti password Anda. Salam hangat penuh cinta dari keluarga besar IBAD TOUR.');
-          var m = MR.UI.modal({ judul: reset ? 'Password portal direset' : 'Akun portal dibuat', sub: e(p.nama), sempit: true,
+          var m = MR.UI.modal({ judul: reset ? 'Password portal direset' : 'Akun portal dibuat', sub: e(U.nm(p)), sempit: true,
             isi: '<div class="pemberitahuan">' + ikon('key-round') + 'Password sementara hanya tampil sekali. Sampaikan ke anggota; password wajib diganti saat pertama masuk.</div>' +
               '<dl class="bi-dua" style="margin-top:14px"><dt>Alamat portal</dt><dd class="putus">' + e(url) + '</dd><dt>Nomor HP</dt><dd>' + e(B.fmtHp(r.hp)) + '</dd><dt>Password sementara</dt><dd><code class="sandi-besar">' + e(r.sandiSementara) + '</code></dd></dl>',
-            kaki: '<button type="button" class="btn" data-salin>' + ikon('copy') + 'Salin</button><a class="btn primer" target="_blank" rel="noopener" href="' + e(U.waUrl(p.hp, pesan)) + '">' + ikon('message-circle') + 'Kirim WhatsApp</a>' });
+            kaki: '<button type="button" class="btn" data-salin>' + ikon('copy') + 'Salin</button>' + (p.wafat ? '' : '<a class="btn primer" target="_blank" rel="noopener" href="' + e(U.waUrl(p.hp, pesan)) + '">' + ikon('message-circle') + 'Kirim WhatsApp</a>') });
           m.el.querySelector('[data-salin]').onclick = function () { (navigator.clipboard ? navigator.clipboard.writeText(pesan) : Promise.reject()).then(function () { MR.UI.toast('Pesan disalin.', 'ok'); }, function () { MR.UI.toast('Salin manual dari kotak di atas.', 'warn'); }); };
         });
       };
       if (!reset) return jalan().catch(function (er) { MR.UI.galat(er); });
-      return MR.UI.konfirmasi({ judul: 'Reset password portal?', pesan: 'Password lama ' + p.nama + ' tidak berlaku lagi dan sesi portalnya berakhir.', ok: 'Reset' }).then(function (y) { if (y) return jalan().catch(function (er) { MR.UI.galat(er); }); });
+      return MR.UI.konfirmasi({ judul: 'Reset password portal?', pesan: 'Password lama ' + U.nm(p) + ' tidak berlaku lagi dan sesi portalnya berakhir.', ok: 'Reset' }).then(function (y) { if (y) return jalan().catch(function (er) { MR.UI.galat(er); }); });
     },
     akunStatus: function (p, aktif) {
       return T('portalAkun.status', { profilId: p.id, aktif: aktif }).then(function () { MR.UI.toast('Akun portal ' + (aktif ? 'diaktifkan.' : 'dinonaktifkan.'), 'ok'); MR.Router.segarkanDiam(); }, function (er) { MR.UI.galat(er); });
     },
     ajukan: function (p) {
-      var m = MR.UI.modal({ judul: 'Ajukan Shahib Membership', sub: e(p.nama), sempit: true, isi: U.form([{ k: 'catatan', label: 'Catatan untuk verifikator (opsional)', jenis: 'area', baris: 3, maks: 500, ph: 'Mis. sudah bersedia saat dihubungi lewat WhatsApp.' }]),
+      var m = MR.UI.modal({ judul: 'Ajukan Shahib Membership', sub: e(U.nm(p)), sempit: true, isi: U.form([{ k: 'catatan', label: 'Catatan untuk verifikator (opsional)', jenis: 'area', baris: 3, maks: 500, ph: 'Mis. sudah bersedia saat dihubungi lewat WhatsApp.' }]),
         kaki: '<button type="button" class="btn" data-tutup>Batal</button><button type="button" class="btn primer" data-ok>' + ikon('send') + 'Ajukan</button>' });
       m.el.querySelector('[data-ok]').onclick = function () {
         var f = m.el.querySelector('form'), d = U.bacaForm(f);
@@ -143,7 +143,7 @@
   function kartuAnggota(a, p, pilih) {
     var pn = Data.L().poin.get(a.profilId) || {}, tp = DB.t.TautanPortal.get(a.profilId);
     return '<a class="kd' + (a.kodeIti === pilih ? ' pilih' : '') + '" href="#/anggota/' + e(a.kodeIti) + '" data-pilih-id="' + e(a.kodeIti) + '"><div class="kd-atas">' + U.avatar(p) +
-      '<div class="tumbuh"><div class="kd-nama">' + e(p.nama) + '</div><div class="kd-sub">' + ikon('id-card', 'kecil') + ' ' + e(B.kodeAnggota(a)) + (a.kodeLama ? ' <span class="redup">· dulu ' + e(a.kodeLama.split(',').pop()) + '</span>' : '') + '</div></div></div>' +
+      '<div class="tumbuh"><div class="kd-nama">' + e(U.nm(p)) + '</div><div class="kd-sub">' + ikon('id-card', 'kecil') + ' ' + e(B.kodeAnggota(a)) + (a.kodeLama ? ' <span class="redup">· dulu ' + e(a.kodeLama.split(',').pop()) + '</span>' : '') + '</div></div></div>' +
       '<div class="kd-bawah"><span class="chip waktu">Sejak ' + e(U.tgl(a.tanggalAktif)) + '</span>' + (tp && tp.status === 'AKTIF' && tp.kartu === 'AKTIF' ? '<span class="chip isi">Kartu NFC</span>' : '') + '<span class="kanan angka-kecil">' + U.angka(pn.beku || pn.aktif) + ' poin' + (pn.beku ? ' beku' : '') + '</span></div></a>';
   }
   MR.Router.daftar('anggota', {
@@ -191,7 +191,7 @@
   function unduhExcel(list, judul) {
     var t = Data.L(), baris = list.map(function (a) {
       var p = DB.t.Profil.get(a.profilId) || {}, pn = t.poin.get(a.profilId) || {}, ak = DB.t.AkunPortal.get(a.profilId);
-      return [B.kodeAnggota(a), a.kodeLama.split(',').join(', '), a.nomorLama, p.nama, a.profilId, U.jenisAnggota(a.jenis), a.status === 'AKTIF' ? 'Aktif' : 'Nonaktif', a.tanggalAktif, B.fmtHp(p.hp), a.rekeningBsi, pn.aktif || 0, pn.tertahan || 0, ak ? (ak.aktif === 'YA' ? 'Aktif' : 'Nonaktif') : 'Belum'];
+      return [B.kodeAnggota(a), a.kodeLama.split(',').join(', '), a.nomorLama, U.nm(p), a.profilId, U.jenisAnggota(a.jenis), a.status === 'AKTIF' ? 'Aktif' : p.wafat === 'WAFAT' ? 'Nonaktif (wafat)' : 'Nonaktif', a.tanggalAktif, B.fmtHp(p.hp), a.rekeningBsi, pn.aktif || 0, pn.tertahan || 0, ak ? (ak.aktif === 'YA' ? 'Aktif' : 'Nonaktif') : 'Belum'];
     });
     U.excel('Anggota ' + judul, 'Anggota', 'DAFTAR ANGGOTA · ' + judul.toUpperCase(), [['Kode anggota', 15], ['Kode lama', 16], ['Nomor lama', 14], ['Nama', 30], ['ID profil', 12], ['Jenis', 22], ['Status', 11], ['Bergabung', 13, 'tanggal'], ['Nomor HP', 16], ['Rekening BSI', 18], ['Poin aktif', 11, 'angka'], ['Poin tertahan', 13, 'angka'], ['Akun portal', 12]], baris);
   }
@@ -204,16 +204,16 @@
     try { riw = JSON.parse(a.riwayat || '[]'); } catch (x) { }
     var nm = { AKTIF: 'Diaktifkan', UBAH_JENIS: 'Jenis diubah', NONAKTIF: 'Dinonaktifkan', AKTIF_KEMBALI: 'Aktif kembali' };
     w.innerHTML = '<div class="panel panel-rincian"><a class="btn kecil kembali-hp" href="#/anggota/' + kelompok(kode) + '" style="margin-bottom:12px">' + ikon('arrow-left') + 'Kembali</a>' +
-      '<div class="baris renggang bungkus" style="align-items:flex-start"><div class="tumbuh" style="flex:1 1 240px"><div class="baris bungkus"><h1>' + e(p.nama) + '</h1><span class="status ' + (a.status === 'AKTIF' ? 'lengkap' : 'kurang') + '">' + (a.status === 'AKTIF' ? 'Aktif' : 'Nonaktif') + '</span></div>' +
+      '<div class="baris renggang bungkus" style="align-items:flex-start"><div class="tumbuh" style="flex:1 1 240px"><div class="baris bungkus"><h1>' + e(U.nm(p)) + '</h1><span class="status ' + (a.status === 'AKTIF' ? 'lengkap' : 'kurang') + '">' + (a.status === 'AKTIF' ? 'Aktif' : 'Nonaktif') + '</span></div>' +
       '<p class="redup" style="margin-top:6px">' + e(B.kodeAnggota(a)) + ' · ' + e(U.jenisAnggota(a.jenis)) + ' · <a href="#/jamaah/' + e(p.id) + '">' + e(p.id) + '</a></p></div>' +
-      '<div class="baris bungkus"><button type="button" class="btn kecil primer" data-k="pdf">' + ikon('file-down', 'kecil') + 'Unduh ID Card</button><button type="button" class="btn kecil" data-k="cetak">' + ikon('printer', 'kecil') + 'Cetak</button>' +
+      '<div class="baris bungkus"' + (p.wafat === 'WAFAT' ? ' hidden' : '') + '><button type="button" class="btn kecil primer" data-k="pdf">' + ikon('file-down', 'kecil') + 'Unduh ID Card</button><button type="button" class="btn kecil" data-k="cetak">' + ikon('printer', 'kecil') + 'Cetak</button>' +
       '<button type="button" class="btn kecil ikon" data-k="menu-kartu" aria-label="Pilihan ID Card">' + ikon('ellipsis', 'kecil') + '</button></div></div>' +
-      '<div class="kartu-id" data-kartu></div>' +
+      (p.wafat === 'WAFAT' ? '<span class="kepala-anggota-alm"></span>' : '<div class="kartu-id" data-kartu></div>') +          /* kartunya sudah tidak berlaku */
       '<div class="info-grup" style="margin:6px 0 18px"><div><small>Bergabung</small><b>' + e(U.tgl(a.tanggalAktif)) + '</b></div><div><small>' + (pn.beku ? 'Poin dibekukan' : 'Poin aktif') + '</small><b><a href="#/poin/riwayat/' + e(p.id) + '">' + U.angka(pn.beku || pn.aktif) + '</a></b></div><div><small>Poin tertahan</small><b>' + U.angka(pn.tertahan) + '</b></div>' +
       (a.kodeLama || a.nomorLama ? '<div><small>Kode/nomor lama</small><b>' + e([a.kodeLama.split(',').join(', '), a.nomorLama].filter(Boolean).join(' · ')) + '</b></div>' : '') +
       '<div><small>Kartu dicetak</small><b>' + (CetakKartu.terakhir(a) ? e(CetakKartu.terakhir(a)) : '<span class="redup">Belum</span>') + '</b></div><div><small>Rekening BSI</small><b>' + U.nilai(a.rekeningBsi, 'Belum diisi') + '</b></div><div><small>Nomor HP</small><b>' + U.nilai(p.hp ? B.fmtHp(p.hp) : '') + '</b></div>' +
       '<div><small>Akun portal</small><b>' + (ak ? (ak.aktif === 'YA' ? (ak.terakhirMasuk ? 'Aktif · masuk ' + e(U.waktu(ak.terakhirMasuk)) : 'Aktif · belum pernah masuk') : 'Nonaktif') : '<span class="redup">Belum dibuat</span>') + '</b></div></div>' +
-      (Sesi.op() ? '<div class="baris bungkus" style="margin-bottom:18px">' + (a.status === 'AKTIF' && a.jenis === 'MEMBERSHIP' ? '<button type="button" class="btn kecil" data-k="jenis">' + ikon('repeat', 'kecil') + 'Ubah ke Travelpreneur</button>' : '') +
+      (p.wafat === 'WAFAT' ? '<p class="pemberitahuan" style="margin-bottom:18px">' + ikon('flower-2') + '<span>Keanggotaan berakhir karena wafat' + (p.wafatTgl ? ' ' + e(B.fmtWafat(p.wafatTgl)) : '') + '. Kodenya tidak dipakai ulang dan poinnya dibekukan. Bila ternyata salah, batalkan status wafat dari <a class="tautan" href="#/jamaah/' + e(p.id) + '">profilnya</a>.</span></p>' : Sesi.op() ? '<div class="baris bungkus" style="margin-bottom:18px">' + (a.status === 'AKTIF' && a.jenis === 'MEMBERSHIP' ? '<button type="button" class="btn kecil" data-k="jenis">' + ikon('repeat', 'kecil') + 'Ubah ke Travelpreneur</button>' : '') +
         '<button type="button" class="btn kecil" data-k="data">' + ikon('pencil', 'kecil') + 'Tanggal & nomor lama</button><button type="button" class="btn kecil" data-k="rekening">' + ikon('landmark', 'kecil') + 'Rekening BSI</button>' +
         (ak ? '<button type="button" class="btn kecil" data-k="reset">' + ikon('key-round', 'kecil') + 'Reset password portal</button><button type="button" class="btn kecil" data-k="akun">' + (ak.aktif === 'YA' ? 'Nonaktifkan portal' : 'Aktifkan portal') + '</button>' :
           '<button type="button" class="btn kecil" data-k="buat-akun"' + (B.hpValid(p.hp) ? '' : ' disabled title="Lengkapi nomor HP dulu"') + '>' + ikon('user-round-plus', 'kecil') + 'Buat akun portal</button>') +
@@ -222,7 +222,7 @@
       '<div class="ki"><div class="ki-kepala">' + ikon('history') + '<h3>Riwayat keanggotaan</h3></div>' + (riw.length ? '<ul class="linimasa">' + riw.slice().reverse().map(function (r, i) {
         return '<li class="' + (i === 0 ? 'utama' : '') + '"><b>' + e(nm[r.aksi] || r.aksi) + ' · ' + e(U.jenisAnggota(r.jenis)) + '</b><small>' + e(U.waktu(r.w)) + ' · ' + e((DB.t.Pengguna.get(r.oleh) || {}).nama || r.oleh) + (r.ket ? ' · ' + e(r.ket) : '') + '</small></li>';
       }).join('') + '</ul>' : '<p class="redup">Belum ada riwayat.</p>') + '</div></div>';
-    Kartu.pratinjau(w.querySelector('[data-kartu]'), kartuData(a, p)).catch(function () { });
+    if (p.wafat !== 'WAFAT') Kartu.pratinjau(w.querySelector('[data-kartu]'), kartuData(a, p)).catch(function () { });
     if (W.Tautan) Tautan.pasang(w, kode);
     w.onclick = function (ev) {
       var b = ev.target.closest('[data-k]'); if (!b) return;
@@ -242,7 +242,7 @@
 
   /* ================= Verifikasi ================= */
   function namaPengajuan(x) {
-    if (x.profilId && DB.t.Profil.get(x.profilId)) return DB.t.Profil.get(x.profilId).nama;
+    if (x.profilId && DB.t.Profil.get(x.profilId)) return U.nm(DB.t.Profil.get(x.profilId));
     try { return JSON.parse(x.dataPemohon || '{}').nama || x.id; } catch (er) { return x.id; }
   }
   MR.Router.daftar('verifikasi', {
@@ -280,7 +280,7 @@
       '<div class="baris bungkus"><h1>' + e(namaPengajuan(x)) + '</h1><span class="status ' + (x.status === 'DISETUJUI' ? 'lengkap' : x.status === 'DITOLAK' ? 'kurang' : 'cek') + '">' + ({ MENUNGGU: 'Menunggu', DISETUJUI: 'Disetujui', DITOLAK: 'Ditolak' }[x.status]) + '</span></div>' +
       '<p class="redup" style="margin:6px 0 16px">' + e(x.id) + ' · ' + e(U.jenisAnggota(x.jenis)) + ' · ' + e(SUMBER[x.sumber] || x.sumber) + ' · ' + e(U.waktu(x.dibuat)) + (x.oleh && x.oleh !== 'publik' && !/^agt:/.test(x.oleh) ? ' · oleh ' + e((DB.t.Pengguna.get(x.oleh) || {}).nama || x.oleh) : '') + '</p>' +
       '<div class="grid-kartu dua">' +
-      (p ? '<div class="ki"><div class="ki-kepala">' + ikon('user') + '<h3>Profil</h3><a class="btn kecil" href="#/jamaah/' + e(p.id) + '" style="margin-left:auto">Buka profil</a></div><div class="baris" style="gap:12px;margin-bottom:10px">' + U.avatar(p) + '<div><b>' + e(p.nama) + '</b><br><small class="redup">' + e(p.id) + '</small></div></div>' +
+      (p ? '<div class="ki"><div class="ki-kepala">' + ikon('user') + '<h3>Profil</h3><a class="btn kecil" href="#/jamaah/' + e(p.id) + '" style="margin-left:auto">Buka profil</a></div><div class="baris" style="gap:12px;margin-bottom:10px">' + U.avatar(p) + '<div><b>' + e(U.nm(p)) + '</b><br><small class="redup">' + e(p.id) + '</small></div></div>' +
         (inf ? U.chips(inf.label) : '') + '<dl class="bi-dua" style="margin-top:12px">' + baris('NIK', p.nik ? B.samarkanNik(p.nik) : '') + baris('Nomor HP', p.hp ? B.fmtHp(p.hp) : '') + baris('Keanggotaan', ag ? B.kodeAnggota(ag) + ' · ' + U.jenisAnggota(ag.jenis) + (ag.status !== 'AKTIF' ? ' (nonaktif)' : '') : 'Belum') + '</dl></div>' : '') +
       (x.sumber === 'LUAR' ? '<div class="ki"><div class="ki-kepala">' + ikon('globe') + '<h3>Data dari formulir</h3></div><dl class="bi-dua">' + baris('Nama', d.nama) + baris('NIK', d.nik) + baris('Nomor HP', d.hp ? B.fmtHp(d.hp) : '') + baris('Jenis kelamin', U.jk(d.jk)) +
         baris('Tempat, tanggal lahir', (d.tempatLahir ? B.judul(d.tempatLahir) + ', ' : '') + (d.tglLahir ? U.tgl(d.tglLahir, 'panjang') : '')) + baris('Alamat', d.alamat) + baris('Kabupaten/kota', d.kabupaten ? B.judul(d.kabupaten) : '') + baris('Email', d.email) + baris('Pekerjaan', d.pekerjaan) + baris('Diajak oleh', d.pengajak) + '</dl></div>' : '') +

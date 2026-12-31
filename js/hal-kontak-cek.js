@@ -151,17 +151,17 @@
         else if (tab === 'cocok') {
           h += '<p class="redup teks-kecil" style="margin-bottom:10px">Nama sama persis, atau nomor HP-nya sama. Semua sudah dicentang; hapus centang yang tidak sesuai, lalu setujui sekaligus. Data yang sudah ada tidak ditimpa.</p>';
           h += H.cocok.length ? (op ? bilahMassal('cocok', H.cocok) : '') + '<div class="daftar-pilih">' + H.cocok.slice(0, K.n).map(function (x, i) {
-            return '<label class="kd-pilih' + (x.pilih ? ' dipilih' : '') + '">' + (op ? '<input type="checkbox" data-pilih-cocok="' + i + '"' + (x.pilih ? ' checked' : '') + ' aria-label="Pilih ' + e(x.p.nama) + '">' : '') +
-              '<span class="kd-pilih-isi"><span class="baris">' + U.avatar(x.p, 'kecil') + '<span class="tumbuh"><b>' + e(x.p.nama) + '</b><small>' + e(grupTerakhir(x.p) || x.p.id) + '</small></span></span>' +
+            return '<label class="kd-pilih' + (x.pilih ? ' dipilih' : '') + '">' + (op ? '<input type="checkbox" data-pilih-cocok="' + i + '"' + (x.pilih ? ' checked' : '') + ' aria-label="Pilih ' + e(U.nm(x.p)) + '">' : '') +
+              '<span class="kd-pilih-isi"><span class="baris">' + U.avatar(x.p, 'kecil') + '<span class="tumbuh"><b>' + e(U.nm(x.p)) + '</b><small>' + e(grupTerakhir(x.p) || x.p.id) + '</small></span></span>' +
               '<span class="panah-cocok" aria-hidden="true">' + ikon('arrow-left', 'kecil') + '</span><span class="baris">' + fotoKontak(x.kf) + '<span class="tumbuh"><b>' + e(x.k.n) + '</b><small class="angka">' + e(x.hp ? B.fmtHp(x.hp) : x.k.hp.length ? (x.lewatHp ? 'Nomor sama · ' : '') + B.fmtHp(x.k.hp[0]) : 'Tanpa nomor HP') + '</small>' + tandaIsi(x.isi) + '</span></span></span>' +
-              '<a class="ikon-aksi" href="#/jamaah/' + e(x.p.id) + '" aria-label="Buka profil ' + e(x.p.nama) + '" title="Buka profil" data-buka-profil>' + ikon('arrow-up-right', 'kecil') + '</a></label>';
+              '<a class="ikon-aksi" href="#/jamaah/' + e(x.p.id) + '" aria-label="Buka profil ' + e(U.nm(x.p)) + '" title="Buka profil" data-buka-profil>' + ikon('arrow-up-right', 'kecil') + '</a></label>';
           }).join('') + '</div>' + (H.cocok.length > K.n ? '<button type="button" class="btn kecil lebar-penuh" data-a="lagi">Tampilkan ' + Math.min(100, H.cocok.length - K.n) + ' lagi (' + (H.cocok.length - K.n) + ' tersisa)</button>' : '')
             : U.kosong('check', 'Tidak ada nama yang cocok persis');
         } else if (tab === 'mirip') {
           h += '<p class="redup teks-kecil" style="margin-bottom:10px">Nama mirip atau sebagian sama, misalnya kontak "Suparto" dengan jamaah "Suparto Sudiman". Belum tentu orang yang sama. Kandidat teratas sudah terpilih; ganti bila perlu, centang barisnya, lalu setujui sekaligus.</p>';
           h += H.mirip.length ? (op ? bilahMassal('mirip', H.mirip) : '') + '<div class="daftar-pilih">' + H.mirip.slice(0, K.n).map(function (x, i) {
-            return '<div class="kd-pilih mirip' + (x.pilih ? ' dipilih' : '') + '">' + (op ? '<input type="checkbox" data-pilih-mirip="' + i + '"' + (x.pilih ? ' checked' : '') + ' aria-label="Pilih ' + e(x.p.nama) + '">' : '') +
-              '<div class="kd-pilih-isi"><a class="baris" href="#/jamaah/' + e(x.p.id) + '">' + U.avatar(x.p, 'kecil') + '<span class="tumbuh"><b>' + e(x.p.nama) + '</b><small>' + e(grupTerakhir(x.p) || x.p.id) + '</small></span></a>' +
+            return '<div class="kd-pilih mirip' + (x.pilih ? ' dipilih' : '') + '">' + (op ? '<input type="checkbox" data-pilih-mirip="' + i + '"' + (x.pilih ? ' checked' : '') + ' aria-label="Pilih ' + e(U.nm(x.p)) + '">' : '') +
+              '<div class="kd-pilih-isi"><a class="baris" href="#/jamaah/' + e(x.p.id) + '">' + U.avatar(x.p, 'kecil') + '<span class="tumbuh"><b>' + e(U.nm(x.p)) + '</b><small>' + e(grupTerakhir(x.p) || x.p.id) + '</small></span></a>' +
               '<div class="konflik">' + x.calon.map(function (c, ci) {
                 return (x.butuh.hp && c.k.hp.length ? c.k.hp : ['']).map(function (n, ni) { return '<label><input type="radio" name="m' + i + '" data-calon="' + i + '|' + ci + '|' + ni + '"' + (ci === x.ci && ni === x.ni ? ' checked' : '') + (op ? '' : ' disabled') + '>' + fotoKontak(c.k) + '<span class="tumbuh"><b>' + e(c.k.n) + '</b><span class="angka">' + e(n ? B.fmtHp(n) : c.k.hp.length ? B.fmtHp(c.k.hp[0]) : 'tanpa nomor HP') + '</span><br><small class="redup">' + e((c.k.l || []).join(', ')) + ' · ' + e(alasanCalon(c)) + (c.beda ? ' · nomornya berbeda' : '') + '</small>' + tandaIsi(isiDari(x.p, c.k, x.butuh) || {}) + '</span></label>'; }).join('');
               }).join('') + '</div></div></div>';
@@ -169,7 +169,7 @@
             : U.kosong('check', 'Tidak ada nama mirip');
         } else {
           h += H.tidak.length ? '<p class="redup teks-kecil" style="margin-bottom:8px">Banyak kontak disimpan dengan nama panggilan. Cari manual di antara kontak berlabel keberangkatan yang sama.</p>' + H.tidak.slice(0, 200).map(function (x, i) {
-            return '<div class="kd-hasil"><a class="baris tumbuh" href="#/jamaah/' + e(x.p.id) + '">' + U.avatar(x.p, 'kecil') + '<span><b>' + e(x.p.nama) + '</b><br><small class="redup">' + e(grupTerakhir(x.p) || 'Belum ada grup') + ' · perlu ' + [x.butuh.hp ? 'nomor HP' : '', x.butuh.foto ? 'foto' : ''].filter(Boolean).join(' dan ') + '</small></span></a><button type="button" class="btn kecil" data-a="cariManual" data-i="' + i + '">' + ikon('search', 'kecil') + 'Cari di kontak</button></div>';
+            return '<div class="kd-hasil"><a class="baris tumbuh" href="#/jamaah/' + e(x.p.id) + '">' + U.avatar(x.p, 'kecil') + '<span><b>' + e(U.nm(x.p)) + '</b><br><small class="redup">' + e(grupTerakhir(x.p) || 'Belum ada grup') + ' · perlu ' + [x.butuh.hp ? 'nomor HP' : '', x.butuh.foto ? 'foto' : ''].filter(Boolean).join(' dan ') + '</small></span></a><button type="button" class="btn kecil" data-a="cariManual" data-i="' + i + '">' + ikon('search', 'kecil') + 'Cari di kontak</button></div>';
           }).join('') : U.kosong('check', 'Semua jamaah yang datanya kurang sudah punya kandidat');
         }
         h += '</div>';
@@ -253,7 +253,7 @@
   function cariManual(x, i) {
     var bisa = function (k) { return !!isiDari(x.p, k, x.butuh); }, perlu = [x.butuh.hp ? 'nomor HP' : '', x.butuh.foto ? 'foto' : ''].filter(Boolean).join(' dan ');
     var sama = K.kontak.filter(function (k) { return bisa(k) && (k.l || []).some(function (l) { var b = B.bacaLabelBerangkat(l); return b && x.labelGrup.indexOf(b.th + '|' + b.bl) > -1; }); });
-    var m = MR.UI.modal({ judul: 'Cari ' + perlu + ' untuk ' + B.judul(x.p.nama), sub: sama.length ? sama.length + ' kontak berlabel keberangkatan yang sama. Ketik untuk mencari semua kontak.' : 'Ketik nama panggilan atau sebagian nama.', lebar: true,
+    var m = MR.UI.modal({ judul: 'Cari ' + perlu + ' untuk ' + B.judul(U.nm(x.p)), sub: sama.length ? sama.length + ' kontak berlabel keberangkatan yang sama. Ketik untuk mencari semua kontak.' : 'Ketik nama panggilan atau sebagian nama.', lebar: true,
       isi: '<div class="cari">' + ikon('search') + '<input type="search" data-q placeholder="Cari nama di kontak…"></div><div class="palet-hasil" data-h></div>', kaki: '<button type="button" class="btn" data-tutup>Tutup</button>' });
     var q = m.el.querySelector('[data-q]'), h = m.el.querySelector('[data-h]');
     function gambar() {
@@ -296,14 +296,14 @@
       '<div class="cari" style="margin-bottom:12px"><span>' + ikon('search') + '</span><input type="search" data-f="q" data-q-taut placeholder="Cari nama jamaah, nama kontak, atau nomor" aria-label="Cari yang tertaut" value="' + e(K.qTaut || '') + '"></div>' +
       (list.length ? '<div class="daftar-pilih">' + list.slice(0, K.n).map(function (x) {
         var t = T[x.tanda], k = x.k;
-        return '<div class="kd-pilih kd-taut"><span class="kd-pilih-isi"><a class="baris" href="#/jamaah/' + e(x.p.id) + '">' + U.avatar(x.p, 'kecil') + '<span class="tumbuh"><b>' + e(x.p.nama) + '</b><small class="angka">' + e(x.p.hp ? B.fmtHp(x.p.hp) : 'Belum ada nomor') + '</small></span></a>' +
+        return '<div class="kd-pilih kd-taut"><span class="kd-pilih-isi"><a class="baris" href="#/jamaah/' + e(x.p.id) + '">' + U.avatar(x.p, 'kecil') + '<span class="tumbuh"><b>' + e(U.nm(x.p)) + '</b><small class="angka">' + e(x.p.hp ? B.fmtHp(x.p.hp) : 'Belum ada nomor') + '</small></span></a>' +
           '<span class="panah-cocok" aria-hidden="true">' + ikon('link-2', 'kecil') + '</span><span class="baris">' + (k ? fotoKontak(k) : '<span class="av kecil">?</span>') + '<span class="tumbuh"><b>' + e(k ? k.n : 'Kontak lama') + '</b><small class="angka">' + e(k ? (k.hp.length ? k.hp.map(B.fmtHp).join(', ') : 'Tanpa nomor HP') : 'Mungkin dihapus atau labelnya dilepas') + '</small>' +
-          (t ? '<span class="status ' + t[0] + '">' + (x.tanda === 'GANDA' ? 'Dipakai ' + x.n + ' jamaah' : t[1]) + '</span>' : '') + '</span></span></span><button type="button" class="btn kecil" data-a="ubahTaut" data-id="' + e(x.p.id) + '" aria-label="Ubah tautan ' + e(x.p.nama) + '">' + ikon('pencil', 'kecil') + 'Ubah</button></div>';
+          (t ? '<span class="status ' + t[0] + '">' + (x.tanda === 'GANDA' ? 'Dipakai ' + x.n + ' jamaah' : t[1]) + '</span>' : '') + '</span></span></span><button type="button" class="btn kecil" data-a="ubahTaut" data-id="' + e(x.p.id) + '" aria-label="Ubah tautan ' + e(U.nm(x.p)) + '">' + ikon('pencil', 'kecil') + 'Ubah</button></div>';
       }).join('') + '</div>' + (list.length > K.n ? '<button type="button" class="btn kecil lebar-penuh" data-a="lagi">Tampilkan ' + Math.min(100, list.length - K.n) + ' lagi (' + (list.length - K.n) + ' tersisa)</button>' : '') : U.kosong('link-2', q ? 'Tidak ditemukan' : 'Belum ada jamaah yang tertaut'));
   }
   function ubahTautan(p) {
     if (!Sesi.op()) return;
-    var m = MR.UI.modal({ judul: (p.kontakId ? 'Ubah tautan ' : 'Tautkan ') + B.judul(p.nama), sub: 'Google Kontak hanya dibaca, tidak pernah diubah.', lebar: true, isi: '<div class="taut-muat"><span class="cincin-muat"></span>Mengambil daftar kontak…</div>', kaki: '<button type="button" class="btn" data-tutup>Batal</button>' });
+    var m = MR.UI.modal({ judul: (p.kontakId ? 'Ubah tautan ' : 'Tautkan ') + B.judul(U.nm(p)), sub: 'Google Kontak hanya dibaca, tidak pernah diubah.', lebar: true, isi: '<div class="taut-muat"><span class="cincin-muat"></span>Mengambil daftar kontak…</div>', kaki: '<button type="button" class="btn" data-tutup>Batal</button>' });
     var isi = m.el.querySelector('.ov-isi'), kaki = m.el.querySelector('.ov-kaki'), semua = [], lamaK = null, hpP = B.normHp(p.hp) || '', salah = false, q0 = null;
     function orang(k) { return fotoKontak(k) + '<span class="tumbuh"><b>' + e(k.n) + '</b><small class="angka">' + e((k.hp.length ? k.hp.map(B.fmtHp).join(', ') : 'Tanpa nomor HP') + (k.l && k.l.length ? ' · ' + k.l.join(', ') : '')) + '</small></span>'; }
     function pilih() {
@@ -313,7 +313,7 @@
       var q = isi.querySelector('[data-q]'), h = isi.querySelector('[data-h]');
       var gambar = function () {
         q0 = q.value; var t = B.normTeks(q.value), d = q.value.replace(/\D/g, '').replace(/^(62|0)/, ''), l = t.length < 2 ? [] : semua.filter(function (k) { return k.r !== p.kontakId && (B.normTeks(k.n).indexOf(t) > -1 || (d.length > 3 && k.hp.some(function (n) { return n.indexOf(d) > -1; }))); });
-        h.innerHTML = l.length ? l.slice(0, 60).map(function (k) { var dp = pemakai(k.r, p.id); return '<button type="button" class="orang-mini" data-k="' + semua.indexOf(k) + '">' + orang(k) + (dp.length ? '<span class="status cek">Dipakai ' + e(B.judul(dp[0].nama)) + '</span>' : '') + ikon('chevron-right', 'kecil') + '</button>'; }).join('') + (l.length > 60 ? '<p class="redup teks-kecil" style="padding:8px 12px">Tampil 60 dari ' + l.length + '. Ketik lebih lengkap.</p>' : '') : '<p class="redup" style="padding:14px 12px">' + (t.length < 2 ? 'Ketik minimal 2 huruf.' : 'Tidak ada kontak berlabel keberangkatan dengan nama atau nomor itu.') + '</p>';
+        h.innerHTML = l.length ? l.slice(0, 60).map(function (k) { var dp = pemakai(k.r, p.id); return '<button type="button" class="orang-mini" data-k="' + semua.indexOf(k) + '">' + orang(k) + (dp.length ? '<span class="status cek">Dipakai ' + e(B.judul(U.nm(dp[0]))) + '</span>' : '') + ikon('chevron-right', 'kecil') + '</button>'; }).join('') + (l.length > 60 ? '<p class="redup teks-kecil" style="padding:8px 12px">Tampil 60 dari ' + l.length + '. Ketik lebih lengkap.</p>' : '') : '<p class="redup" style="padding:14px 12px">' + (t.length < 2 ? 'Ketik minimal 2 huruf.' : 'Tidak ada kontak berlabel keberangkatan dengan nama atau nomor itu.') + '</p>';
       };
       q.value = q0 !== null ? q0 : B.normNama(p.nama).split(' ').filter(Boolean).sort(function (a, b) { return b.length - a.length; })[0] || '';
       q.addEventListener('input', MR.U.debounce(gambar, 120)); gambar();
@@ -330,16 +330,16 @@
       var kel = function (nama, judul, l, v, kosong) { return '<h3 class="ck-sub">' + judul + '</h3>' + (l.length ? '<div class="pilih-cara" role="radiogroup" aria-label="' + judul + '">' + l.map(function (x) { return '<label><input type="radio" name="' + nama + '" value="' + e(x[0]) + '"' + (x[0] === v ? ' checked' : '') + '><span><b>' + e(x[1]) + '</b>' + (x[2] ? '<small>' + e(x[2]) + '</small>' : '') + '</span></label>'; }).join('') + '</div>' : '<p class="redup" style="margin-bottom:14px">' + kosong + '</p>'); };
       var dp = k ? pemakai(k.r, p.id) : [];
       isi.innerHTML = '<form novalidate>' + (k ? '<div class="taut-kini">' + orang(k) + '</div>' : '<p style="margin-bottom:14px">Tautan ke ' + (lamaK ? 'kontak <b>' + e(lamaK.n) + '</b>' : 'Google Kontak') + ' dilepas. Fotonya tidak lagi ikut kontak itu.</p>') +
-        (dp.length ? '<div class="pemberitahuan" style="margin-bottom:14px">' + ikon('triangle-alert') + '<span>Kontak ini juga tertaut ke <b>' + e(dp.slice(0, 2).map(function (x) { return B.judul(x.nama); }).join(', ')) + '</b>' + (dp.length > 2 ? ' dan ' + (dp.length - 2) + ' lainnya' : '') + '. Tautan mereka tidak berubah.</span></div>' : '') +
+        (dp.length ? '<div class="pemberitahuan" style="margin-bottom:14px">' + ikon('triangle-alert') + '<span>Kontak ini juga tertaut ke <b>' + e(dp.slice(0, 2).map(function (x) { return B.judul(U.nm(x)); }).join(', ')) + '</b>' + (dp.length > 2 ? ' dan ' + (dp.length - 2) + ' lainnya' : '') + '. Tautan mereka tidak berubah.</span></div>' : '') +
         kel('hp', 'Nomor HP', hp, dHp, sama ? 'Nomor HP di aplikasi sudah sama dengan kontak ini.' : k ? 'Kontak ini tidak punya nomor HP.' : 'Belum ada nomor HP.') + kel('foto', 'Foto', ft, dFt, manual ? 'Foto di aplikasi diunggah sendiri, jadi tidak diubah.' : 'Kontak ini tidak punya foto.') +
-        (ak && ak.aktif === 'YA' && !sama ? '<div class="pemberitahuan">' + ikon('info') + '<span>Akun Portal ' + e(B.judul(p.nama)) + ' masuk memakai <b class="angka">' + e(B.fmtHp(ak.hp)) + '</b> dan tidak ikut berubah. Bila nomor itu salah, atur ulang sandinya di kartu Akun Portal supaya memakai nomor yang baru.</span></div>' : '') + '</form>';
+        (ak && ak.aktif === 'YA' && !sama ? '<div class="pemberitahuan">' + ikon('info') + '<span>Akun Portal ' + e(B.judul(U.nm(p))) + ' masuk memakai <b class="angka">' + e(B.fmtHp(ak.hp)) + '</b> dan tidak ikut berubah. Bila nomor itu salah, atur ulang sandinya di kartu Akun Portal supaya memakai nomor yang baru.</span></div>' : '') + '</form>';
       kaki.innerHTML = '<button type="button" class="btn" data-kembali>' + ikon('arrow-left') + 'Kembali</button><button type="button" class="btn ' + (k ? 'primer' : 'bahaya') + '" data-ok>' + ikon(k ? 'link-2' : 'unlink') + (k ? 'Simpan tautan' : 'Lepas tautan') + '</button>'; isi.scrollTop = 0;
       kaki.querySelector('[data-kembali]').onclick = pilih;
       kaki.querySelector('[data-ok]').onclick = function () {
         var nilai = function (n, v) { var x = isi.querySelector('[name=' + n + ']:checked'); return x ? x.value : v; }, h = nilai('hp', 'TETAP|').split('|'), f = nilai('foto', 'TETAP');
         MR.UI.kerja(this, function () { return T('kontak.tautan', { profilId: p.id, kontakId: k ? k.r : '', hp: h[0], nomor: h[1], foto: f, versi: p.versi }, { batas: 120000 }); }).then(function (r) {
           m.tutup(true); if (K) hitungUlang(); API.lupakan('berkas.daftar'); API.lupakan('log.daftar');
-          MR.UI.toast(r.fotoGagal ? 'Tautan tersimpan, tetapi fotonya gagal diunduh. Tekan Sinkron foto di halaman Cocokkan Kontak.' : k ? B.judul(p.nama) + ' sekarang tertaut ke ' + k.n + '.' : 'Tautan ' + B.judul(p.nama) + ' dilepas.', r.fotoGagal ? 'warn' : 'ok', { durasi: 6000 }); MR.Router.segarkanDiam();
+          MR.UI.toast(r.fotoGagal ? 'Tautan tersimpan, tetapi fotonya gagal diunduh. Tekan Sinkron foto di halaman Cocokkan Kontak.' : k ? B.judul(U.nm(p)) + ' sekarang tertaut ke ' + k.n + '.' : 'Tautan ' + B.judul(U.nm(p)) + ' dilepas.', r.fotoGagal ? 'warn' : 'ok', { durasi: 6000 }); MR.Router.segarkanDiam();
         }).catch(function () { });
       };
     }
@@ -360,7 +360,7 @@
     BEDA: 'Data dari dua sumber berbeda. Pilih nilai yang benar sesuai dokumen asli.'
   };
   function namaCek(c) {
-    var p = c.profilId ? DB.t.Profil.get(c.profilId) : null; if (p) return p.nama;
+    var p = c.profilId ? DB.t.Profil.get(c.profilId) : null; if (p) return U.nm(p);
     try { return (JSON.parse(c.data || '{}').data || {}).nama || 'Baris impor tanpa nama'; } catch (x) { return 'Baris impor'; }
   }
   var PRI = { 1: ['Penting', 'kurang'], 2: ['Perlu dicek', 'cek'], 3: ['Info', 'netral'] };
@@ -448,13 +448,13 @@
         if (!d2.nama) { MR.UI.tandaiGalat(form, { nama: 'Nama wajib diisi.' }); return; }
         var v2 = B.validasiProfil(Object.assign({}, d2, { nik: B.normNik(d2.nik) })); if (!v2.sah) { MR.UI.tandaiGalat(form, v2.galat); return; }
         if (!B.nikValid(d2.nik) && !B.pasporValid(d2.paspor) && !d2.tglLahir) { MR.UI.toast('Isi minimal NIK, nomor paspor, atau tanggal lahir yang sah.', 'warn'); return; }
-        return MR.UI.kerja(b, function () { return T('cek.masukkan', { id: c.id, data: d2 }); }, { form: form }).then(function (r) { MR.UI.toast(r.profil.nama + ' dimasukkan (' + r.profil.id + ').', 'ok'); App.saatData(); location.hash = '#/jamaah/' + r.profil.id; }).catch(function () { });
+        return MR.UI.kerja(b, function () { return T('cek.masukkan', { id: c.id, data: d2 }); }, { form: form }).then(function (r) { MR.UI.toast(U.nm(r.profil) + ' dimasukkan (' + r.profil.id + ').', 'ok'); App.saatData(); location.hash = '#/jamaah/' + r.profil.id; }).catch(function () { });
       }
       if (a === 'gabungke') {
         var d3 = U.bacaForm(form);
         return U.pilihProfil({ judul: 'Masukkan ke profil yang ada', sub: 'Isian kosong di profil itu dilengkapi dari baris ini, lalu ditambahkan ke grup.' }).then(function (x) {
           if (!x || x.baru) return;
-          MR.UI.kerja(b, function () { return T('cek.masukkan', { id: c.id, data: d3, targetId: x.id }); }).then(function () { MR.UI.toast('Dimasukkan ke ' + x.nama + '.', 'ok'); App.saatData(); MR.Router.muatUlang(); }).catch(function () { });
+          MR.UI.kerja(b, function () { return T('cek.masukkan', { id: c.id, data: d3, targetId: x.id }); }).then(function () { MR.UI.toast('Dimasukkan ke ' + U.nm(x) + '.', 'ok'); App.saatData(); MR.Router.muatUlang(); }).catch(function () { });
         });
       }
     };

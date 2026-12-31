@@ -13,12 +13,13 @@
   var TAHAP = [['BELUM', 'Belum dihubungi', 'Belum'], ['DIHUBUNGI', 'Dihubungi'], ['BERSEDIA', 'Bersedia'], ['JAMAAH', 'Jadi jamaah', 'Jamaah']];
   function kelas(s) { return s === 'JAMAAH' || s === 'BERSEDIA' ? 'lengkap' : s === 'MENOLAK' ? 'kurang' : 'cek'; }
   function namaRm(u) { return (DB.t.Pengguna.get(u) || {}).nama || u || ''; }
+  function namaPros(x) { var p = x.profilId && DB.t.Profil.get(x.profilId); return p && p.wafat === 'WAFAT' ? U.nm(p) : x.nama; }
   function riwayat(id) { return Data.L().fuProspek.get(id) || []; }
 
   function daftar(st) {
     var q = B.normTeks(st.q || '').toUpperCase(), out = [];
     DB.t.Prospek.forEach(function (x) {
-      if (x.arsip === 'YA') return;
+      if (x.arsip === 'YA' || (x.wafat && x.status !== 'JAMAAH')) return;          /* orangnya tercatat wafat di data jamaah */
       if (st.status && x.status !== st.status) return;
       if (q && (B.normTeks(x.nama) + ' ' + x.id + ' ' + (x.hp || '') + ' ' + B.normTeks(x.kota) + ' ' + B.normTeks(x.sumber)).toUpperCase().indexOf(q) < 0) return;
       out.push(x);
@@ -29,7 +30,7 @@
   function kartu(x, pilih) {
     var r = riwayat(x.id)[0];
     return '<a class="kd' + (x.id === pilih ? ' pilih' : '') + '" href="#/prospek/' + e(x.id) + '" data-pilih-id="' + e(x.id) + '"><div class="kd-atas"><span class="av kecil">' + e(B.inisial(x.nama)) + '</span>' +
-      '<div class="tumbuh"><div class="kd-nama">' + e(x.nama) + '</div><div class="kd-sub">' + (B.hpValid(x.hp) ? ikon('phone', 'kecil') + ' ' + e(B.fmtHp(x.hp)) : 'Nomor HP belum ada') +
+      '<div class="tumbuh"><div class="kd-nama">' + e(namaPros(x)) + '</div><div class="kd-sub">' + (B.hpValid(x.hp) ? ikon('phone', 'kecil') + ' ' + e(B.fmtHp(x.hp)) : 'Nomor HP belum ada') +
       (x.kota ? ' · ' + e(x.kota) : '') + '</div></div></div>' +
       '<div class="kd-bawah"><span class="status ' + kelas(x.status) + '">' + e(STATUS[x.status] || x.status) + '</span>' +
       (x.minat ? '<span class="chip">' + e(MINAT[x.minat] || x.minat) + '</span>' : '') + (x.sumber ? '<span class="chip">' + e(x.sumber) + '</span>' : '') +
@@ -81,7 +82,7 @@
     var idx = x.status === 'MENOLAK' ? 1 : TAHAP.map(function (t) { return t[0]; }).indexOf(x.status);
     var prof = x.profilId ? DB.t.Profil.get(x.profilId) : null;
     w.innerHTML = '<div class="panel panel-rincian"><a class="btn kecil kembali-hp" href="#/prospek" style="margin-bottom:12px">' + ikon('arrow-left') + 'Kembali</a>' +
-      '<div class="fu-kepala"><span class="av">' + e(B.inisial(x.nama)) + '</span><div class="fu-id"><h1>' + e(x.nama) + '</h1>' +
+      '<div class="fu-kepala"><span class="av">' + e(B.inisial(x.nama)) + '</span><div class="fu-id"><h1>' + e(namaPros(x)) + '</h1>' +
       '<p class="redup">' + e(x.id) + ' · ' + (B.hpValid(x.hp) ? e(B.fmtHp(x.hp)) : 'Nomor HP belum ada') + (x.kota ? ' · ' + e(x.kota) : '') + '</p>' +
       '<div class="baris bungkus"><span class="status ' + kelas(x.status) + '">' + e(STATUS[x.status] || x.status) + '</span>' +
       (x.minat ? '<span class="chip">' + e(MINAT[x.minat] || x.minat) + '</span>' : '') + (x.sumber ? '<span class="chip">' + e(x.sumber) + '</span>' : '') + '</div></div>' +
@@ -93,7 +94,7 @@
         var k = i < idx ? 'lewat' : i === idx ? 'kini' : '';
         return '<div class="thp ' + k + '" title="' + e(t[1]) + '">' + (i <= idx ? ikon('circle-check', 'kecil') : '') + (t[2] ? '<span class="thp-pjg">' + e(t[1]) + '</span><span class="thp-pdk">' + e(t[2]) + '</span>' : e(t[1])) + '</div>';
       }).join(''), { atr: 'role="group" aria-label="Tahapan prospek"' }) +
-      (prof ? '<p class="pemberitahuan ok">' + ikon('badge-check') + 'Sudah menjadi jamaah <a class="tautan" href="#/jamaah/' + e(prof.id) + '">' + e(prof.nama) + ' · ' + e(prof.id) + '</a>. Lanjutkan pengajuan keanggotaan dari halaman Follow Up.</p>' : '') +
+      (prof ? '<p class="pemberitahuan ok">' + ikon('badge-check') + 'Sudah menjadi jamaah <a class="tautan" href="#/jamaah/' + e(prof.id) + '">' + e(U.nm(prof)) + ' · ' + e(prof.id) + '</a>. Lanjutkan pengajuan keanggotaan dari halaman Follow Up.</p>' : '') +
       (x.catatan ? '<div class="ki" style="margin-top:14px"><div class="ki-kepala">' + ikon('sticky-note') + '<h3>Catatan</h3></div><p>' + e(x.catatan) + '</p></div>' : '') +
       '<div class="grid-kartu dua" style="margin-top:16px">' +
       (bisa ? '<div class="ki"><div class="ki-kepala">' + ikon('notebook-pen') + '<h3>Catat follow up</h3></div>' + U.form([
@@ -112,7 +113,8 @@
     w.onclick = function (ev) {
       var b = ev.target.closest('[data-p]'); if (!b || b.tagName === 'SELECT' || b.tagName === 'INPUT') return;
       var X = DB.t.Prospek.get(id), act = b.getAttribute('data-p');
-      if (act === 'wa') U.bukaWa({ hp: X.hp, nama: X.nama }, U.pesanSapa({ nama: X.nama, jk: '' }, ''));
+      if (act === 'wa' && X.wafat) Wafat.izinWa({ wafat: (DB.t.Profil.get(X.wafat) || {}).wafat || 'DILAPORKAN' }).then(function (ya) { if (ya) U.bukaWa({ hp: X.hp }, U.pesanSapa({ wafat: 'WAFAT' }, '')); });
+      else if (act === 'wa') U.bukaWa({ hp: X.hp, nama: X.nama }, U.pesanSapa({ nama: X.nama, jk: '' }, ''));
       else if (act === 'ubah') formProspek(X);
       else if (act === 'konversi') konversi(X);
       else if (act === 'lain') U.menuTarik(b, [{ label: 'Hapus prospek', ikon: 'trash-2', bahaya: true, fn: function () { hapus(X); } }]);

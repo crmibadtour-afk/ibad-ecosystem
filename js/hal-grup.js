@@ -37,7 +37,7 @@
   function htmlPetugas(daftar) {
     if (!daftar.length) return '<b>' + U.nilai('') + '</b>';
     return '<span class="petugas-nilai">' + daftar.map(function (x) {
-      return x.id ? '<a class="tautan" href="#/jamaah/' + e(x.id) + '">' + e(B.judul(x.nama)) + '</a>' : '<span>' + e(B.judul(x.nama)) + (x.hp ? ' <small class="redup angka">' + e(B.fmtHp(x.hp)) + '</small>' : '') + '</span>';
+      return x.id ? '<a class="tautan" href="#/jamaah/' + e(x.id) + '">' + e(B.judul(U.nm(DB.t.Profil.get(x.id)) || x.nama)) + '</a>' : '<span>' + e(B.judul(x.nama)) + (x.hp ? ' <small class="redup angka">' + e(B.fmtHp(x.hp)) + '</small>' : '') + '</span>';
     }).join('') + '</span>';
   }
 
@@ -163,10 +163,10 @@
     var idGrup = {}; rows.forEach(function (r) { idGrup[r.p.id] = 1; });
     h += '<div class="tabel-wadah"><table class="tabel responsif"><thead><tr><th>Nama</th><th>Peran</th><th>Hubungan</th><th>No. paspor</th><th>Status</th><th></th></tr></thead><tbody>' + rows.map(function (r) {
       var p = r.p, us = B.usia(p.tglLahir, g.tanggal), inf = t.info.get(p.id) || {};
-      var rel = r.s.hubungan || ((t.hub.get(p.id) || []).filter(function (x) { return idGrup[x.lain]; }).map(function (x) { var o = DB.t.Profil.get(x.lain); return x.jenis + ' ' + (o ? B.judul(o.nama).split(' ')[0] : ''); })[0]) || '';
-      return '<tr><td class="utama-m" data-l="Nama"><a class="baris" href="#/jamaah/' + e(p.id) + '">' + U.avatar(p, 'kecil') + '<span><b>' + e(p.nama) + '</b><br><small class="redup">' + e(U.jk(p.jk)) + (us != null ? ' · ' + us + ' tahun' : '') + '</small></span></a></td>' +
+      var rel = r.s.hubungan || ((t.hub.get(p.id) || []).filter(function (x) { return idGrup[x.lain]; }).map(function (x) { var o = DB.t.Profil.get(x.lain); return x.jenis + ' ' + (o ? B.judul(U.nm(o)).split(' ').slice(0, o.wafat === 'WAFAT' ? 2 : 1).join(' ') : ''); })[0]) || '';
+      return '<tr><td class="utama-m" data-l="Nama"><a class="baris" href="#/jamaah/' + e(p.id) + '">' + U.avatar(p, 'kecil') + '<span><b>' + e(U.nm(p)) + '</b><br><small class="redup">' + e(U.jk(p.jk)) + (us != null ? ' · ' + us + ' tahun' : '') + '</small></span>' + (p.wafatGrup === g.id && p.wafat === 'WAFAT' ? '<span class="chip wafat">Wafat saat perjalanan ini</span>' : Wafat.chip(p)) + '</a></td>' +
         '<td data-l="Peran">' + e(U.peran(r.s.peran)) + '</td><td data-l="Hubungan">' + U.nilai(rel) + '</td><td data-l="Paspor" class="angka">' + U.nilai(p.paspor, 'Belum ada') + (inf.paspor ? ' <span class="status kurang" title="' + e(inf.paspor.pesan) + '">!</span>' : '') + '</td>' +
-        '<td data-l="Status">' + U.status(p.statusData) + '</td><td data-l="">' + (op ? '<button type="button" class="btn kecil ikon" data-g="peserta:' + e(r.s.id) + '" aria-label="Data peserta">' + ikon('ellipsis', 'kecil') + '</button>' : '') + '</td></tr>';
+        '<td data-l="Status">' + U.status(p.statusData) + '</td><td data-l="">' + (op && Wafat.grupNanti(p).some(function (x) { return x.s.id === r.s.id; }) ? '<button type="button" class="btn kecil" data-g="wafat:' + e(r.s.id) + '">Tindak lanjuti</button> ' : '') + (op ? '<button type="button" class="btn kecil ikon" data-g="peserta:' + e(r.s.id) + '" aria-label="Data peserta">' + ikon('ellipsis', 'kecil') + '</button>' : '') + '</td></tr>';
     }).join('') + '</tbody></table></div></div>';
     return h;
   }
@@ -258,6 +258,7 @@
     if (j === 'unduh') return Manifest.unduh(arg, g);
     if (j === 'tambah') return tambahPeserta(g);
     if (j === 'peserta') return ubahPeserta(g, arg);
+    if (j === 'wafat') { var sw = DB.t.Peserta.get(arg), pw = sw && DB.t.Profil.get(sw.profilId); return pw && Wafat.tindakPeserta(pw, arg); }
     if (j === 'lihat') { var list = (w.querySelector('[data-arsip]') || {})._list || [], b = list.filter(function (x) { return x.id === arg; })[0]; if (b) U.lihatBerkas(b); return; }
     if (j === 'unggah') return unggahArsip(w, g, arg);
     if (j === 'tanda-catatan') {
@@ -299,7 +300,7 @@
     var sudah = (Data.T().pesertaGrup.get(g.id) || []).map(function (s) { return s.profilId; });
     U.pilihProfil({ judul: 'Tambah peserta', sub: g.nama + ' · pilih satu atau beberapa jamaah.', multi: true, baru: true, kecuali: sudah }).then(function (hasil) {
       if (!hasil) return;
-      if (hasil.baru) { FormProfil.buka(null, { nama: hasil.nama }).then(function (p) { if (p) T('peserta.tambah', { grupId: g.id, profilIds: [p.id] }).then(function () { MR.UI.toast(p.nama + ' ditambahkan ke grup.', 'ok'); location.hash = '#/grup/' + g.id; MR.Router.muatUlang(); }).catch(function (er) { MR.UI.galat(er); }); }); return; }
+      if (hasil.baru) { FormProfil.buka(null, { nama: hasil.nama }).then(function (p) { if (p) T('peserta.tambah', { grupId: g.id, profilIds: [p.id] }).then(function () { MR.UI.toast(U.nm(p) + ' ditambahkan ke grup.', 'ok'); location.hash = '#/grup/' + g.id; MR.Router.muatUlang(); }).catch(function (er) { MR.UI.galat(er); }); }); return; }
       if (!hasil.length) return;
       MR.UI.kerja(null, function () { return T('peserta.tambah', { grupId: g.id, profilIds: hasil.map(function (p) { return p.id; }) }); })
         .then(function (r) { MR.UI.toast(r.peserta.length + ' peserta ditambahkan.', 'ok'); MR.Router.muatUlang(); }).catch(function () { });
@@ -308,7 +309,7 @@
   function ubahPeserta(g, sid) {
     var s = DB.t.Peserta.get(sid); if (!s) return;
     var p = DB.t.Profil.get(s.profilId) || { nama: s.profilId };
-    var m = MR.UI.laci({ judul: 'Data peserta', sub: e(p.nama) + ' · ' + e(g.nama), isi: U.form([
+    var m = MR.UI.laci({ judul: 'Data peserta', sub: e(U.nm(p)) + ' · ' + e(g.nama), isi: U.form([
       { k: 'peran', label: 'Peran', jenis: 'pilih', opsi: B.PERAN.map(function (x) { return [x, U.peran(x)]; }), kosong: false, lebar: 'l3' },
       { k: 'paket', label: 'Paket', lebar: 'l3' }, { k: 'kamar', label: 'Kamar', ph: 'Quad / Triple / Double', lebar: 'l3' },
       { k: 'hubungan', label: 'Hubungan di manifest', ph: 'Kosongkan agar diisi dari data keluarga', lebar: 'l3' },
@@ -325,7 +326,7 @@
       MR.UI.kerja(this, function () { return T('peserta.simpan', { data: d }); }, { form: f }).then(function () { m.tutup(true); MR.UI.toast('Data peserta disimpan.', 'ok'); MR.Router.muatUlang(); }).catch(function () { });
     };
     m.el.querySelector('[data-hapus]').onclick = function () {
-      MR.UI.konfirmasi({ judul: 'Keluarkan dari grup?', pesan: p.nama + ' dikeluarkan dari ' + g.nama + '. Profilnya tetap ada.', ok: 'Keluarkan', bahaya: true }).then(function (ya) {
+      MR.UI.konfirmasi({ judul: 'Keluarkan dari grup?', pesan: U.nm(p) + ' dikeluarkan dari ' + g.nama + '. Profilnya tetap ada.', ok: 'Keluarkan', bahaya: true }).then(function (ya) {
         if (!ya) return;
         MR.UI.kerja(null, function () { return API.panggil('peserta.hapus', { id: s.id }); }).then(function () { Data.buang('Peserta', [s.id]); m.tutup(true); MR.UI.toast('Peserta dikeluarkan.', 'ok'); MR.Router.muatUlang(); }).catch(function () { });
       });

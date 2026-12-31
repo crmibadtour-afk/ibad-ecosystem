@@ -63,16 +63,17 @@
   /* profil → kode wilayah, dihitung sekali per perubahan data */
   function tempat(ix) {
     if (_tempat && _tempat.versi === DB.versi) return _tempat;
-    var o = { versi: DB.versi, m: new Map() }; DB.t.Profil.forEach(function (p) { if (p.arsip !== 'YA') o.m.set(p.id, cariKota(ix, p)); }); _hitung = {}; return (_tempat = o);
+    var o = { versi: DB.versi, m: new Map(), wafat: [] };          /* yang wafat ditulis terpisah, tidak ikut titik di peta */ DB.t.Profil.forEach(function (p) { if (p.arsip === 'YA') return; if (p.wafat === 'WAFAT') o.wafat.push(p.id); else o.m.set(p.id, cariKota(ix, p)); }); _hitung = {}; return (_tempat = o);
   }
   function hitung(ix, label) {
     var t = tempat(ix), k0 = label || ''; if (_hitung[k0]) return _hitung[k0];
-    var info = Data.T().info, h = { kab: {}, prov: {}, total: 0, semua: 0, belum: [], ragu: 0 };
+    var info = Data.T().info, h = { kab: {}, prov: {}, total: 0, semua: 0, belum: [], ragu: 0, wafat: [] };
     t.m.forEach(function (r, id) {
       if (label && ((info.get(id) || { label: [] }).label || []).indexOf(label) < 0) return;
       h.semua++; if (!r.kode) { h.belum.push({ id: id, sebab: r.sebab }); return; }
       (h.kab[r.kode] = h.kab[r.kode] || []).push(id); var p = r.kode.slice(0, 2); h.prov[p] = (h.prov[p] || 0) + 1; h.total++; if (r.ragu) h.ragu++;
     });
+    h.wafat = t.wafat.filter(function (id) { return !label || ((info.get(id) || { label: [] }).label || []).indexOf(label) > -1; });
     return (_hitung[k0] = h);
   }
   function tangga(maks) { var a = [1, 2, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000].filter(function (x) { return x <= Math.max(1, maks); }), n = Math.min(5, a.length), o = []; for (var i = 0; i < n; i++) o.push(a[n === 1 ? 0 : Math.round(i * (a.length - 1) / (n - 1))]); return o; }
@@ -247,7 +248,7 @@
   }
   function namaKab(k) { return _peta.kab[k][0]; }
   function persen(a, b) { var p = b ? a / b * 100 : 0; return (p > 0 && p < .1 ? '<0,1' : p.toLocaleString('id-ID', { maximumFractionDigits: 1 })) + '%'; }
-  function orang(id, kanan) { var p = DB.t.Profil.get(id), i = Data.T().info.get(id) || { label: [] }; return '<a class="orang-mini" href="#/jamaah/' + e(id) + '">' + U.avatar(p, 'kecil') + '<span class="tumbuh"><b>' + e(p.nama) + '</b><small>' + (kanan || e(i.terakhir ? i.terakhir.g.nama : id)) + '</small></span>' + ikon('chevron-right', 'kecil') + '</a>'; }
+  function orang(id, kanan) { var p = DB.t.Profil.get(id), i = Data.T().info.get(id) || { label: [] }; return '<a class="orang-mini" href="#/jamaah/' + e(id) + '">' + U.avatar(p, 'kecil') + '<span class="tumbuh"><b>' + e(U.nm(p)) + '</b><small>' + (kanan || e(i.terakhir ? i.terakhir.g.nama : id)) + '</small></span>' + ikon('chevron-right', 'kecil') + '</a>'; }
   function urutNama(l) { return l.slice().sort(function (a, b) { return DB.t.Profil.get(a).nama < DB.t.Profil.get(b).nama ? -1 : 1; }); }
   function modalOrang(judul, sub, ids) {
     var semua = urutNama(ids), n = 60, m = MR.UI.modal({ judul: judul, sub: sub, lebar: true, isi: '<div class="cari">' + ikon('search') + '<input type="search" data-q placeholder="Cari nama…" aria-label="Cari nama"></div><div class="palet-hasil" data-h></div>' }), q = m.el.querySelector('[data-q]'), h = m.el.querySelector('[data-h]');
@@ -261,7 +262,7 @@
     function gambar() {
       w.innerHTML = l.slice(0, n).map(function (x) {
         var p = DB.t.Profil.get(x.id), nk = _peta.kab[String(p.nik || '').replace(/\D/g, '').slice(0, 4)];
-        return '<div class="kd-hasil"><a class="baris tumbuh" href="#/jamaah/' + e(x.id) + '">' + U.avatar(p, 'kecil') + '<span><b>' + e(p.nama) + '</b><br><small class="redup">' + (x.sebab === 'KOSONG' ? SEBAB.KOSONG : 'Tertulis "' + e(p.kabupaten) + '" · ' + SEBAB[x.sebab].toLowerCase()) + (nk ? ' · NIK terbit di ' + e(nk[0]) : '') + '</small></span></a>' + (op ? '<button type="button" class="btn kecil" data-ubah="' + e(x.id) + '">' + ikon('pencil', 'kecil') + 'Isi</button>' : '') + '</div>';
+        return '<div class="kd-hasil"><a class="baris tumbuh" href="#/jamaah/' + e(x.id) + '">' + U.avatar(p, 'kecil') + '<span><b>' + e(U.nm(p)) + '</b><br><small class="redup">' + (x.sebab === 'KOSONG' ? SEBAB.KOSONG : 'Tertulis "' + e(p.kabupaten) + '" · ' + SEBAB[x.sebab].toLowerCase()) + (nk ? ' · NIK terbit di ' + e(nk[0]) : '') + '</small></span></a>' + (op ? '<button type="button" class="btn kecil" data-ubah="' + e(x.id) + '">' + ikon('pencil', 'kecil') + 'Isi</button>' : '') + '</div>';
       }).join('') + (l.length > n ? '<button type="button" class="btn lebar-penuh" data-lagi>Tampilkan ' + Math.min(80, l.length - n) + ' lagi (' + (l.length - n) + ' tersisa)</button>' : ''); Foto.isi(w);
     }
     w.addEventListener('click', function (ev) { var b = ev.target.closest('[data-ubah]'); if (b) { m.tutup(); FormProfil.buka(DB.t.Profil.get(b.dataset.ubah)); } else if (ev.target.closest('[data-lagi]')) { n += 80; gambar(); } else if (ev.target.closest('a')) m.tutup(); }); gambar();
@@ -278,7 +279,7 @@
         var kpi = [['Jamaah di peta', U.angka(h.total), 'dari ' + U.angka(h.semua) + ' jamaah'], ['Kabupaten/<wbr>kota', U.angka(urut.length), 'dari 514 se-Indonesia'], ['Provinsi', U.angka(Object.keys(h.prov).length), 'dari 38 provinsi']];
         ctx.el.innerHTML = '<div class="kepala-hal"><div class="judul"><h1>Peta Sebaran</h1><p>Sebaran jamaah menurut isian domisili Kabupaten/Kota di datanya.</p></div><span class="pt-live" data-live>' + htmlLive() + '</span></div>' +
           Bar.html('peta-label', 'pil-saring', App.KELOMPOK.map(function (k) { return '<button type="button" data-a="label" data-v="' + k[2] + '" class="' + (label === k[2] ? 'aktif' : '') + '" aria-pressed="' + (label === k[2]) + '">' + e(k[1]) + '</button>'; }).join(''), { atr: 'role="group" aria-label="Kelompok jamaah"' }) +
-          '<div class="grid g4 kpi-baris pt-kpi">' + kpi.map(function (k) { return '<div class="kpi"><small>' + k[0] + '</small><b class="angka">' + k[1] + '</b><span>' + k[2] + '</span></div>'; }).join('') + '<button type="button" class="kpi kpi-tautan" data-a="belum"' + (h.belum.length ? '' : ' disabled') + '><small>Belum terpetakan</small><b class="angka">' + U.angka(h.belum.length) + '</b><span>' + (h.belum.length ? 'Lihat dan lengkapi' : 'Semua domisili dikenali') + '</span></button></div>' +
+          '<div class="grid g4 kpi-baris pt-kpi">' + kpi.map(function (k) { return '<div class="kpi"><small>' + k[0] + '</small><b class="angka">' + k[1] + '</b><span>' + k[2] + '</span></div>'; }).join('') + '<button type="button" class="kpi kpi-tautan" data-a="belum"' + (h.belum.length ? '' : ' disabled') + '><small>Belum terpetakan</small><b class="angka">' + U.angka(h.belum.length) + '</b><span>' + (h.belum.length ? 'Lihat dan lengkapi' : 'Semua domisili dikenali') + '</span></button></div>' + (h.wafat.length ? '<p class="pt-wafat">' + ikon('flower-2', 'kecil') + '<span><b class="angka">' + U.angka(h.wafat.length) + '</b> jamaah telah wafat, dihitung terpisah dan tidak ikut di peta.</span> <button type="button" class="tautan" data-a="wafat">Lihat daftarnya</button></p>' : '') +
           '<div class="pt-grid"><section class="panel pt-peta">' + Bar.html('peta-wilayah', 'pil-saring', WILAYAH.map(function (w) { var n = w[0] ? Object.keys(h.prov).reduce(function (a, p) { return a + (w[2].indexOf(p[0]) > -1 ? h.prov[p] : 0); }, 0) : h.total; return '<button type="button" data-a="wilayah" data-v="' + w[0] + '" class="' + ((st.wilayah || '') === w[0] ? 'aktif' : '') + '">' + e(w[1]) + ' <span class="angka-kecil">' + U.angka(n) + '</span></button>'; }).join(''), { atr: 'role="group" aria-label="Lompat ke wilayah"' }) +
           '<div data-atlas></div><div class="pt-kaki"><div class="pt-legenda" aria-label="Arti warna">' + (urut.length ? '<span>Jamaah per kota</span>' + ambang.map(function (a, i) { var b = i + 1 < ambang.length ? ambang[i + 1] - 1 : 0, c = ambang.length === 1 ? 3 : Math.round(i * 4 / (ambang.length - 1)) + 1; return '<span class="pt-lg"><i style="background:var(--atl-' + c + ')"></i>' + (b && b === a ? U.angka(a) : b ? U.angka(a) + '–' + U.angka(b) : U.angka(a) + '+') + '</span>'; }).join('') : '') + '</div><small class="redup" title="' + e(_peta.sumber) + '">Batas wilayah: BPS/OCHA lewat geoBoundaries (CC BY 3.0 IGO), disederhanakan</small></div></section>' +
           '<section class="panel pt-sisi" data-sisi></section></div>' + (h.ragu ? '<p class="redup teks-kecil" style="margin-top:12px">' + U.angka(h.ragu) + ' jamaah menulis nama yang dipakai kabupaten sekaligus kota (misalnya "Malang") tanpa Kab./Kota. Mereka dihitung sebagai kabupaten.</p>' : '');
@@ -306,7 +307,7 @@
         ctx.aksi({
           label: function (b) { st.label = b.dataset.v; st.n = 12; MR.Router.segarkanDiam(); },
           wilayah: function (b) { var w = WILAYAH.filter(function (x) { return x[0] === b.dataset.v; })[0]; tandaiWilayah(w[0]); _atlas.terbang(_atlas.kotakAwalan(w[2])); },
-          belum: function () { modalBelum(h); }, tutup: function () { pilihKota('', false); }, semua: function () { modalOrang(namaKab(st.pilih), U.angka((h.kab[st.pilih] || []).length) + ' jamaah', h.kab[st.pilih] || []); },
+          belum: function () { modalBelum(h); }, wafat: function () { modalOrang('Jamaah yang telah wafat', U.angka(h.wafat.length) + ' jamaah, tidak ikut di peta', h.wafat); }, tutup: function () { pilihKota('', false); }, semua: function () { modalOrang(namaKab(st.pilih), U.angka((h.kab[st.pilih] || []).length) + ' jamaah', h.kab[st.pilih] || []); },
           tab: function (b) { st.tab = b.dataset.v; st.q = ''; st.n = 12; sisi(); }, lagi: function () { st.n = (st.n || 12) + 30; sisi(); },
           kota: function (b) { pilihKota(b.dataset.v, true); }, prov: function (b) { _atlas.terbang(_atlas.kotakProv(b.dataset.v)); if (W.innerWidth <= 1100) _atlas.akar.scrollIntoView({ block: 'nearest', behavior: MR.U.gerakDikurangi() ? 'auto' : 'smooth' }); }
         });

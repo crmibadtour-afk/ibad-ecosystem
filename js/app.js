@@ -5,7 +5,7 @@
 (function (W, D) {
   'use strict';
   var B = W.Bersama, U = W.UIX, e = U.e;
-  var App = { versi: '2.8.0' };
+  var App = { versi: '2.9.0' };
   var akar = function () { return D.getElementById('akar'); };
 
   /* ---------------- menu per peran ---------------- */
@@ -324,7 +324,7 @@
         MENU.forEach(function (g) { g.item.filter(bolehMenu).forEach(function (x) { if (B.normTeks(x[1]).indexOf(t) > -1) daftar.push({ href: '#/' + x[0], judul: x[1], sub: 'Menu', ik: x[2] }); }); });
         App.KELOMPOK.forEach(function (k) { if (k[0] && B.normTeks(k[1]).indexOf(t) > -1) daftar.push({ href: '#/jamaah/' + k[0], judul: 'Data Jamaah · ' + k[1], sub: 'Menu', ik: 'users' }); });
         DB.t.Grup.forEach(function (g) { if (daftar.length < 30 && B.normTeks(g.nama).indexOf(t) > -1) daftar.push({ href: '#/grup/' + g.id, judul: g.nama, sub: 'Grup · ' + B.fmtTanggal(g.tanggal, 'pendek'), ik: 'plane-takeoff' }); });
-        DB.t.Profil.forEach(function (p) { var i = T.info.get(p.id); if (daftar.length < 40 && i && p.arsip !== 'YA' && i.cari.indexOf(t) > -1) daftar.push({ href: '#/jamaah/' + p.id, judul: p.nama, sub: p.id + (p.tglLahir ? ' · ' + B.fmtTanggal(p.tglLahir, 'pendek') : '') + (i.label.length ? ' · ' + i.label.join(', ') : ''), p: p }); });
+        DB.t.Profil.forEach(function (p) { var i = T.info.get(p.id); if (daftar.length < 40 && i && p.arsip !== 'YA' && i.cari.indexOf(t) > -1) daftar.push({ href: '#/jamaah/' + p.id, judul: U.nm(p), sub: p.id + (p.tglLahir ? ' · ' + B.fmtTanggal(p.tglLahir, 'pendek') : '') + (i.label.length ? ' · ' + i.label.join(', ') : ''), p: p }); });
       }
       fokus = 0;
       h.innerHTML = daftar.length ? daftar.map(function (x, i) { return '<a class="orang-mini' + (i === 0 ? ' fokus' : '') + '" href="' + x.href + '">' + (x.p ? U.avatar(x.p, 'kecil') : '<span class="av kecil emas">' + ikon(x.ik, 'kecil') + '</span>') + '<span class="tumbuh"><b>' + e(x.judul) + '</b><small>' + e(x.sub) + '</small></span>' + ikon('chevron-right', 'kecil') + '</a>'; }).join('')

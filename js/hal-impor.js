@@ -91,7 +91,8 @@
       if (String(nikMentah).trim() && !B.nikValid(d.nik)) { temuan.push({ kategori: 'NIK', prioritas: 1, masalah: 'NIK tidak 16 angka (' + d.nik.length + ' digit)', nilai: String(nikMentah) }); d.nik = ''; }
       if (d.paspor && !B.pasporValid(d.paspor)) { temuan.push({ kategori: 'PASPOR', prioritas: 2, masalah: 'Nomor paspor tidak sah', nilai: d.paspor }); d.paspor = ''; }
       Object.keys(d).forEach(function (k) { if (d[k] === '') delete d[k]; });
-      var x = { no: no, data: d, peserta: ps, temuan: temuan, aksi: 'BARU', alasan: '' };
+      var x = { no: no, data: d, peserta: ps, temuan: temuan, aksi: 'BARU', alasan: '', wafat: B.bacaWafat(ambil('wafatTgl')) };          /* v2.9.0: kolom wafat dikirim terpisah setelah datanya masuk */
+      if (x.wafat && x.wafat.ragu) temuan.push({ kategori: 'WAFAT', prioritas: 2, masalah: 'Tanggal wafat tidak terbaca, periksa di profilnya', nilai: String(ambil('wafatTgl')).slice(0, 60) });
       /* ganda di dalam berkas */
       var kunciBerkas = d.nik || d.paspor || (d.nama && d.tglLahir ? B.normNama(d.nama) + '|' + d.tglLahir : '');
       if (kunciBerkas && diBerkas[kunciBerkas]) { x.aksi = 'CEK'; x.alasan = 'Ganda di berkas yang sama (baris ' + diBerkas[kunciBerkas] + ')'; hasil.push(x); return; }
@@ -120,6 +121,7 @@
       }
       hasil.push(x);
     });
+    hasil.forEach(function (x) { if (x.wafat && x.aksi === 'CEK') x.alasan += '. Di Excel tercatat wafat' + (x.wafat.tgl ? ' ' + B.fmtWafat(x.wafat.tgl) : ''); });          /* supaya tetap terbaca di Perlu Dicek */
     S.hasil = hasil;
   }
 
@@ -144,7 +146,8 @@
     return langkahHtml(1) + '<div class="zona-unggah" data-zona><span class="bulat-ikon">' + ikon('file-up', 'besar') + '</span><h3>Seret berkas ke sini atau pilih dari perangkat</h3>' +
       '<p class="redup" style="margin:6px 0 14px">Mendukung .xlsx, .xls, .xlsm, dan .csv, termasuk berkas dengan banyak sheet. Tidak harus sesuai template.</p>' +
       '<button type="button" class="btn primer" data-a="pilih">' + ikon('upload') + 'Pilih berkas</button></div>' +
-      '<div class="pemberitahuan" style="margin-top:16px">' + ikon('info') + '<div>Aplikasi mencari baris judul, mengenali kolom dari judul dan isinya, lalu memilah data menjadi Baru, Sudah ada, Berbeda, dan Perlu dicek. Tidak ada yang tersimpan sebelum Anda menekan <b>Masukkan data</b>.</div></div>';
+      '<div class="pemberitahuan" style="margin-top:16px">' + ikon('info') + '<div>Aplikasi mencari baris judul, mengenali kolom dari judul dan isinya, lalu memilah data menjadi Baru, Sudah ada, Berbeda, dan Perlu dicek. Tidak ada yang tersimpan sebelum Anda menekan <b>Masukkan data</b>.</div></div>' +
+      (Sesi.op() ? '<div class="ki baris renggang bungkus" style="margin-top:14px"><div class="tumbuh" style="flex:1 1 240px"><b>Tandai jamaah wafat dari Excel</b><p class="redup teks-kecil">Untuk jamaah yang sudah ada di data. Cukup nama atau NIK dan tanggal wafat.</p></div><button type="button" class="btn" data-a="wafat">' + ikon('flower-2') + 'Tandai wafat</button></div>' : '');
   }
   function tahap2() {
     var opsiGrup = Array.from(DB.t.Grup.values()).filter(function (g) { return g.arsip !== 'YA'; }).sort(function (a, b) { return a.tanggal < b.tanggal ? 1 : -1; });
@@ -182,7 +185,8 @@
     var d = x.data, ada = x.targetId ? DB.t.Profil.get(x.targetId) : null;
     var h = '<div class="kd-hasil"><span class="chip isi angka">' + x.no + '</span><div class="tumbuh"><b>' + e(d.nama || '(tanpa nama)') + '</b> ' + (x.peserta.peran !== 'JAMAAH' ? '<span class="chip emas">' + e(U.peran(x.peserta.peran)) + '</span>' : '') +
       '<div class="teks-kecil redup">' + [d.nik ? 'NIK ' + d.nik : '', d.paspor ? 'Paspor ' + d.paspor : '', d.tglLahir ? 'Lahir ' + B.fmtTanggal(d.tglLahir, 'pendek') : '', x.peserta.hubungan ? 'Relasi ' + x.peserta.hubungan : ''].filter(Boolean).map(e).join(' · ') + '</div>' +
-      (ada ? '<div class="teks-kecil">Cocok dengan <a class="tautan" href="#/jamaah/' + e(ada.id) + '" target="_blank">' + e(ada.id) + ' ' + e(ada.nama) + '</a>' + (x.cara ? ' lewat ' + e(x.cara) : '') + '</div>' : '') +
+      (x.wafat ? '<div class="baris bungkus teks-kecil" style="margin-top:4px"><span class="chip wafat">Wafat' + (x.wafat.tgl ? ' ' + e(B.fmtWafat(x.wafat.tgl, 'pendek')) : '') + '</span>' + (ada && ada.wafat === 'WAFAT' ? '<span class="redup">sudah ditandai</span>' : x.aksi === 'CEK' ? '<span class="redup">ditandai manual setelah datanya dibereskan</span>' : '<span class="redup">langsung disahkan</span>') + '</div>' : '') +
+      (ada ? '<div class="teks-kecil">Cocok dengan <a class="tautan" href="#/jamaah/' + e(ada.id) + '" target="_blank">' + e(ada.id) + ' ' + e(U.nm(ada)) + '</a>' + (x.cara ? ' lewat ' + e(x.cara) : '') + '</div>' : '') +
       (x.alasan ? '<div class="teks-kecil" style="color:var(--warn);font-weight:600">' + e(x.alasan) + '</div>' : '') +
       (x.temuan.length ? '<div class="baris bungkus" style="margin-top:4px">' + x.temuan.map(function (t) { return '<span class="status cek">' + e(t.masalah) + '</span>'; }).join('') + '</div>' : '');
     if (x.aksi === 'BEDA' && ada) {
@@ -213,7 +217,8 @@
         kel: function (b) { S.kel = b.dataset.v; MR.Router.segarkanDiam(); },
         kembali2: function () { S.tahap = 2; MR.Router.segarkanDiam(); },
         masukkan: function (b) { masukkan(b); },
-        batal: function (b) { batalImpor(b.dataset.id); }
+        batal: function (b) { batalImpor(b.dataset.id); },
+        wafat: function () { Wafat.massal(); }
       });
       ctx.on('change', '[data-sheet]', function (el) { S.pilih = el.value; siapkanKolom(); MR.Router.segarkanDiam(); });
       ctx.on('change', '[data-kol]', function (el) { var k = S.kolom[+el.dataset.kol]; k.f = el.value; k.dipilih = true; el.closest('tr').classList.toggle('pilih', !k.f); });
@@ -246,9 +251,10 @@
     b.classList.add('memuat');
     setTimeout(function () { try { pilah(); S.tahap = 3; S.kel = null; } catch (er) { MR.UI.galat(er); } b.classList.remove('memuat'); MR.Router.segarkanDiam(); }, 30);
   }
+  function akanWafat(x) { return x.wafat && x.aksi !== 'CEK' && (DB.t.Profil.get(x.targetId) || {}).wafat !== 'WAFAT'; }
   function masukkan(btn) {
     var n = { baru: 0, ada: 0, beda: 0, cek: 0 }; S.hasil.forEach(function (x) { n[{ BARU: 'baru', ADA: 'ada', BEDA: 'beda', CEK: 'cek' }[x.aksi]]++; });
-    MR.UI.konfirmasi({ judul: 'Masukkan ' + S.hasil.length + ' baris?', pesan: n.baru + ' profil baru, ' + n.ada + ' sudah ada, ' + n.beda + ' berbeda (sesuai pilihan Anda), ' + n.cek + ' ditahan di Perlu Dicek. Impor bisa dibatalkan dari Riwayat impor.', ok: 'Masukkan' }).then(function (ya) {
+    MR.UI.konfirmasi({ judul: 'Masukkan ' + S.hasil.length + ' baris?', pesan: n.baru + ' profil baru, ' + n.ada + ' sudah ada, ' + n.beda + ' berbeda (sesuai pilihan Anda), ' + n.cek + ' ditahan di Perlu Dicek.' + (function (w) { return w ? ' ' + w + ' orang ditandai wafat dan langsung disahkan.' : ''; })(S.hasil.filter(akanWafat).length) + ' Impor bisa dibatalkan dari Riwayat impor.', ok: 'Masukkan' }).then(function (ya) {
       if (!ya) return;
       var ingat = {}; S.kolom.forEach(function (k) { if (k.dipilih || k.dari === 'isi') ingat[k.judul] = k.f; });
       var peta = {}; S.kolom.forEach(function (k) { peta[k.judul] = k.f; });
@@ -272,10 +278,15 @@
         var gagal = hasilSemua.filter(function (x) { return x.status === 'GAGAL'; });
         var ring = { baru: hasilSemua.filter(function (x) { return x.status === 'BARU'; }).length, ada: hasilSemua.filter(function (x) { return x.status === 'ADA'; }).length,
           beda: hasilSemua.filter(function (x) { return x.status === 'BEDA'; }).length, cek: hasilSemua.filter(function (x) { return x.status === 'CEK'; }).length, gagal: gagal.length };
+        var masuk = {}, wafat = null; hasilSemua.forEach(function (x) { if (x.profilId && x.status !== 'GAGAL' && x.status !== 'CEK') masuk[x.no] = x.profilId; });
+        var wf = S.hasil.filter(akanWafat).filter(function (x) { return masuk[x.no]; }).map(function (x) { return { no: x.no, id: masuk[x.no], tgl: x.wafat.tgl, sumber: 'LAINNYA', catatan: 'Dari impor ' + S.file }; });
         return API.panggil('impor.selesai', { imporId: m.imporId, ringkasan: ring }, { diam: true }).then(function () { return Data.sinkron({ diam: true }); }).then(function () {
+          return wf.length ? Wafat.kirimMassal(wf, m.imporId).then(function (h) { wafat = h; }, function (er) { wafat = [{ status: 'GAGAL', pesan: er.message, no: 'wafat' }]; }) : null;
+        }).then(function () {
+          var wOk = (wafat || []).filter(function (x) { return x.status === 'OK'; }).length; gagal = gagal.concat((wafat || []).filter(function (x) { return x.status === 'GAGAL'; }));
           p.selesai();
           S.tahap = 4;
-          S.laporanHtml = '<div class="segera-hadir" style="margin:10px 0"><span class="bulat-ikon">' + ikon('circle-check', 'besar') + '</span><h2>Impor selesai</h2><p>' + ring.baru + ' profil baru · ' + ring.ada + ' sudah ada · ' + ring.beda + ' berbeda · ' + ring.cek + ' perlu dicek' + (ring.gagal ? ' · ' + ring.gagal + ' gagal' : '') + '</p>' +
+          S.laporanHtml = '<div class="segera-hadir" style="margin:10px 0"><span class="bulat-ikon">' + ikon('circle-check', 'besar') + '</span><h2>Impor selesai</h2><p>' + ring.baru + ' profil baru · ' + ring.ada + ' sudah ada · ' + ring.beda + ' berbeda · ' + ring.cek + ' perlu dicek' + (ring.gagal ? ' · ' + ring.gagal + ' gagal' : '') + (wOk ? ' · ' + wOk + ' ditandai wafat' : '') + '</p>' +
             (gagal.length ? '<div class="pemberitahuan bahaya" style="margin-top:14px;text-align:left">' + ikon('triangle-alert') + '<div>' + gagal.map(function (g) { return 'Baris ' + g.no + ': ' + e(g.pesan); }).join('<br>') + '</div></div>' : '') +
             '<div class="baris" style="justify-content:center;margin-top:18px;flex-wrap:wrap">' + (grupId ? '<a class="btn primer" href="#/grup/' + e(grupId) + '">' + ikon('plane-takeoff') + 'Lihat grup</a>' : '') + (ring.cek ? '<a class="btn" href="#/cek">' + ikon('list-checks') + 'Perlu Dicek</a>' : '') +
             '<button type="button" class="btn" data-a="baru">Impor berkas lain</button><button type="button" class="btn bahaya" data-a="batal" data-id="' + e(m.imporId) + '">' + ikon('rotate-ccw') + 'Batalkan impor ini</button></div></div>';

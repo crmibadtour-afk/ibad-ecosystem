@@ -29,8 +29,8 @@
     return '<div class="ki" data-tautan style="margin-bottom:18px"><div class="ki-kepala">' + ikon('nfc') + '<h3>Magic link & kartu NFC</h3>' + (hidup && op ? '<button type="button" class="btn kecil ikon" style="margin-left:auto" data-t="menu" aria-label="Pilihan magic link">' + ikon('ellipsis', 'kecil') + '</button>' : '') + '</div>' +
       '<div class="info-grup" style="margin-bottom:12px">' + info('Tautan', '<span class="status ' + (hidup ? 'lengkap' : t ? 'kurang' : 'netral') + '">' + (hidup ? 'Aktif' : t ? 'Dicabut' : 'Belum dibuat') + '</span>') +
         info('Kartu NFC', '<span class="status ' + k[1] + '">' + k[0] + '</span>' + (t && t.kartu === 'AKTIF' && t.kartuPada ? '<small class="redup" style="display:block">ditulis ' + e(U.waktu(t.kartuPada)) + '</small>' : '')) + info('Terakhir dipakai', t && t.terakhirDipakai ? e(U.waktu(t.terakhirDipakai)) : '<span class="redup">Belum pernah</span>') + '</div>' +
-      (!aktif ? '<p class="redup teks-kecil">Tidak berlaku selama keanggotaan nonaktif. Aktif kembali saat anggota diaktifkan.</p>' : !op ? '' : hidup ?
-        '<div class="baris bungkus">' + tb('salin', 'copy', 'Salin tautan', 'primer') + (B.hpValid(p.hp) ? tb('wa', 'message-circle', 'Kirim WhatsApp') : '') + tb('tulis', 'nfc', 'Isi kartu NFC') + '</div>' + (t.kartu === 'DICABUT' ? '<p class="pemberitahuan" style="margin-top:10px">' + ikon('info') + '<span>Kartu yang lama sudah tidak berlaku. Tulis ulang kartunya dengan tautan yang baru.</span></p>' : '') :
+      (!aktif ? '<p class="redup teks-kecil">' + (p.wafat === 'WAFAT' ? 'Dicabut karena jamaah telah wafat.' : 'Tidak berlaku selama keanggotaan nonaktif. Aktif kembali saat anggota diaktifkan.') + '</p>' : !op ? '' : hidup ?
+        '<div class="baris bungkus">' + tb('salin', 'copy', 'Salin tautan', 'primer') + (B.hpValid(p.hp) && !p.wafat ? tb('wa', 'message-circle', 'Kirim WhatsApp') : '') + tb('tulis', 'nfc', 'Isi kartu NFC') + '</div>' + (t.kartu === 'DICABUT' ? '<p class="pemberitahuan" style="margin-top:10px">' + ikon('info') + '<span>Kartu yang lama sudah tidak berlaku. Tulis ulang kartunya dengan tautan yang baru.</span></p>' : '') :
         '<p class="redup teks-kecil" style="margin-bottom:10px">Anggota membuka portal tanpa mengetik password: cukup klik tautan atau tempelkan kartu ke HP. Kartu yang sama dipakai untuk absen majelis di HP panitia.</p>' + tb('buat', 'link', t ? 'Buat tautan baru' : 'Buat magic link', 'primer')) + '</div>';
   }
   function pasang(w, kode) {
@@ -38,12 +38,12 @@
     el.onclick = function (ev) {
       var b = ev.target.closest('[data-t]'); if (!b) return; ev.stopPropagation(); var s = b.dataset.t, a = DB.t.Anggota.get(kode), p = DB.t.Profil.get(a.profilId);
       if (s === 'buat') MR.UI.kerja(b, function () { return T('tautan.buat', { profilIds: [p.id] }); }).then(function () { MR.Router.segarkanDiam(); MR.UI.toast('Magic link siap disalin.', 'ok'); }).catch(function () { });
-      else if (s === 'salin') MR.UI.kerja(b, function () { return minta(p.id).then(function (u) { return salinTeks(u, 'Tautan disalin. Kirim hanya ke ' + B.judul(p.nama) + '.'); }); }).catch(function () { });
+      else if (s === 'salin') MR.UI.kerja(b, function () { return minta(p.id).then(function (u) { return salinTeks(u, 'Tautan disalin. Kirim hanya ke ' + B.judul(U.nm(p)) + '.'); }); }).catch(function () { });
       else if (s === 'wa') MR.UI.kerja(b, function () { return minta(p.id).then(function (u) { U.bukaWa(p, U.pesanSapa(p, 'Ini tautan pribadi Bapak/Ibu untuk membuka Portal Anggota IBAD TOUR (ID Card, poin, tugas, dan hadiah):\n' + u + '\n\nMohon tidak dibagikan ke orang lain.')); }); }).catch(function () { });
       else if (s === 'tulis') isiKartu([p]);
       else if (s === 'menu') U.menuTarik(b, [{ label: 'Lihat aktivitas', ikon: 'activity', fn: function () { location.hash = '#/aktivitas/' + p.id; } }, '-',
         { label: 'Ganti tautan', ikon: 'refresh-cw', fn: function () { yakin('Ganti magic link?', 'Tautan dan kartu NFC yang sekarang langsung tidak berlaku. Anggota perlu tautan atau kartu yang baru.', 'Ganti', 'tautan.ganti', p); } },
-        { label: 'Cabut tautan & kartu', ikon: 'ban', bahaya: true, fn: function () { yakin('Cabut magic link?', p.nama + ' tidak bisa lagi masuk lewat tautan atau kartu. Password tetap bisa dipakai.', 'Cabut', 'tautan.cabut', p); } }]);
+        { label: 'Cabut tautan & kartu', ikon: 'ban', bahaya: true, fn: function () { yakin('Cabut magic link?', U.nm(p) + ' tidak bisa lagi masuk lewat tautan atau kartu. Password tetap bisa dipakai.', 'Cabut', 'tautan.cabut', p); } }]);
     };
   }
   function yakin(judul, pesan, ok, aksi, p) {
@@ -55,17 +55,17 @@
      atau otomatis saat pertama kali ditempelkan ke HP (portal terbuka / tercatat hadir) */
   function isiKartu(daftar, judul) {
     var i = 0, selesai = 0, banyak = daftar.length > 1, tautan = '', tm = null, web = 'NDEFReader' in W;
-    var m = MR.UI.modal({ judul: banyak ? 'Isi kartu berurutan' : 'Isi kartu NFC', sub: banyak ? e(judul) + ' · ' + daftar.length + ' kartu' : e(daftar[0].nama), isi: '<div data-isi></div>', kaki: '<span data-kaki class="baris bungkus" style="justify-content:flex-end;flex:1"></span>', saatTutup: function () { clearInterval(tm); MR.Router.segarkanDiam(); } });
+    var m = MR.UI.modal({ judul: banyak ? 'Isi kartu berurutan' : 'Isi kartu NFC', sub: banyak ? e(judul) + ' · ' + daftar.length + ' kartu' : e(U.nm(daftar[0])), isi: '<div data-isi></div>', kaki: '<span data-kaki class="baris bungkus" style="justify-content:flex-end;flex:1"></span>', saatTutup: function () { clearInterval(tm); MR.Router.segarkanDiam(); } });
     var w = m.el.querySelector('[data-isi]'), k = m.el.querySelector('[data-kaki]');
     function jadi(p) { var t = DB.t.TautanPortal.get(p.id); return !!t && t.kartu === 'AKTIF'; }
     function gambar() {
       if (i >= daftar.length) { clearInterval(tm); w.innerHTML = '<div class="nfc-tulis ok"><span class="nfc-ikon">' + ikon('circle-check') + '</span><b>' + (banyak ? selesai + ' kartu selesai' : 'Kartu selesai') + '</b><p class="redup">' + (banyak && selesai < daftar.length ? (daftar.length - selesai) + ' dilewati dan bisa dilanjutkan nanti.' : 'Kartu siap dipakai untuk membuka portal dan absen majelis.') + '</p></div>'; k.innerHTML = '<button type="button" class="btn primer" data-tutup>Selesai</button>'; return; }
       var p = daftar[i], a = Data.T().agt.get(p.id), sudah = jadi(p); tautan = '';
-      w.innerHTML = (banyak ? '<div class="nfc-orang"><span class="nfc-urut angka">' + (i + 1) + '<small>/' + daftar.length + '</small></span><span class="tumbuh"><b>' + e(p.nama) + '</b><small>' + e(a ? B.kodeAnggota(a) + ' · ' + (a.jenis === 'TRAVELPRENEUR' ? 'Shahib Travelpreneur' : 'Shahib Membership') : '') + '</small></span></div>' : '') +
+      w.innerHTML = (banyak ? '<div class="nfc-orang"><span class="nfc-urut angka">' + (i + 1) + '<small>/' + daftar.length + '</small></span><span class="tumbuh"><b>' + e(U.nm(p)) + '</b><small>' + e(a ? B.kodeAnggota(a) + ' · ' + (a.jenis === 'TRAVELPRENEUR' ? 'Shahib Travelpreneur' : 'Shahib Membership') : '') + '</small></span></div>' : '') +
         '<ol class="langkah-angka nfc-langkah"><li><b>Salin tautan kartunya.</b><div class="baris bungkus" style="margin-top:8px"><button type="button" class="btn primer" data-n="salin">' + ikon('copy') + 'Salin tautan kartu</button></div></li>' +
         '<li>Buka aplikasi <b>NFC Tools</b> → tab <b>TULIS</b>. Kosongkan rekaman yang masih ada di daftar, lalu tambahkan rekaman baru <b>URL / URI</b> dan tempel tautannya.</li>' +
         '<li>Tekan <b>Tulis</b>, tempelkan kartu ke belakang HP, tahan sampai muncul tanda berhasil.</li>' +
-        '<li>Tutup NFC Tools, lalu tempelkan kartunya sekali lagi. Portal <b>' + e(B.judul(p.nama)) + '</b> harus terbuka.</li></ol>' +
+        '<li>Tutup NFC Tools, lalu tempelkan kartunya sekali lagi. Portal <b>' + e(B.judul(U.nm(p))) + '</b> harus terbuka.</li></ol>' +
         '<p class="pemberitahuan">' + ikon('triangle-alert') + '<span>Pastikan hanya ada <b>satu rekaman</b>. Kalau rekaman anggota sebelumnya masih tertinggal di daftar, kartu ini akan membuka portal orang lain.</span></p>' +
         '<p class="nfc-status" data-status>' + status(sudah) + '</p>';
       k.innerHTML = (web ? '<button type="button" class="btn" data-n="langsung">' + ikon('nfc') + 'Tulis langsung dari HP ini</button>' : '') + (banyak ? '<button type="button" class="btn" data-n="lewat">Lewati</button>' : '<button type="button" class="btn" data-tutup>Tutup</button>') + '<button type="button" class="btn ' + (sudah ? 'primer' : '') + '" data-n="sudah">' + ikon('check') + (banyak ? 'Sudah, berikutnya' : 'Kartu sudah ditulis') + '</button>';
@@ -73,7 +73,7 @@
     function status(ok) { return ikon(ok ? 'circle-check' : 'hourglass', 'kecil') + '<span>' + (ok ? 'Kartu sudah dikenali.' : 'Kartu akan dikenali sendiri begitu ditempelkan dan portalnya terbuka.') + '</span>'; }
     m.el.addEventListener('click', function (ev) {
       var b = ev.target.closest('[data-n]'); if (!b) return; var n = b.dataset.n, p = daftar[i];
-      if (n === 'salin') MR.UI.kerja(b, function () { return (tautan ? Promise.resolve(tautan) : minta(p.id, true)).then(function (u) { tautan = u; return salinTeks(u, 'Tautan kartu ' + B.judul(p.nama) + ' disalin. Tempel di NFC Tools.'); }); }).catch(function () { });
+      if (n === 'salin') MR.UI.kerja(b, function () { return (tautan ? Promise.resolve(tautan) : minta(p.id, true)).then(function (u) { tautan = u; return salinTeks(u, 'Tautan kartu ' + B.judul(U.nm(p)) + ' disalin. Tempel di NFC Tools.'); }); }).catch(function () { });
       else if (n === 'lewat') { i++; gambar(); }
       else if (n === 'langsung') langsung(p, function () { selesai++; i++; gambar(); });
       else if (n === 'sudah') (jadi(p) ? Promise.resolve() : MR.UI.kerja(b, function () { return T('tautan.kartu', { profilId: p.id }); })).then(function () { selesai++; i++; gambar(); if (!banyak) MR.UI.toast('Kartu ditandai aktif.', 'ok'); }).catch(function () { });
@@ -94,13 +94,13 @@
 
   /* menulis langsung dari Chrome Android, tanpa aplikasi lain */
   function langsung(p, berhasil) {
-    var ac = new AbortController(), m = MR.UI.modal({ judul: 'Tulis ke kartu', sub: e(p.nama), sempit: true, isi: '<div class="nfc-tulis"><span class="nfc-ikon">' + ikon('nfc') + '</span><b data-j>Menyiapkan…</b><p class="redup" data-k>Kartu baru atau kartu lama bisa dipakai.</p></div>', kaki: '<button type="button" class="btn" data-tutup>Batal</button>', saatTutup: function () { ac.abort(); if (jadi && berhasil) berhasil(); } }), jadi = false;
+    var ac = new AbortController(), m = MR.UI.modal({ judul: 'Tulis ke kartu', sub: e(U.nm(p)), sempit: true, isi: '<div class="nfc-tulis"><span class="nfc-ikon">' + ikon('nfc') + '</span><b data-j>Menyiapkan…</b><p class="redup" data-k>Kartu baru atau kartu lama bisa dipakai.</p></div>', kaki: '<button type="button" class="btn" data-tutup>Batal</button>', saatTutup: function () { ac.abort(); if (jadi && berhasil) berhasil(); } }), jadi = false;
     var j = m.el.querySelector('[data-j]'), k = m.el.querySelector('[data-k]'), w = m.el.querySelector('.nfc-tulis');
     minta(p.id, true).then(function (u) {
       j.textContent = 'Tempelkan kartu ke belakang HP'; k.textContent = 'Tahan sampai muncul tanda berhasil.'; w.classList.add('jalan');
       return new W.NDEFReader().write({ records: [{ recordType: 'url', data: u }] }, { overwrite: true, signal: ac.signal });
     }).then(function () { return T('tautan.kartu', { profilId: p.id }); }).then(function () {
-      jadi = true; w.classList.remove('jalan'); w.classList.add('ok'); w.querySelector('.nfc-ikon').innerHTML = ikon('circle-check'); j.textContent = 'Kartu selesai ditulis'; k.textContent = 'Coba tempelkan ke HP: portal ' + B.judul(p.nama) + ' harus terbuka.'; m.kaki.querySelector('[data-tutup]').textContent = 'Selesai'; if (navigator.vibrate) navigator.vibrate(80); MR.Router.segarkanDiam();
+      jadi = true; w.classList.remove('jalan'); w.classList.add('ok'); w.querySelector('.nfc-ikon').innerHTML = ikon('circle-check'); j.textContent = 'Kartu selesai ditulis'; k.textContent = 'Coba tempelkan ke HP: portal ' + B.judul(U.nm(p)) + ' harus terbuka.'; m.kaki.querySelector('[data-tutup]').textContent = 'Selesai'; if (navigator.vibrate) navigator.vibrate(80); MR.Router.segarkanDiam();
     }).catch(function (er) {
       if (er && er.name === 'AbortError') return; w.classList.remove('jalan');
       j.textContent = 'Kartu belum tertulis'; k.textContent = er && er.name === 'NotAllowedError' ? 'Izinkan akses NFC di Chrome, lalu ulangi.' : er && er.name === 'NotSupportedError' ? 'HP ini tidak punya NFC, atau NFC-nya dimatikan di Pengaturan.' : er && er.name === 'NetworkError' ? 'Kartu bergeser terlalu cepat. Tutup, lalu tempelkan lagi dan tahan.' : (er && er.message) || 'Coba lagi.';

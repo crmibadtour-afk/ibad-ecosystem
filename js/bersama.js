@@ -561,6 +561,47 @@ var Bersama = (function () {
     return null;
   }
 
+  /* ---------------- Jamaah wafat (v2.9.0) ----------------
+   * Kolom Profil: wafat = '' | DILAPORKAN | WAFAT; wafatTgl = YYYY-MM-DD, YYYY-MM, atau YYYY (boleh hanya bulan/tahun).
+   * Kolom nama tidak pernah diubah: awalan Alm./Almh. hanya ditambahkan saat ditampilkan, sesudah laporannya disahkan. */
+  var SUMBER_WAFAT = { KELUARGA: 'Keluarga', RM: 'Relationship Manager', BERITA: 'Berita', LAINNYA: 'Lainnya' };
+  function jkWafat(p) { if (p.jk) return p.jk; var i = nikInfo(p.nik); return i && i.sah ? i.jk : ''; }
+  function awalanWafat(p) { return p && p.wafat === 'WAFAT' && !/^\s*ALMH?\b/i.test(s(p.nama)) ? (jkWafat(p) === 'P' ? 'Almh. ' : 'Alm. ') : ''; }
+  function namaTampil(p) { return p ? awalanWafat(p) + s(p.nama) : ''; }
+  function sebutanWafat(p) { return jkWafat(p) === 'P' ? 'Almarhumah' : 'Almarhum'; }
+  /* tanggal wafat dari formulir atau Excel → YYYY-MM-DD | YYYY-MM | YYYY | '' (tidak terbaca) */
+  function parseWafat(v) {
+    if (typeof v === 'number' && v >= 1900 && v <= 2100 && v % 1 === 0) return String(v);
+    var x = typeof v === 'string' ? s(v).toUpperCase().replace(/^(WAFAT|MENINGGAL( DUNIA)?|ALMH?|ALMARHUM(AH)?)[\s:.,-]*(PADA |TGL |TANGGAL |BULAN |TAHUN |TH )*/, '').replace(/\s+/g, ' ') : v, m;
+    if (typeof x === 'string') {
+      if (/^(19|20)\d\d$/.test(x)) return x;
+      if ((m = x.match(/^((?:19|20)\d\d)[-\/.](\d{1,2})$/))) return +m[2] >= 1 && +m[2] <= 12 ? m[1] + '-' + pad(+m[2]) : '';
+      if ((m = x.match(/^(\d{1,2})[-\/. ]((?:19|20)\d\d)$/))) return +m[1] >= 1 && +m[1] <= 12 ? m[2] + '-' + pad(+m[1]) : '';
+      if ((m = x.match(/^([A-Z]{3,9})[-\/., ]*((?:19|20)\d\d)$/))) return PETA_BULAN[m[1]] ? m[2] + '-' + pad(PETA_BULAN[m[1]]) : '';
+    }
+    return parseTanggal(x);
+  }
+  /* isi sel kolom wafat → null (tidak wafat) | { tgl, ragu } ; ragu = ada tulisan yang tidak terbaca sebagai tanggal */
+  function bacaWafat(v) {
+    var t = s(v).toUpperCase(); if (!t || /^(-+|0|T|N|NO|TIDAK|BELUM|HIDUP|MASIH HIDUP|SEHAT|AKTIF)$/.test(t)) return null;
+    var tgl = parseWafat(v); if (tgl) return { tgl: tgl, ragu: false };
+    if (/^(YA|Y|YES|1|V|X|✓|√|✔|WAFAT|MENINGGAL|MENINGGAL DUNIA|ALM|ALMH|ALMARHUM|ALMARHUMAH)\.?$/.test(t)) return { tgl: '', ragu: false };
+    return { tgl: '', ragu: true };
+  }
+  function fmtWafat(t, gaya) {
+    t = s(t); if (/^\d{4}-\d{2}$/.test(t)) return (gaya === 'pendek' ? BULAN_P : BULAN)[+t.slice(5) - 1] + ' ' + t.slice(0, 4);
+    return t.length === 10 ? fmtTanggal(t, gaya) : t;
+  }
+  /* hari terakhir yang mungkin; tanpa tanggal dipakai hari dilaporkan */
+  function akhirWafat(p) {
+    var t = s(p && p.wafatTgl); if (t.length === 10) return t;
+    if (t.length === 7) return tambahHari(tambahBulan(t + '-01', 1), -1);
+    return t.length === 4 ? t + '-12-31' : s(p && p.wafatPada).slice(0, 10);
+  }
+  /* usia sekarang; untuk yang wafat = usia saat wafat (null bila bulan wafatnya tidak diketahui) */
+  function usiaOrang(p) { return !p || !p.tglLahir ? null : p.wafat !== 'WAFAT' ? usia(p.tglLahir) : s(p.wafatTgl).length >= 7 ? usia(p.tglLahir, akhirWafat(p)) : null; }
+  function sesudahWafat(p, tanggal) { if (!p || p.wafat !== 'WAFAT') return false; var a = akhirWafat(p); return !!a && s(tanggal) > a; }
+
   /* ---------------- Hubungan keluarga ----------------
    * baris (profilId=A, jenis=J, terkaitId=B) artinya: "B adalah J dari A" */
   var HUBUNGAN = ['Suami', 'Istri', 'Ayah', 'Ibu', 'Anak', 'Saudara', 'Kakek', 'Nenek', 'Cucu', 'Mertua', 'Menantu', 'Lainnya'];
@@ -586,7 +627,7 @@ var Bersama = (function () {
     kewarganegaraan: 'Kewarganegaraan', statusNikah: 'Status nikah', pendidikan: 'Pendidikan', pekerjaan: 'Pekerjaan',
     paspor: 'Nomor paspor', pasporKota: 'Kota terbit paspor', pasporTerbit: 'Tanggal terbit paspor', pasporHabis: 'Tanggal habis paspor',
     bpjs: 'BPJS', relasi: 'Relasi (peran atau hubungan)', paket: 'Paket', kamar: 'Kamar', visaNo: 'Nomor visa', polis: 'Nomor polis',
-    icv: 'Nomor ICV', keterangan: 'Keterangan', abaikan: '— Abaikan kolom ini —'
+    icv: 'Nomor ICV', keterangan: 'Keterangan', wafatTgl: 'Tanggal wafat', abaikan: '— Abaikan kolom ini —'
   };
   var SINONIM = {
     nama: ['FULL NAME', 'NAMA', 'NAMA LENGKAP', 'NAMA JAMAAH', 'NAMA JAMA AH', "NAMA JAMA'AH", 'NAME', 'NAMA SESUAI PASPOR', 'PASSENGER NAME', 'NAMA PESERTA', 'GIVEN NAME'],
@@ -617,6 +658,7 @@ var Bersama = (function () {
     polis: ['NO POLIS', 'NOMOR POLIS', 'POLICY', 'POLICY NUMBER', 'POLIS'],
     icv: ['ICV', 'NO ICV', 'NOMOR ICV', 'SERTIFIKAT VAKSIN', 'NO SERTIFIKAT VAKSIN'],
     keterangan: ['KETERANGAN', 'CATATAN', 'REMARK', 'REMARKS', 'NOTE', 'NOTES', 'KET'],
+    wafatTgl: ['WAFAT', 'TANGGAL WAFAT', 'TGL WAFAT', 'MENINGGAL', 'MENINGGAL DUNIA', 'TANGGAL MENINGGAL', 'TGL MENINGGAL', 'ALMARHUM', 'DATE OF DEATH'],
     abaikan: ['NO', 'NO URUT', 'NOMOR URUT', 'NOMOR', 'TITLE', 'MR MRS', 'USIA', 'AGE', 'UMUR', 'TTD', 'TANDA TANGAN', 'PARAF']
   };
   var _indeksSinonim = null;
@@ -704,7 +746,8 @@ var Bersama = (function () {
     fmtTanggal: fmtTanggal, usia: usia, kabisat: kabisat, tglUltah: tglUltah, hijriah: hijriah, daftarHijri: daftarHijri, cekHijri: cekHijri, namaBulanHijri: namaBulanHijri, bulanHijriSesudah: bulanHijriSesudah, wilayah: wilayah,
     hitungSkor: hitungSkor, daftarKurang: daftarKurang, statusData: statusData, berkasAda: berkasAda, berkasTanda: berkasTanda, petugasGrup: petugasGrup, validasiProfil: validasiProfil,
     adalahAlumni: adalahAlumni, labelProfil: labelProfil, labelAnggota: labelAnggota, kebutuhan: kebutuhan, KEBUTUHAN: KEBUTUHAN, AWALAN_KODE: AWALAN_KODE, kodeAnggota: kodeAnggota, isiQr: isiQr, alamatQr: alamatQr, kodeDariQr: kodeDariQr, bacaKode: bacaKode,
-    namaSingkat: namaSingkat, SUMBER_POIN: SUMBER_POIN, sisaPoin: sisaPoin, ringkasPoin: ringkasPoin, leaderboard: leaderboard, periodePoin: periodePoin, tanggalBerulang: tanggalBerulang, tidakHadirBeruntun: tidakHadirBeruntun, pesertaMajelis: pesertaMajelis, agendaSelesai: agendaSelesai, tahapan: tahapan, cekPaspor: cekPaspor, kebalikan: kebalikan, ringkasFollowUp: ringkasFollowUp, hitungKelipatan: hitungKelipatan,
+    namaSingkat: namaSingkat, SUMBER_POIN: SUMBER_POIN, sisaPoin: sisaPoin, ringkasPoin: ringkasPoin, leaderboard: leaderboard, periodePoin: periodePoin, tanggalBerulang: tanggalBerulang, tidakHadirBeruntun: tidakHadirBeruntun, pesertaMajelis: pesertaMajelis, agendaSelesai: agendaSelesai,
+    SUMBER_WAFAT: SUMBER_WAFAT, namaTampil: namaTampil, awalanWafat: awalanWafat, sebutanWafat: sebutanWafat, parseWafat: parseWafat, bacaWafat: bacaWafat, fmtWafat: fmtWafat, akhirWafat: akhirWafat, usiaOrang: usiaOrang, sesudahWafat: sesudahWafat, tahapan: tahapan, cekPaspor: cekPaspor, kebalikan: kebalikan, ringkasFollowUp: ringkasFollowUp, hitungKelipatan: hitungKelipatan,
     normJudul: normJudul, tebakKolom: tebakKolom, tebakIsi: tebakIsi, cariBarisJudul: cariBarisJudul, tebakPeriode: tebakPeriode,
     bacaRelasi: bacaRelasi, bacaLabelBerangkat: bacaLabelBerangkat, sapaan: sapaan, isiTemplate: isiTemplate
   };

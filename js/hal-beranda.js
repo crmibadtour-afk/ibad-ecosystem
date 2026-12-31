@@ -13,11 +13,11 @@
   function hitungMundur(hari, tgl) { var n = B.selisihHari(hari, tgl); return n === 0 ? 'Hari ini' : 'H-' + n; }
 
   /* ---------- hitungan: sama persis dengan menu tujuannya ---------- */
-  function hitungProspek() { var a = []; DB.t.Prospek.forEach(function (x) { if (x.arsip !== 'YA' && x.status === 'BELUM') a.push(x); }); return a.sort(function (x, y) { return (y.diubah || 0) - (x.diubah || 0); }); }
+  function hitungProspek() { var a = []; DB.t.Prospek.forEach(function (x) { if (x.arsip !== 'YA' && !x.wafat && x.status === 'BELUM') a.push(x); }); return a.sort(function (x, y) { return (y.diubah || 0) - (x.diubah || 0); }); }
   function ulangTahun(hari) {
     var out = [], th = +hari.slice(0, 4);
     DB.t.Profil.forEach(function (p) {
-      if (p.arsip === 'YA' || !p.tglLahir) return;
+      if (p.arsip === 'YA' || p.wafat || !p.tglLahir) return;
       var u = B.tglUltah(p.tglLahir, th); if (u < hari) u = B.tglUltah(p.tglLahir, th + 1);
       var d = B.selisihHari(hari, u); if (d <= 7) out.push({ p: p, u: u, d: d });
     });
@@ -26,27 +26,28 @@
   function terkirim() { var u = Sesi.pengguna.username, o = {}; DB.t.TugasSelesai.forEach(function (x) { if (x.user === u) o[String(x.kunci).replace(/\|[^|]*$/, '')] = 1; }); return o; }
 
   /* ---------- tugas hari ini: gabungan follow up, verifikasi, paspor, data kurang ---------- */
-  var JENIS = { fu: ['Follow up', 'phone-call'], verif: ['Verifikasi', 'shield-check'], paspor: ['Paspor', 'plane'], kurang: ['Data kurang', 'list-checks'] };
+  var JENIS = { fu: ['Follow up', 'phone-call'], verif: ['Verifikasi', 'shield-check'], paspor: ['Paspor', 'plane'], kurang: ['Data kurang', 'list-checks'], wafat: ['Jamaah wafat', 'flower-2'] };
   function daftarTugas(hari) {
     var t = Data.T(), out = [], ag = Layanan.agenda(false);   /* RM: miliknya saja; Operational: semua petugas */
     ag.telat.concat(ag.kini).forEach(function (x) {
       var d = B.selisihHari(hari, x.f.jadwalBerikutnya), pj = x.f.oleh !== Sesi.pengguna.username && DB.t.Pengguna.get(x.f.oleh);
-      out.push({ jenis: 'fu', p: x.p, id: x.p.id, nama: x.p.nama, ket: (d < 0 ? 'Follow up terlambat ' + (-d) + ' hari' : 'Jadwal follow up hari ini') + (pj ? ' · ' + pj.nama : ''), mendesak: d < 0, urut: d < 0 ? d - 100 : 0, href: '#/followup/' + x.p.id });
+      out.push({ jenis: 'fu', p: x.p, id: x.p.id, nama: U.nm(x.p), ket: (d < 0 ? 'Follow up terlambat ' + (-d) + ' hari' : 'Jadwal follow up hari ini') + (pj ? ' · ' + pj.nama : ''), mendesak: d < 0, urut: d < 0 ? d - 100 : 0, href: '#/followup/' + x.p.id });
     });
     if (Sesi.op()) {
       var batas = Data.batasTugas();   /* hari sebelum berangkat: Pengaturan → Beranda & kalender */
       Data.L().pjMenunggu.forEach(function (x) {
-        var p = x.profilId ? DB.t.Profil.get(x.profilId) : null, nama = p ? p.nama : x.id;
+        var p = x.profilId ? DB.t.Profil.get(x.profilId) : null, nama = p ? U.nm(p) : x.id;
         if (!p) try { nama = JSON.parse(x.dataPemohon || '{}').nama || x.id; } catch (er) { }
         var lama = B.selisihHari(String(x.dibuat).slice(0, 10), hari);
         out.push({ jenis: 'verif', p: p || { nama: nama, hp: '' }, id: p ? p.id : '', nama: nama, ket: U.jenisAnggota(x.jenis) + (lama > 0 ? ' · menunggu ' + lama + ' hari' : ' · masuk hari ini'), mendesak: lama >= 2, urut: 1 - lama, href: '#/verifikasi/' + x.id });
       });
       DB.t.Profil.forEach(function (p) {
-        var inf = p.arsip === 'YA' ? null : t.info.get(p.id); if (!inf || !inf.mendatang) return;
+        var inf = p.arsip === 'YA' || p.wafat ? null : t.info.get(p.id); if (!inf || !inf.mendatang) return;
         var sisa = B.selisihHari(hari, inf.mendatang.tanggal), berangkat = ' · berangkat ' + hitungMundur(hari, inf.mendatang.tanggal);
         if (inf.paspor && sisa <= batas.paspor) out.push({ jenis: 'paspor', p: p, id: p.id, nama: p.nama, ket: (inf.paspor.tingkat === 'habis' ? 'Paspor sudah habis' : 'Paspor hampir habis') + berangkat, mendesak: sisa <= 30, urut: sisa, href: '#/beranda/' + p.id });
         if (p.statusData === 'KURANG' && sisa <= batas.kurang) out.push({ jenis: 'kurang', p: p, id: p.id, nama: p.nama, ket: 'Data belum lengkap' + berangkat, mendesak: sisa <= 21, urut: sisa + 1, href: '#/beranda/' + p.id });
       });
+      out = out.concat(Wafat.tugas(hari));
     }
     return out.sort(function (a, b) { return (b.mendesak - a.mendesak) || a.urut - b.urut || (a.nama < b.nama ? -1 : 1); });
   }
@@ -78,9 +79,9 @@
     if (Sesi.op()) isi = [kCek, { k: 'verifikasi', ke: 'verifikasi', ik: 'shield-check', judul: 'Verifikasi', n: Data.L().pjMenunggu.length, sub: 'menunggu disetujui' }, fu, kPros];
     else if (Sesi.rm()) isi = [fu, kPros, { k: 'ultah', ke: 'ultah', ik: 'cake', judul: 'Ulang tahun', n: ultah.length, sub: '7 hari ke depan' }];
     else {
-      var jm = 0, ang = 0, st = 0; DB.t.Profil.forEach(function (p) { if (p.arsip !== 'YA') jm++; });
+      var jm = 0, wf = 0, ang = 0, st = 0; DB.t.Profil.forEach(function (p) { if (p.arsip === 'YA') return; if (p.wafat === 'WAFAT') wf++; else jm++; });
       DB.t.Anggota.forEach(function (a) { if (a.status === 'AKTIF' && DB.t.Profil.has(a.profilId)) { ang++; if (a.jenis === 'TRAVELPRENEUR') st++; } });
-      isi = [{ k: 'jamaah', ke: 'jamaah', ik: 'users', judul: 'Jamaah', n: jm, sub: 'profil aktif' }, { k: 'anggota', ke: 'anggota/membership', ik: 'id-card', judul: 'Anggota Shahib', n: ang, sub: (ang - st) + ' Membership · ' + st + ' Travelpreneur' }, fu, kCek];
+      isi = [{ k: 'jamaah', ke: 'jamaah', ik: 'users', judul: 'Jamaah', n: jm, sub: 'profil aktif' + (wf ? ' · ' + U.angka(wf) + ' wafat' : '') }, { k: 'anggota', ke: 'anggota/membership', ik: 'id-card', judul: 'Anggota Shahib', n: ang, sub: (ang - st) + ' Membership · ' + st + ' Travelpreneur' }, fu, kCek];
     }
     return Bar.html('angka-beranda', 'angka-bar', isi.map(kartuAngka).join(''), { atr: 'role="group" aria-label="Angka hari ini"' });
   }
@@ -140,8 +141,8 @@
   function htmlUltah(list) {
     var kirim = terkirim();
     return kotak('ultah', 'cake', 'Ulang tahun', list.length ? '<ul class="brd-daftar">' + list.slice(0, 6).map(function (x) {
-      return '<li class="' + (x.d === 0 ? 'kini' : '') + '">' + U.avatar(x.p, 'kecil') + '<div class="tumbuh">' + namaOrang(x.p.id, x.p.nama) + '<small><span>' + (x.d === 0 ? '<b>Hari ini</b>' : x.d === 1 ? 'Besok' : e(B.fmtTanggal(x.u, 'pendek'))) + ' · ' + B.usia(x.p.tglLahir, x.u) + ' tahun</span></small></div>' +
-        (Sesi.dir() ? '' : kirim['ultah|' + x.p.id + '|' + x.u] ? '<span class="status lengkap" title="Ucapan sudah dikirim">Terkirim</span>' : B.hpValid(x.p.hp) ? '<button type="button" class="ikon-aksi emas" data-a="ucap" data-id="' + e(x.p.id) + '" data-u="' + x.u + '" aria-label="Kirim ucapan ke ' + e(x.p.nama) + '" title="Kirim ucapan">' + ikon('message-circle', 'kecil') + '</button>' : '') + '</li>';
+      return '<li class="' + (x.d === 0 ? 'kini' : '') + '">' + U.avatar(x.p, 'kecil') + '<div class="tumbuh">' + namaOrang(x.p.id, U.nm(x.p)) + '<small><span>' + (x.d === 0 ? '<b>Hari ini</b>' : x.d === 1 ? 'Besok' : e(B.fmtTanggal(x.u, 'pendek'))) + ' · ' + B.usia(x.p.tglLahir, x.u) + ' tahun</span></small></div>' +
+        (Sesi.dir() ? '' : kirim['ultah|' + x.p.id + '|' + x.u] ? '<span class="status lengkap" title="Ucapan sudah dikirim">Terkirim</span>' : B.hpValid(x.p.hp) ? '<button type="button" class="ikon-aksi emas" data-a="ucap" data-id="' + e(x.p.id) + '" data-u="' + x.u + '" aria-label="Kirim ucapan ke ' + e(U.nm(x.p)) + '" title="Kirim ucapan">' + ikon('message-circle', 'kecil') + '</button>' : '') + '</li>';
     }).join('') + '</ul>' + (list.length > 6 ? '<a class="btn kecil lebar-penuh" href="#/ultah" data-a="ke" data-v="ultah">Lihat ' + (list.length - 6) + ' lainnya</a>' : '') : kosong('cake', 'Tidak ada yang berulang tahun dalam 7 hari ke depan.'), '<a class="btn kecil" href="#/ultah" data-a="ke" data-v="ultah">Kalender</a>');
   }
 
@@ -164,7 +165,7 @@
 
   function isiAktivitas(w, d) {
     var b = (d && d.baris) || [];
-    w.innerHTML = b.length ? '<ul class="linimasa brd-log">' + b.slice(0, 5).map(function (l) { var u = DB.t.Pengguna.get(l.user); return '<li><b>' + e(l.ringkasan || l.aksi) + '</b><small>' + e(U.waktu(l.waktu)) + ' · ' + e(u ? u.nama : l.user) + '</small></li>'; }).join('') + '</ul>' : kosong('history', 'Belum ada aktivitas tercatat.');
+    w.innerHTML = b.length ? '<ul class="linimasa brd-log">' + b.slice(0, 5).map(function (l) { var u = DB.t.Pengguna.get(l.user); return '<li><b>' + e(Wafat.teks(l.ringkasan, l.entitasId) || l.aksi) + '</b><small>' + e(U.waktu(l.waktu)) + ' · ' + e(u ? u.nama : l.user) + '</small></li>'; }).join('') + '</ul>' : kosong('history', 'Belum ada aktivitas tercatat.');
   }
   function muatAktivitas(w) {
     if (!w) return;
@@ -173,7 +174,7 @@
   }
   function htmlTerakhir() {
     var a = Rincian.Pustaka.ambil('terakhir').map(function (id) { return DB.t.Profil.get(id); }).filter(Boolean).slice(0, 8);
-    return kotak('terakhir', 'history', 'Terakhir dibuka', a.length ? Bar.html('terakhir-dibuka', 'pil-saring', a.map(function (p) { return '<a href="#/beranda/' + e(p.id) + '">' + e(B.judul(p.nama)) + '</a>'; }).join(''), { atr: 'role="group" aria-label="Terakhir dibuka"' }) : kosong('user', 'Profil yang Anda buka tampil di sini.'));
+    return kotak('terakhir', 'history', 'Terakhir dibuka', a.length ? Bar.html('terakhir-dibuka', 'pil-saring', a.map(function (p) { return '<a href="#/beranda/' + e(p.id) + '">' + e(B.judul(U.nm(p))) + '</a>'; }).join(''), { atr: 'role="group" aria-label="Terakhir dibuka"' }) : kosong('user', 'Profil yang Anda buka tampil di sini.'));
   }
 
   /* ---------- laci profil: alamatnya #/beranda/<id>, jadi tombol kembali di HP menutup laci ---------- */

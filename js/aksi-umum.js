@@ -48,7 +48,7 @@
       if (!Sesi.op()) { MR.UI.toast('Hanya Operational yang dapat mengubah data.', 'warn'); return Promise.resolve(null); }
       var baru = !p, data = Object.assign({}, p || {}, awal || {});
       return new Promise(function (selesai) {
-        var m = MR.UI.laci({ judul: baru ? 'Jamaah baru' : 'Ubah data jamaah', sub: baru ? 'Satu orang cukup punya satu profil. Sistem memeriksa NIK dan paspor ganda.' : e(p.id) + ' · ' + e(p.nama), lebar: true,
+        var m = MR.UI.laci({ judul: baru ? 'Jamaah baru' : 'Ubah data jamaah', sub: baru ? 'Satu orang cukup punya satu profil. Sistem memeriksa NIK dan paspor ganda.' : e(p.id) + ' · ' + e(U.nm(p)), lebar: true,
           isi: U.form(FormProfil.defs(p), data),
           kaki: '<button type="button" class="btn" data-tutup>Batal</button><button type="button" class="btn primer" data-simpan>' + ikon('save') + 'Simpan</button>',
           saatTutup: function (v) { selesai(v || null); } });
@@ -58,7 +58,7 @@
         if (fa) {
           var btn = D.createElement('button'); btn.type = 'button'; btn.className = 'btn kecil'; btn.style.marginTop = '6px'; btn.innerHTML = ikon('search', 'kecil') + 'Cari';
           var info = D.createElement('span'); info.className = 'bantu';
-          function tulisInfo() { var x = DB.t.Profil.get(f.diajakOleh.value.trim()); info.textContent = x ? x.nama : (f.diajakOleh.value.trim() ? 'ID tidak ditemukan' : ''); }
+          function tulisInfo() { var x = DB.t.Profil.get(f.diajakOleh.value.trim()); info.textContent = x ? U.nm(x) : (f.diajakOleh.value.trim() ? 'ID tidak ditemukan' : ''); }
           btn.onclick = function () { U.pilihProfil({ judul: 'Diajak oleh', kecuali: p ? [p.id] : [] }).then(function (x) { if (x && !x.baru) { f.diajakOleh.value = x.id; tulisInfo(); } }); };
           f.diajakOleh.addEventListener('input', tulisInfo); fa.appendChild(btn); fa.appendChild(info); tulisInfo();
         }
@@ -77,8 +77,8 @@
           var gal = Object.assign({}, v.galat);
           DB.t.Profil.forEach(function (x) {
             if (baru || x.id !== p.id) {
-              if (uji.nik && x.nik === uji.nik) gal.nik = 'NIK sudah dipakai ' + x.id + ' ' + x.nama + (x.arsip === 'YA' ? ' (diarsipkan)' : '') + '.';
-              if (uji.paspor && x.paspor === uji.paspor) gal.paspor = 'Nomor paspor sudah dipakai ' + x.id + ' ' + x.nama + '.';
+              if (uji.nik && x.nik === uji.nik) gal.nik = 'NIK sudah dipakai ' + x.id + ' ' + U.nm(x) + (x.arsip === 'YA' ? ' (diarsipkan)' : '') + '.';
+              if (uji.paspor && x.paspor === uji.paspor) gal.paspor = 'Nomor paspor sudah dipakai ' + x.id + ' ' + U.nm(x) + '.';
             }
           });
           if (d.diajakOleh && !DB.t.Profil.get(d.diajakOleh)) gal.diajakOleh = 'ID profil tidak ditemukan.';
@@ -107,7 +107,7 @@
       wDaftar.innerHTML = daftar.length ? daftar.map(function (x, i) {
         var p = x.id ? DB.t.Profil.get(x.id) : null;
         return '<div class="petugas-item">' + (p ? U.avatar(p, 'kecil') : '<span class="av kecil">' + e(B.inisial(x.nama)) + '</span>') +
-          '<span class="tumbuh"><b>' + e(B.judul(p ? p.nama : x.nama)) + '</b><small>' + (x.id ? 'Data jamaah · ' + e(x.id) : 'Dari luar' + (x.hp ? ' · ' + e(B.fmtHp(x.hp)) : '')) + '</small></span>' +
+          '<span class="tumbuh"><b>' + e(B.judul(p ? U.nm(p) : x.nama)) + '</b><small>' + (x.id ? 'Data jamaah · ' + e(x.id) : 'Dari luar' + (x.hp ? ' · ' + e(B.fmtHp(x.hp)) : '')) + '</small></span>' +
           '<button type="button" class="btn kecil ikon hantu" data-hapus="' + i + '" aria-label="Hapus ' + e(x.nama) + '">' + ikon('x', 'kecil') + '</button></div>';
       }).join('') : '<p class="petugas-kosong">Belum ada ' + e(label) + '.</p>';
       el.querySelector('[data-pilih]').disabled = el.querySelector('[data-luar]').disabled = daftar.length >= MAKS;
@@ -261,10 +261,11 @@
 
   /* ---------------- Pesan WhatsApp ---------------- */
   var Pesan = {
-    tulis: function (p, judul, isi, kunciTugas) {
-      if (!B.hpValid(p.hp)) { MR.UI.toast('Nomor HP ' + B.judul(p.nama) + ' belum ada. Lengkapi dahulu.', 'warn'); return; }
+    tulis: function (p, judul, isi, kunciTugas, izin) {
+      if (p.wafat && !izin && B.hpValid(p.hp)) { Wafat.izinWa(p).then(function (ya) { if (ya) Pesan.tulis(p, judul, isi, kunciTugas, true); }); return; }
+      if (!B.hpValid(p.hp)) { MR.UI.toast('Nomor HP ' + B.judul(U.nm(p)) + ' belum ada. Lengkapi dahulu.', 'warn'); return; }
       var otomatis = Data.pengaturan('waAktif') === 'YA';
-      var m = MR.UI.modal({ judul: judul || 'Kirim WhatsApp', sub: 'Untuk ' + B.sapaan(p) + ' ' + B.judul(p.nama) + ' · ' + B.fmtHp(p.hp),
+      var m = MR.UI.modal({ judul: judul || 'Kirim WhatsApp', sub: 'Untuk ' + (p.wafat ? 'keluarga ' : B.sapaan(p) + ' ') + e(B.judul(U.nm(p))) + ' · ' + B.fmtHp(p.hp),
         isi: '<div class="fld"><label for="wa-isi">Pesan</label><textarea class="inp" id="wa-isi" rows="9">' + e(isi) + '</textarea><span class="bantu">Pesan dibuka di WhatsApp; Anda tetap menekan tombol kirim di sana.</span></div>',
         kaki: '<button type="button" class="btn" data-tutup>Batal</button>' + (otomatis ? '<button type="button" class="btn" data-fonnte>' + ikon('clock') + 'Kirim otomatis</button>' : '') +
           '<button type="button" class="btn primer" data-buka>' + ikon('message-circle') + 'Buka WhatsApp</button>' });
@@ -274,7 +275,7 @@
       };
       var fo = m.el.querySelector('[data-fonnte]');
       if (fo) fo.onclick = function () {
-        MR.UI.kerja(this, function () { return API.panggil('wa.kirim', { profilId: p.id, hp: p.hp, pesan: ta.value }); }).then(function () {
+        MR.UI.kerja(this, function () { return API.panggil('wa.kirim', { profilId: p.id, hp: p.hp, pesan: ta.value, keluarga: !!p.wafat }); }).then(function () {
           m.tutup(true); MR.UI.toast('Pesan masuk antrean dan terkirim dalam ±1 menit.', 'ok');
           if (kunciTugas) API.panggil('tugas.tandai', { kunci: kunciTugas }, { diam: true }).then(function (r) { Data.terapkan('TugasSelesai', { kunci: r.kunci, user: Sesi.pengguna.username, diubah: Date.now() }); MR.Router.segarkanDiam(); }).catch(function () { });
         }).catch(function () { });
@@ -282,6 +283,7 @@
     },
     wa: function (p) { Pesan.tulis(p, 'Kirim WhatsApp', U.pesanSapa(p, '')); },
     ultah: function (p, tanggal) {
+      if (p.wafat) { MR.UI.toast('Ucapan ulang tahun tidak dikirim lagi untuk jamaah yang telah atau dilaporkan wafat.', 'warn'); return; }
       var t = Data.T(), th = +t.hari.slice(0, 4), u = tanggal || B.tglUltah(p.tglLahir, th);
       if (u < t.hari && !tanggal) u = B.tglUltah(p.tglLahir, th + 1);
       var teks = B.isiTemplate(Data.pengaturan('ucapanUltah') || '', { sapaan: B.sapaan(p), nama: B.judul(p.nama), usia: B.usia(p.tglLahir, u) });
@@ -294,7 +296,7 @@
     basis: function () { return location.origin + location.pathname; },
     lembarProfil: function (p) {
       if (!(Sesi.op() || Sesi.dir())) { MR.UI.toast('Pratinjau PDF hanya untuk Operational dan Direktur.', 'warn'); return; }
-      var m = MR.UI.modal({ judul: 'Pratinjau PDF', sub: 'Lembar Profil · ' + e(p.nama), sempit: true,
+      var m = MR.UI.modal({ judul: 'Pratinjau PDF', sub: 'Lembar Profil · ' + e(U.nm(p)), sempit: true,
         isi: '<label class="baris renggang" style="padding:6px 0 14px"><span><b>Samarkan NIK dan nomor paspor</b><br><small class="redup">Untuk dibagikan ke pihak luar.</small></span><span class="saklar"><input type="checkbox" data-samar><i></i></span></label>' +
           '<p class="redup teks-kecil">Dokumen dibuat dari template Google Docs, diberi nomor dan kode QR verifikasi, lalu dicatat di Log.</p>',
         kaki: '<button type="button" class="btn" data-tutup>Batal</button><button type="button" class="btn primer" data-buat>' + ikon('file-text') + 'Buat pratinjau</button>' });
@@ -303,7 +305,7 @@
         MR.UI.kerja(this, function () { return API.panggil('dokumen.lembarProfil', { profilId: p.id, samarkan: samar, basisUrl: Dok.basis() }, { batas: 120000 }); }).then(function (d) {
           m.tutup(true);
           U.tampilPdf({ judul: 'Lembar Profil', sub: e(d.nomor) + ' · kode verifikasi ' + e(d.kode), data: d.data, nama: d.nama,
-            ringkas: '<div class="ki" style="text-align:left">' + U.avatar(p, 'sedang') + '<h3 style="margin-top:10px">' + e(p.nama) + '</h3><p class="redup">' + e(d.nomor) + '</p></div>' });
+            ringkas: '<div class="ki" style="text-align:left">' + U.avatar(p, 'sedang') + '<h3 style="margin-top:10px">' + e(U.nm(p)) + '</h3><p class="redup">' + e(d.nomor) + '</p></div>' });
         }).catch(function () { });
       };
     },
